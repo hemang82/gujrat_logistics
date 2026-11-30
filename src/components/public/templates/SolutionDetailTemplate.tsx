@@ -5,7 +5,7 @@ import { AssetSlotView } from '@/components/public/AssetSlot';
 import { FaqSection } from '@/components/public/Faq';
 import { JsonLd } from '@/components/public/JsonLd';
 import { DraftBanner } from '@/components/public/DraftBanner';
-import { ASSETS } from '@/lib/assets';
+import { ASSETS, type AssetSlot } from '@/lib/assets';
 import { buildSoftwareApplicationSchema } from '@/lib/seo';
 import { SOLUTIONS_CONTENT, type SolutionContent } from '@/content/solutions';
 import { INDUSTRIES_CONTENT } from '@/content/industries';
@@ -22,9 +22,8 @@ export function SolutionDetailTemplate({
   draftPhase = 3,
 }: SolutionDetailTemplateProps) {
   const screenshotAsset =
-    (ASSETS.solutions as Record<string, (typeof ASSETS.solutions)['transport-management-software']>)[
-      solution.slug
-    ] || ASSETS.solutions['transport-management-software'];
+    (ASSETS.solutions as Record<string, AssetSlot>)[solution.slug] ||
+    ASSETS.solutions['transport-management-software'];
 
   const relatedSolutionObjs = SOLUTIONS_CONTENT.filter(
     (s) => solution.relatedSolutions.includes(s.path) && s.status === 'live'
