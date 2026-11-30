@@ -75,8 +75,25 @@ function AdminLogin() {
         setIsLoading(false);
       } else {
         toast.success('Login successful!');
-        const targetUrl = searchParams.get('from') || searchParams.get('callbackUrl') || '/admin/dashboard';
-        window.location.href = targetUrl;
+        const fromParam = searchParams.get('from') || searchParams.get('callbackUrl');
+        if (fromParam && !fromParam.includes('/admin/login')) {
+          window.location.href = fromParam;
+        } else {
+          try {
+            const sessionRes = await fetch('/api/auth/session');
+            const sessionData = await sessionRes.json();
+            const role = sessionData?.user?.role;
+            if (role === 'branch' || role === 'branch_user') {
+              window.location.href = '/dashboard';
+            } else if (role === 'logistic') {
+              window.location.href = '/logistic/dashboard';
+            } else {
+              window.location.href = '/admin/dashboard';
+            }
+          } catch {
+            window.location.href = '/admin/dashboard';
+          }
+        }
       }
     } catch (error) {
       toast.error('Something went wrong. Please try again.');

@@ -4,6 +4,7 @@ import { Search, User, Menu } from 'lucide-react';
 import Link from 'next/link';
 import { Input } from '@/components/ui/input';
 import { useUserStore } from '@/store/useUserStore';
+import { buildRolePath } from '@/lib/roleRoutes';
 
 export function AdminTopbar({ user, onMenuClick }: { user: any, onMenuClick?: () => void }) {
   const storeUser = useUserStore((state) => state.user);
@@ -47,7 +48,7 @@ export function AdminTopbar({ user, onMenuClick }: { user: any, onMenuClick?: ()
       <div className="flex-1"></div>
 
       <div className="flex items-center gap-6">
-        <Link href="/admin/profile" className="flex items-center gap-3 cursor-pointer hover:bg-gray-50 p-2 rounded-xl transition-colors">
+        <Link href={buildRolePath("/profile", activeUser?.role)} className="flex items-center gap-3 cursor-pointer hover:bg-gray-50 p-2 rounded-xl transition-colors">
           <div className="text-right hidden md:block">
             <p className="text-sm font-bold text-brand-text-primary">{activeUser?.name || 'Admin User'}</p>
             <div className="flex items-center justify-end gap-1.5 mt-0.5">

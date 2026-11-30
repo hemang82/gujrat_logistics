@@ -27,6 +27,8 @@ import {
   FileSpreadsheet
 } from 'lucide-react';
 import Link from 'next/link';
+import { buildRolePath } from '@/lib/roleRoutes';
+import { useUserStore } from '@/store/useUserStore';
 
 interface DayActivity {
   day: string;
@@ -55,6 +57,9 @@ interface ChallanDayActivity {
 }
 
 export function DashboardAnalytics({
+
+  // Role-aware quick actions
+
   last7DaysData,
   rateTypeSplit,
   topDestinations = [],
@@ -65,11 +70,14 @@ export function DashboardAnalytics({
   topDestinations?: TopDestination[];
   challan7DaysData?: ChallanDayActivity[];
 }) {
+  const { user } = useUserStore();
+  const toRoleHref = (p: string) => buildRolePath(p, user?.role);
+
   const quickActions = [
     {
       title: 'New Booking',
       subtitle: 'Create LR (Consignment)',
-      href: '/admin/bookings/new',
+      href: toRoleHref('/bookings/new'),
       icon: PackagePlus,
       iconBg: 'bg-indigo-50 text-indigo-600 border-indigo-100',
       hoverBorder: 'hover:border-indigo-300 hover:bg-indigo-50/40'
@@ -77,7 +85,7 @@ export function DashboardAnalytics({
     {
       title: 'Booking List',
       subtitle: 'Manage & Track LRs',
-      href: '/admin/bookings',
+      href: toRoleHref('/bookings'),
       icon: Layers,
       iconBg: 'bg-emerald-50 text-emerald-700 border-emerald-100',
       hoverBorder: 'hover:border-emerald-300 hover:bg-emerald-50/40'
@@ -85,7 +93,7 @@ export function DashboardAnalytics({
     {
       title: 'Create Challan',
       subtitle: 'Dispatch Lorry Manifest',
-      href: '/admin/challans/new',
+      href: toRoleHref('/challans/new'),
       icon: Truck,
       iconBg: 'bg-amber-50 text-amber-600 border-amber-100',
       hoverBorder: 'hover:border-amber-300 hover:bg-amber-50/40'
@@ -93,7 +101,7 @@ export function DashboardAnalytics({
     {
       title: 'Challan List',
       subtitle: 'Transit & Dispatches',
-      href: '/admin/challans',
+      href: toRoleHref('/challans'),
       icon: FileText,
       iconBg: 'bg-blue-50 text-blue-600 border-blue-100',
       hoverBorder: 'hover:border-blue-300 hover:bg-blue-50/40'
@@ -101,7 +109,7 @@ export function DashboardAnalytics({
     {
       title: 'Delivery Entry',
       subtitle: 'Mark Delivered / OTP',
-      href: '/admin/delivery/delivery-entry',
+      href: toRoleHref('/delivery/delivery-entry'),
       icon: CheckCircle2,
       iconBg: 'bg-rose-50 text-rose-600 border-rose-100',
       hoverBorder: 'hover:border-rose-300 hover:bg-rose-50/40'
@@ -109,7 +117,7 @@ export function DashboardAnalytics({
     {
       title: 'Branch Cash Ledger',
       subtitle: 'Daily Day-Book (Rojmel)',
-      href: '/admin/accounts/branch-ledger',
+      href: toRoleHref('/accounts/branch-ledger'),
       icon: Wallet,
       iconBg: 'bg-teal-50 text-brand-primary border-teal-100',
       hoverBorder: 'hover:border-teal-300 hover:bg-teal-50/40'

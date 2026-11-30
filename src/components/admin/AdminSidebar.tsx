@@ -29,21 +29,27 @@ import { Button } from '@/components/ui/button';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useUserStore } from '@/store/useUserStore';
 import ConfirmDialog from '@/components/admin/ConfirmDialog';
+import { buildRolePath } from '@/lib/roleRoutes';
 
 export function AdminSidebar({ isOpen = false, onClose }: { isOpen?: boolean, onClose?: () => void }) {
   const pathname = usePathname();
   const { user } = useUserStore();
   const [isLogoutDialogOpen, setIsLogoutDialogOpen] = React.useState(false);
 
+  const toRoleHref = (p: string) => buildRolePath(p, user?.role);
+  const cleanPath = pathname.replace(/^\/(admin|logistic|branch)/, '') || '/dashboard';
+
   // Helper to determine if a route is active
   const isRouteActive = (href: string, exact = false, excludePaths: string[] = []) => {
+    const cleanHref = href.replace(/^\/(admin|logistic|branch)/, '') || '/dashboard';
     if (exact) {
-      return pathname === href;
+      return pathname === href || cleanPath === cleanHref;
     }
-    const isActive = pathname.startsWith(href);
+    const isActive = pathname.startsWith(href) || cleanPath.startsWith(cleanHref);
     if (isActive && excludePaths.length > 0) {
       for (const exclude of excludePaths) {
-        if (pathname.startsWith(exclude)) {
+        const cleanExclude = exclude.replace(/^\/(admin|logistic|branch)/, '');
+        if (pathname.startsWith(exclude) || cleanPath.startsWith(cleanExclude)) {
           return false;
         }
       }
@@ -51,12 +57,12 @@ export function AdminSidebar({ isOpen = false, onClose }: { isOpen?: boolean, on
     return isActive;
   };
 
-  const isFleetActive = pathname.startsWith('/admin/fleet') || pathname.startsWith('/admin/expenses');
-  const isBookingActive = pathname.startsWith('/admin/bookings') || pathname.startsWith('/admin/challans') || pathname.startsWith('/admin/lorry-hire');
-  const isMasterActive = pathname.startsWith('/admin/branches') || pathname.startsWith('/admin/clients') || pathname.startsWith('/admin/agents') || pathname.startsWith('/admin/masters');
-  const isDeliveryActive = pathname.startsWith('/admin/delivery');
-  const isAccountsActive = pathname.startsWith('/admin/accounts');
-  const isReportsActive = pathname.startsWith('/admin/reports');
+  const isFleetActive = cleanPath.startsWith('/fleet') || cleanPath.startsWith('/expenses');
+  const isBookingActive = cleanPath.startsWith('/bookings') || cleanPath.startsWith('/challans') || cleanPath.startsWith('/lorry-hire');
+  const isMasterActive = cleanPath.startsWith('/branches') || cleanPath.startsWith('/clients') || cleanPath.startsWith('/agents') || cleanPath.startsWith('/masters');
+  const isDeliveryActive = cleanPath.startsWith('/delivery');
+  const isAccountsActive = cleanPath.startsWith('/accounts');
+  const isReportsActive = cleanPath.startsWith('/reports');
 
   const [isFleetOpen, setIsFleetOpen] = React.useState(isFleetActive);
   const [isBookingOpen, setIsBookingOpen] = React.useState(isBookingActive);
@@ -104,32 +110,32 @@ export function AdminSidebar({ isOpen = false, onClose }: { isOpen?: boolean, on
 
   const navItems: any[] = [];
 
-  navItems.push({ name: 'Dashboard', href: '/admin/dashboard', icon: <LayoutDashboard className="w-5 h-5" />, isDropdown: false });
+  navItems.push({ name: 'Dashboard', href: toRoleHref('/dashboard'), icon: <LayoutDashboard className="w-5 h-5" />, isDropdown: false });
 
   if (user?.role === 'superadmin') {
-    navItems.push({ name: 'Logistics', href: '/admin/logistics', icon: <Building2 className="w-5 h-5" />, isDropdown: false });
+    navItems.push({ name: 'Logistics', href: toRoleHref('/logistics'), icon: <Building2 className="w-5 h-5" />, isDropdown: false });
   } else {
     if (user?.role === 'logistic') {
-      navItems.push({ name: 'Branch Logins', href: '/admin/users', icon: <Contact className="w-5 h-5" />, isDropdown: false });
+      navItems.push({ name: 'Branch Logins', href: toRoleHref('/users'), icon: <Contact className="w-5 h-5" />, isDropdown: false });
     }
 
     // For logistic and branch_user
     const bookingChildren: { name: string; href: string; exact: boolean; excludePaths?: string[] }[] = [
-      { name: 'LR / Bilti', href: '/admin/bookings', exact: false }
+      { name: 'LR / Bilti', href: toRoleHref('/bookings'), exact: false }
     ];
 
     if (user?.role === 'superadmin' || user?.role === 'logistic' || user?.permissions?.challans?.canView !== false) {
       bookingChildren.push(
-        { name: 'Lorry Challan', href: '/admin/challans', exact: false, excludePaths: ['/admin/challans/crossing'] },
-        { name: 'Crossing Memo', href: '/admin/challans/crossing', exact: false }
+        { name: 'Lorry Challan', href: toRoleHref('/challans'), exact: false, excludePaths: [toRoleHref('/challans/crossing')] },
+        { name: 'Crossing Memo', href: toRoleHref('/challans/crossing'), exact: false }
       );
     }
 
     if (user?.ewbApiAccess) {
-      bookingChildren.push({ name: 'Consolidated EWB', href: '/admin/ewaybills/consolidated', exact: false });
+      bookingChildren.push({ name: 'Consolidated EWB', href: toRoleHref('/ewaybills/consolidated'), exact: false });
     }
 
-    bookingChildren.push({ name: 'Lorry Hire', href: '/admin/lorry-hire', exact: false });
+    bookingChildren.push({ name: 'Lorry Hire', href: toRoleHref('/lorry-hire'), exact: false });
 
     navItems.push({ 
       name: 'Booking', 
@@ -149,9 +155,9 @@ export function AdminSidebar({ isOpen = false, onClose }: { isOpen?: boolean, on
       setIsOpen: setIsDeliveryOpen,
       isActive: isDeliveryActive,
       children: [
-        { name: 'Receive Memo', href: '/admin/delivery/receive-memo', exact: false },
-        { name: 'Delivery Entry', href: '/admin/delivery/delivery-entry', exact: false },
-        { name: 'Cash Collection', href: '/admin/delivery/cash-collection', exact: false },
+        { name: 'Receive Memo', href: toRoleHref('/delivery/receive-memo'), exact: false },
+        { name: 'Delivery Entry', href: toRoleHref('/delivery/delivery-entry'), exact: false },
+        { name: 'Cash Collection', href: toRoleHref('/delivery/cash-collection'), exact: false },
       ]
     });
 
@@ -164,10 +170,10 @@ export function AdminSidebar({ isOpen = false, onClose }: { isOpen?: boolean, on
         setIsOpen: setIsMasterOpen,
         isActive: isMasterActive,
         children: [
-          { name: 'Branches', href: '/admin/branches', exact: false },
-          { name: 'Clients', href: '/admin/clients', exact: false },
-          { name: 'Agents', href: '/admin/agents', exact: false },
-          { name: 'PKG & Items', href: '/admin/masters', exact: false },
+          { name: 'Branches', href: toRoleHref('/branches'), exact: false },
+          { name: 'Clients', href: toRoleHref('/clients'), exact: false },
+          { name: 'Agents', href: toRoleHref('/agents'), exact: false },
+          { name: 'PKG & Items', href: toRoleHref('/masters'), exact: false },
         ]
       });
 
@@ -179,10 +185,10 @@ export function AdminSidebar({ isOpen = false, onClose }: { isOpen?: boolean, on
         setIsOpen: setIsFleetOpen,
         isActive: isFleetActive,
         children: [
-          { name: 'Dashboard', href: '/admin/fleet', exact: true },
-          { name: 'All Trucks', href: '/admin/fleet/vehicles', exact: false },
-          { name: 'All Drivers', href: '/admin/fleet/drivers', exact: false },
-          { name: 'Truck Expenses', href: '/admin/expenses', exact: false },
+          { name: 'Dashboard', href: toRoleHref('/fleet'), exact: true },
+          { name: 'All Trucks', href: toRoleHref('/fleet/vehicles'), exact: false },
+          { name: 'All Drivers', href: toRoleHref('/fleet/drivers'), exact: false },
+          { name: 'Truck Expenses', href: toRoleHref('/expenses'), exact: false },
         ]
       });
 
@@ -194,7 +200,7 @@ export function AdminSidebar({ isOpen = false, onClose }: { isOpen?: boolean, on
         setIsOpen: setIsAccountsOpen,
         isActive: isAccountsActive,
         children: [
-          { name: 'Branch Ledger', href: '/admin/accounts/branch-ledger', exact: false },
+          { name: 'Branch Ledger', href: toRoleHref('/accounts/branch-ledger'), exact: false },
         ]
       });
     } else {
@@ -207,10 +213,10 @@ export function AdminSidebar({ isOpen = false, onClose }: { isOpen?: boolean, on
         setIsOpen: setIsMasterOpen,
         isActive: isMasterActive,
         children: [
-          { name: 'Branches', href: '/admin/branches', exact: false },
-          { name: 'Clients', href: '/admin/clients', exact: false },
-          { name: 'Agents', href: '/admin/agents', exact: false },
-          { name: 'PKG & Items', href: '/admin/masters', exact: false },
+          { name: 'Branches', href: toRoleHref('/branches'), exact: false },
+          { name: 'Clients', href: toRoleHref('/clients'), exact: false },
+          { name: 'Agents', href: toRoleHref('/agents'), exact: false },
+          { name: 'PKG & Items', href: toRoleHref('/masters'), exact: false },
         ]
       });
 
@@ -222,10 +228,10 @@ export function AdminSidebar({ isOpen = false, onClose }: { isOpen?: boolean, on
         setIsOpen: setIsFleetOpen,
         isActive: isFleetActive,
         children: [
-          { name: 'Dashboard', href: '/admin/fleet', exact: true },
-          { name: 'All Trucks', href: '/admin/fleet/vehicles', exact: false },
-          { name: 'All Drivers', href: '/admin/fleet/drivers', exact: false },
-          { name: 'Truck Expenses', href: '/admin/expenses', exact: false },
+          { name: 'Dashboard', href: toRoleHref('/fleet'), exact: true },
+          { name: 'All Trucks', href: toRoleHref('/fleet/vehicles'), exact: false },
+          { name: 'All Drivers', href: toRoleHref('/fleet/drivers'), exact: false },
+          { name: 'Truck Expenses', href: toRoleHref('/expenses'), exact: false },
         ]
       });
 
@@ -237,7 +243,7 @@ export function AdminSidebar({ isOpen = false, onClose }: { isOpen?: boolean, on
         setIsOpen: setIsAccountsOpen,
         isActive: isAccountsActive,
         children: [
-          { name: 'Branch Ledger', href: '/admin/accounts/branch-ledger', exact: false },
+          { name: 'Branch Ledger', href: toRoleHref('/accounts/branch-ledger'), exact: false },
         ]
       });
     }
@@ -252,33 +258,33 @@ export function AdminSidebar({ isOpen = false, onClose }: { isOpen?: boolean, on
       setIsOpen: setIsReportsOpen,
       isActive: isReportsActive,
       children: [
-        { name: '📊 All Reports Hub', href: '/admin/reports', exact: true },
-        { name: 'Daily Booking Register', href: '/admin/reports/daily-booking', exact: false },
-        { name: 'Left Booking', href: '/admin/reports/left-booking', exact: false },
-        { name: 'Booking Summary', href: '/admin/reports/booking-summary', exact: false },
-        { name: 'GST Tax Register', href: '/admin/reports/gst-tax', exact: false },
-        { name: 'Charges Register', href: '/admin/reports/charges', exact: false },
-        { name: 'Memo Report', href: '/admin/reports/memo', exact: false },
-        { name: 'Lorry Hire Report', href: '/admin/reports/lorry-hire', exact: false },
-        { name: 'Invoice & Billing (TBB)', href: '/admin/reports/invoice', exact: false },
+        { name: '📊 All Reports Hub', href: toRoleHref('/reports'), exact: true },
+        { name: 'Daily Booking Register', href: toRoleHref('/reports/daily-booking'), exact: false },
+        { name: 'Left Booking', href: toRoleHref('/reports/left-booking'), exact: false },
+        { name: 'Booking Summary', href: toRoleHref('/reports/booking-summary'), exact: false },
+        { name: 'GST Tax Register', href: toRoleHref('/reports/gst-tax'), exact: false },
+        { name: 'Charges Register', href: toRoleHref('/reports/charges'), exact: false },
+        { name: 'Memo Report', href: toRoleHref('/reports/memo'), exact: false },
+        { name: 'Lorry Hire Report', href: toRoleHref('/reports/lorry-hire'), exact: false },
+        { name: 'Invoice & Billing (TBB)', href: toRoleHref('/reports/invoice'), exact: false },
       ]
     });
   }
   
   if (user?.role === 'logistic' || user?.role === 'branch_user' || user?.role === 'branch') {
-    navItems.push({ name: 'Help & Support', href: '/admin/support', icon: <Contact className="w-5 h-5" />, isDropdown: false });
+    navItems.push({ name: 'Help & Support', href: toRoleHref('/support'), icon: <Contact className="w-5 h-5" />, isDropdown: false });
   }
 
   if (user?.role === 'logistic') {
-    navItems.push({ name: 'Billing', href: '/admin/billing', icon: <ReceiptText className="w-5 h-5" />, isDropdown: false });
+    navItems.push({ name: 'Billing', href: toRoleHref('/billing'), icon: <ReceiptText className="w-5 h-5" />, isDropdown: false });
   }
 
   if (user?.role === 'superadmin') {
-    navItems.push({ name: 'Announcements', href: '/admin/announcements', icon: <Megaphone className="w-5 h-5" />, isDropdown: false });
-    navItems.push({ name: 'Support Tickets', href: '/admin/support-tickets', icon: <Contact className="w-5 h-5" />, isDropdown: false });
-    navItems.push({ name: 'Demo Requests', href: '/admin/demo-requests', icon: <BriefcaseBusiness className="w-5 h-5" />, isDropdown: false });
-    navItems.push({ name: 'E-Way Bill Tester', href: '/admin/ewaybills/test', icon: <FileText className="w-5 h-5" />, isDropdown: false });
-    navItems.push({ name: 'API Logs', href: '/admin/api-logs', icon: <Activity className="w-5 h-5" />, isDropdown: false });
+    navItems.push({ name: 'Announcements', href: toRoleHref('/announcements'), icon: <Megaphone className="w-5 h-5" />, isDropdown: false });
+    navItems.push({ name: 'Support Tickets', href: toRoleHref('/support-tickets'), icon: <Contact className="w-5 h-5" />, isDropdown: false });
+    navItems.push({ name: 'Demo Requests', href: toRoleHref('/demo-requests'), icon: <BriefcaseBusiness className="w-5 h-5" />, isDropdown: false });
+    navItems.push({ name: 'E-Way Bill Tester', href: toRoleHref('/ewaybills/test'), icon: <FileText className="w-5 h-5" />, isDropdown: false });
+    navItems.push({ name: 'API Logs', href: toRoleHref('/api-logs'), icon: <Activity className="w-5 h-5" />, isDropdown: false });
   }
 
   return (
@@ -286,7 +292,7 @@ export function AdminSidebar({ isOpen = false, onClose }: { isOpen?: boolean, on
       {/* Logo and Panel Indicator */}
       <div className="p-5 border-b border-gray-100 flex flex-col gap-4">
         <div className="flex justify-between items-center">
-          <Link href="/admin/dashboard" className="flex items-center" onClick={() => onClose && onClose()}>
+          <Link href={toRoleHref("/dashboard")} className="flex items-center" onClick={() => onClose && onClose()}>
             <div className="h-10 w-40 relative flex items-center justify-start">
               <img src="/main_logo.svg" alt="Trust Logistic Logo" className="w-full h-full object-contain origin-left" />
             </div>
