@@ -1,4 +1,8 @@
+'use client';
+
+import { useEffect, useState } from 'react';
 import Image from 'next/image';
+import { Maximize2, X } from 'lucide-react';
 import { type AssetSlot } from '@/lib/assets';
 
 interface AssetSlotProps {
@@ -9,6 +13,7 @@ interface AssetSlotProps {
   imgClassName?: string;
   fill?: boolean;
   darkSurface?: boolean;
+  enableZoom?: boolean;
 }
 
 // Lightweight neutral teal SVG blur placeholder for next/image
@@ -23,8 +28,19 @@ export function AssetSlotView({
   imgClassName = 'object-cover',
   fill = false,
   darkSurface = true,
+  enableZoom = true,
 }: AssetSlotProps) {
   const isDev = process.env.NODE_ENV === 'development';
+  const [isOpen, setIsOpen] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen]);
 
   if (asset.src) {
     if (fill) {
@@ -45,19 +61,75 @@ export function AssetSlotView({
     }
 
     return (
-      <div className={`relative overflow-hidden ${className}`}>
-        <Image
-          src={asset.src}
-          alt={asset.alt}
-          width={asset.width}
-          height={asset.height}
-          sizes={sizes}
-          priority={priority}
-          placeholder="blur"
-          blurDataURL={BLUR_DATA_URL}
-          className={`w-full h-auto ${imgClassName}`}
-        />
-      </div>
+      <>
+        <button
+          type="button"
+          onClick={() => enableZoom && setIsOpen(true)}
+          aria-label={`View full size: ${asset.alt}`}
+          className={`group relative block w-full overflow-hidden text-left ${
+            enableZoom ? 'cursor-zoom-in' : ''
+          } ${className}`}
+        >
+          <Image
+            src={asset.src}
+            alt={asset.alt}
+            width={asset.width}
+            height={asset.height}
+            sizes={sizes}
+            priority={priority}
+            unoptimized
+            className={`w-full h-auto transition-transform duration-300 ${
+              enableZoom ? 'group-hover:scale-[1.01]' : ''
+            } ${imgClassName}`}
+          />
+          {enableZoom && (
+            <span className="pointer-events-none absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-full bg-[#06262A]/85 px-3.5 py-1.5 text-xs font-bold text-white shadow-md backdrop-blur-sm opacity-90 group-hover:opacity-100 transition-opacity">
+              <Maximize2 className="w-3.5 h-3.5 text-[#2DD4BF]" aria-hidden="true" />
+              Click to expand
+            </span>
+          )}
+        </button>
+
+        {isOpen && (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={asset.alt}
+            onClick={() => setIsOpen(false)}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-[#06262A]/88 p-4 sm:p-8 backdrop-blur-sm"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="relative w-full max-w-5xl rounded-3xl bg-white p-3 sm:p-5 shadow-2xl border border-white/20"
+            >
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                aria-label="Close image preview"
+                className="absolute -top-3 -right-3 sm:top-3 sm:right-3 z-10 inline-flex h-10 w-10 items-center justify-center rounded-full bg-[#06262A] text-white hover:bg-[#0F766E] shadow-lg transition-colors cursor-pointer"
+              >
+                <X className="w-5 h-5" aria-hidden="true" />
+              </button>
+
+              <div className="overflow-hidden rounded-2xl bg-[#F3F7F7]">
+                <Image
+                  src={asset.src}
+                  alt={asset.alt}
+                  width={asset.width}
+                  height={asset.height}
+                  sizes="95vw"
+                  unoptimized
+                  className="max-h-[82vh] w-full h-auto object-contain"
+                />
+              </div>
+
+              <p className="mt-3 px-1 text-sm font-semibold text-[#52666B]">
+                {asset.alt}
+              </p>
+            </div>
+          </div>
+        )}
+      </>
     );
   }
 

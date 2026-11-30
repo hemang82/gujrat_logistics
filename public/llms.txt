@@ -1,0 +1,65 @@
+# Trust Logistic
+
+> Transport Management Software (TMS) built for Indian transport companies, fleet owners, and transport brokers covering Full Truckload (FTL) and Part Truckload (PTL) operations.
+
+Trust Logistic (`https://trustlogistic.in`) connects daily road freight workflows into a single web-based platform: digital LR / Bilty booking, Lorry Challans, Crossing Memos, Lorry Hire contracts, GSP E-Way Bill and Consolidated E-Way Bill (CEWB) generation, delivery tracking, fleet and driver ledgers, Paid / To-Pay / TBB freight billing, branch cash books, and operational reports.
+
+## Core Platform Capabilities
+
+- **LR / Bilty Management**: Digital LR creation with Paid, To-Pay, and TBB (To Be Billed) terms, item masters, custom printouts, Lorry Challans, Crossing Memos, and Lorry Hire records.
+- **GSP E-Way Bill Integration**: Generate E-Way Bills, update Part-B vehicle details, bundle multi-LR trips into Consolidated E-Way Bills (CEWB), and review API logs.
+- **Transport Billing & Invoicing**: Convert unbilled TBB LRs into consolidated party freight bills with itemized charges, invoice printing, and a billing register.
+- **Transport Accounting**: Branch-wise cash books (day books), party ledgers, expense tracking, and lorry hire / driver settlements.
+- **Fleet & Driver Management**: Central registry for owned and hired vehicles, vehicle documents and status, driver profiles and driving licence (DL) records, and per-driver advance ledgers.
+- **Reports & Registers**: Daily booking registers, booking summaries, left booking (pending dispatch) reports, challan/memo reports, lorry hire reports, and billing reports.
+- **Public LR Tracking**: Consignors and consignees can look up live consignment status by LR number at `https://trustlogistic.in/track`.
+
+## Solutions
+
+- [Solutions Overview](https://trustlogistic.in/solutions/): Overview of all confirmed Trust Logistic modules.
+- [Transport Management Software](https://trustlogistic.in/solutions/transport-management-software/): End-to-end TMS for Indian FTL & PTL freight operations.
+- [LR / Bilty Management](https://trustlogistic.in/solutions/lr-bilty-management/): Digital LR, Lorry Challan, Crossing Memo & Lorry Hire software.
+- [E-Way Bill Management](https://trustlogistic.in/solutions/e-way-bill-management/): E-Way Bill, Part-B updates & Consolidated E-Way Bill (CEWB) via GSP integration.
+- [Transport Billing & Invoicing](https://trustlogistic.in/solutions/transport-billing-invoicing/): Paid, To-Pay & TBB freight billing linked to every LR.
+- [Transport Accounting](https://trustlogistic.in/solutions/transport-accounting/): Branch cash books, client ledgers, expenses & hire settlements.
+- [Fleet Management](https://trustlogistic.in/solutions/fleet-management/): Owned and hired vehicle registry, documents, status & trip history.
+- [Driver Management](https://trustlogistic.in/solutions/driver-management/): Driver profiles, driving licence records, advances & settlements.
+- [Reports & Analytics](https://trustlogistic.in/solutions/reports-analytics/): Daily booking registers, pending deliveries, memo, hire & billing reports.
+
+## Industries Served
+
+- [Industries Overview](https://trustlogistic.in/industries/): Transport software tailored to Indian road freight models.
+- [Transport Companies (FTL & PTL)](https://trustlogistic.in/industries/transport-companies/): Multi-branch booking, dispatch, E-Way Bills & freight billing.
+- [Fleet Owners](https://trustlogistic.in/industries/fleet-owners/): Vehicle, driver, trip expense & profitability management.
+- [Transport Brokers](https://trustlogistic.in/industries/transport-brokers/): Market trucks, Lorry Hire Challans (LHC), advances & supplier settlements.
+- [Full Truckload (FTL) Transporters](https://trustlogistic.in/industries/ftl-transporters/): Point-to-point FTL dispatch, rate contracts & POD billing.
+- [Part Truckload (PTL) Transporters](https://trustlogistic.in/industries/ptl-transporters/): High-volume parcel booking, loading sheets, godown stock & To-Pay collections.
+
+## Transport Guides & Insights
+
+- [Insights & Guides Hub](https://trustlogistic.in/insights/): Operational guides for Indian road freight.
+- [Digital LR vs Paper Bilty Books](https://trustlogistic.in/insights/digital-lr-vs-manual-bilty-india/): Why connected LR booking prevents counter delays and arithmetic errors.
+- [FTL vs PTL Transport Operations](https://trustlogistic.in/insights/ftl-vs-ptl-transport-operations-india/): How FTL and PTL dispatch, crossing memos, and billing workflows differ.
+- [Consolidated E-Way Bill (CEWB) & Part-B Guide](https://trustlogistic.in/insights/consolidated-e-way-bill-cewb-guide-transporters/): Generating E-Way Bills, Part-B updates, and CEWBs via GSP.
+- [Paid, To-Pay & TBB Freight Billing](https://trustlogistic.in/insights/paid-topay-tbb-transport-billing-branch-cash/): Preventing unbilled TBB LRs and reconciling branch cash books.
+- [Lorry Hire Challan (LHC) Settlement Guide](https://trustlogistic.in/insights/lorry-hire-challan-broker-settlement-guide/): Managing market truck hire rates, advances, and POD-linked payouts.
+
+## Company, Pricing & Legal
+
+- [Home](https://trustlogistic.in/)
+- [Pricing & Plans](https://trustlogistic.in/pricing/)
+- [Request a Demo](https://trustlogistic.in/request-a-demo/)
+- [Track Shipment (LR)](https://trustlogistic.in/track)
+- [About Us](https://trustlogistic.in/company/about-us/)
+- [Contact & Support](https://trustlogistic.in/company/contact/)
+- [Privacy Policy](https://trustlogistic.in/privacy-policy/)
+- [Terms & Conditions](https://trustlogistic.in/terms/)
+- [XML Sitemap](https://trustlogistic.in/sitemap.xml)
+
+## Contact
+
+- **Website**: https://trustlogistic.in
+- **Email**: trustlogistic.in@gmail.com
+- **Phone / WhatsApp**: +91 82384 03910
+- **Location**: Ahmedabad, Gujarat 382405, India
+- **Business Hours**: Monday – Saturday, 9:00 AM – 7:00 PM IST

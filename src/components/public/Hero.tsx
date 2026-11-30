@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import Link from 'next/link';
-import { ArrowDown, ArrowRight, CheckCircle2 } from 'lucide-react';
+import { ArrowDown, ArrowRight, CheckCircle2, FileText, ShieldCheck, Receipt } from 'lucide-react';
 import { ensureGsapRegistered, prefersReducedMotion } from '@/lib/gsap';
 import { APPROVED_HERO_METRICS } from '@/content/proof';
 import { Truck } from './Truck';
@@ -16,14 +16,20 @@ const CONFIRMED_PILLARS = [
   {
     title: 'LR, Challan & Crossing',
     detail: 'Booking to lorry hire in one connected flow.',
+    href: '/solutions/lr-bilty-management/',
+    icon: FileText,
   },
   {
     title: 'E-Way Bill & CEWB',
     detail: 'Created from your LR and challan data.',
+    href: '/solutions/e-way-bill-management/',
+    icon: ShieldCheck,
   },
   {
     title: 'Billing & Accounts',
     detail: 'Paid, To-Pay and TBB billing with branch cash books.',
+    href: '/solutions/transport-billing-invoicing/',
+    icon: Receipt,
   },
 ];
 
@@ -286,11 +292,12 @@ export function Hero({ hasCustomTruckWebp = false }: HeroProps) {
         >
           <div className="md:col-span-6 lg:col-span-6 space-y-4 sm:space-y-5">
             <h1 className="text-[1.875rem] sm:text-4xl lg:text-[3.05rem] font-extrabold text-[#06262A] tracking-[-0.025em] leading-[1.1] sm:leading-[1.09]">
-              All-in-One Software to Run Your Transport Business
+              All-in-One Software to Run Your{' '}
+              <span className="text-[#0F766E]">Transport Business</span>
             </h1>
 
-            <p className="text-base sm:text-[1.0625rem] text-[#52666B] leading-relaxed max-w-xl">
-              Trust Logistic is transport management software for Indian transporters, fleet owners and brokers. Create LRs, challans and crossing memos, generate GSP e-way bills, manage vehicles and drivers, and raise freight bills, all in one system built for both FTL and PTL operations.
+            <p className="text-base text-[#52666B] leading-relaxed max-w-xl">
+              Transport management software for Indian transporters, fleet owners and brokers. Manage digital LRs, GSP e-way bills, fleets and freight billing for FTL &amp; PTL in one system.
             </p>
 
             {/* Primary Software Buying / Demo CTAs */}
@@ -320,11 +327,14 @@ export function Hero({ hasCustomTruckWebp = false }: HeroProps) {
               ))}
             </div>
 
-            {/* Clean Horizontal 3-Column Capability Highlights */}
-            <div className="hidden md:grid grid-cols-3 gap-5 pt-5 mt-2 border-t border-[#06262A]/10 max-w-[640px]">
+            {/* Modern Interactive 3-Column Capability Cards */}
+            <div className="hidden md:grid grid-cols-3 gap-3.5 pt-3 max-w-[660px]">
               {hasMetrics
                 ? APPROVED_HERO_METRICS.slice(0, 3).map((metric) => (
-                    <div key={metric.label} className="space-y-1">
+                    <div
+                      key={metric.label}
+                      className="rounded-2xl bg-white/85 backdrop-blur-md border border-[#0F766E]/12 p-3.5 shadow-xs space-y-1"
+                    >
                       <p className="text-2xl font-extrabold text-[#0F766E] leading-none">
                         {metric.value}
                       </p>
@@ -336,17 +346,26 @@ export function Hero({ hasCustomTruckWebp = false }: HeroProps) {
                       </p>
                     </div>
                   ))
-                : CONFIRMED_PILLARS.map((pillar) => (
-                    <div key={pillar.title} className="space-y-1">
-                      <p className="text-base font-extrabold text-[#06262A] flex items-start gap-2 leading-snug">
-                        <CheckCircle2 className="w-4 h-4 text-[#0F766E] shrink-0 mt-1" aria-hidden="true" />
-                        <span>{pillar.title}</span>
-                      </p>
-                      <p className="text-sm text-[#52666B] leading-snug pl-6">
-                        {pillar.detail}
-                      </p>
-                    </div>
-                  ))}
+                : CONFIRMED_PILLARS.map((pillar) => {
+                    const Icon = pillar.icon;
+                    return (
+                      <Link
+                        key={pillar.title}
+                        href={pillar.href}
+                        className="group rounded-2xl bg-white/88 backdrop-blur-md border border-[#0F766E]/12 p-3.5 shadow-xs hover:border-[#0F766E]/35 hover:shadow-md hover:-translate-y-0.5 transition-all space-y-2"
+                      >
+                        <div className="w-8 h-8 rounded-xl bg-[#F3F7F7] text-[#0F766E] group-hover:bg-[#0F766E] group-hover:text-white flex items-center justify-center transition-colors">
+                          <Icon className="w-4 h-4" aria-hidden="true" />
+                        </div>
+                        <p className="text-sm font-extrabold text-[#06262A] group-hover:text-[#0F766E] leading-snug transition-colors">
+                          {pillar.title}
+                        </p>
+                        <p className="text-sm text-[#52666B] leading-snug">
+                          {pillar.detail}
+                        </p>
+                      </Link>
+                    );
+                  })}
             </div>
           </div>
         </div>
