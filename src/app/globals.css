@@ -20,9 +20,10 @@
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-sans), 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --font-sans: var(--font-plus-jakarta), 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --font-inter: var(--font-inter), 'Inter', system-ui, -apple-system, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  --font-heading: var(--font-sans), 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --font-heading: var(--font-plus-jakarta), 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -194,5 +195,27 @@ aside:hover ::-webkit-scrollbar-thumb {
 [class*="text-[13px]"] {
   font-size: 0.875rem !important; /* 14px */
   line-height: 1.25rem !important; /* 20px */
+}
+
+.booking-section-title {
+  font-size: 9.5px !important;
+  line-height: 1.35 !important;
+}
+
+.booking-table-header {
+  font-size: 10.5px !important;
+  line-height: 1.25 !important;
+}
+
+/* Never print toast notifications on any printed document */
+@media print {
+  [data-sonner-toaster],
+  [data-sonner-toast],
+  .sonner-toast-wrapper,
+  section[aria-label*="Notifications"] {
+    display: none !important;
+    visibility: hidden !important;
+    opacity: 0 !important;
+  }
 }
 

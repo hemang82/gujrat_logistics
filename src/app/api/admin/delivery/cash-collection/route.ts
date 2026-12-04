@@ -30,10 +30,15 @@ export async function GET(request: Request) {
       paymentCondition: 'to_pay',
       isPaid: { $ne: true }
     };
-    if ((session.user as any).role === 'logistic') {
+    const userRole = (session.user as any).role;
+    if (userRole === 'logistic') {
       query.logisticId = (session.user as any).id;
     } else if ((session.user as any).logisticId) {
       query.logisticId = (session.user as any).logisticId;
+      // Branch isolation: branch users only collect cash for LRs destined for their own branch
+      if ((userRole === 'branch' || userRole === 'branch_user') && (session.user as any).branch) {
+        query.destinationBranch = (session.user as any).branch;
+      }
     }
 
     if (search) {
@@ -45,15 +50,16 @@ export async function GET(request: Request) {
       ];
     }
 
-    const totalCount = await Booking.countDocuments(query);
+    const [totalCount, bookings] = await Promise.all([
+      Booking.countDocuments(query),
+      Booking.find(query)
+        .sort({ deliveryDate: -1 })
+        .skip(skip)
+        .limit(limit)
+        .populate('destinationBranch', 'name code')
+        .lean(),
+    ]);
     const totalPages = Math.ceil(totalCount / limit);
-
-    const bookings = await Booking.find(query)
-      .sort({ deliveryDate: -1 })
-      .skip(skip)
-      .limit(limit)
-      .populate('destinationBranch', 'name code')
-      .lean();
 
     return NextResponse.json({ bookings, totalPages, totalCount, currentPage: page });
   } catch (error: any) {

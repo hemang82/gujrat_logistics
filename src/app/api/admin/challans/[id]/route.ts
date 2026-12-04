@@ -36,10 +36,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       })
       .populate('truckNo', 'vehicleNumber')
       .populate('driverName', 'name')
-      .populate('branch', 'name code')
+      .populate('branch', 'name code address city state pincode phone gstNumber')
       .populate('lrToBranch', 'name code')
       .populate('memoDestinationBranch', 'name code')
-      .populate('logisticId', 'name companyLogo')
+      .populate('logisticId', 'name phone companyLogo gstNumber panNumber')
       .lean();
 
     if (!challan) {

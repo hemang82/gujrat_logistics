@@ -8,16 +8,10 @@ import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { DatePicker } from '@/components/ui/date-picker';
 import { ThemeSelect } from '@/components/ui/theme-select';
-import { UserCircle, FileText, Phone, Trash2, ArrowLeft, AlertTriangle } from 'lucide-react';
+import { UserCircle, FileText, Phone, Trash2, ArrowLeft } from 'lucide-react';
 import { toast } from 'sonner';
 import { useUserStore } from '@/store/useUserStore';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import ConfirmDialog from '@/components/admin/ConfirmDialog';
 
 export default function EditDriverPage() {
   const router = useRouter();
@@ -259,52 +253,91 @@ export default function EditDriverPage() {
 
   const ErrorText = ({ field }: { field: string }) => errors[field] ? <p className="text-red-500 text-xs mt-1 font-medium">{errors[field]}</p> : null;
 
-  if (fetching) return <div className="p-8 text-center text-gray-500">Loading driver data...</div>;
+  if (fetching) {
+    return (
+      <div className="w-full pb-8 space-y-4">
+        <div className="flex items-center gap-3 bg-white px-5 py-2.5 rounded-xl border border-slate-300/90">
+          <div className="h-8 w-8 bg-slate-200 rounded-lg animate-pulse" />
+          <div className="space-y-1.5">
+            <div className="h-4 w-44 bg-slate-200 rounded animate-pulse" />
+            <div className="h-3 w-52 bg-slate-100 rounded animate-pulse" />
+          </div>
+        </div>
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+          {[1, 2].map((c) => (
+            <Card key={c} className="border border-slate-300/90 shadow-none rounded-xl bg-white overflow-hidden py-0 gap-0">
+              <div className="bg-slate-50/80 border-b border-slate-200 py-3 px-5">
+                <div className="h-3.5 w-32 bg-slate-200 rounded animate-pulse" />
+              </div>
+              <div className="p-5 grid grid-cols-1 md:grid-cols-2 gap-4">
+                {Array.from({ length: 4 }).map((_, i) => (
+                  <div key={i} className="space-y-1.5">
+                    <div className="h-3 w-24 bg-slate-200 rounded animate-pulse" />
+                    <div className="h-9 w-full bg-slate-100 rounded-md animate-pulse" />
+                  </div>
+                ))}
+              </div>
+            </Card>
+          ))}
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div className="w-full pb-10">
-      <div className="mb-4 flex flex-col sm:flex-row sm:items-center justify-between bg-white p-4 rounded-xl shadow-sm border border-gray-100 gap-4">
+    <div className="w-full pb-8 space-y-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between bg-white px-5 py-2.5 rounded-xl shadow-none border border-slate-300/90 gap-3">
         <div className="flex items-center gap-3">
           <Button
             type="button"
             onClick={() => router.back()}
             variant="outline"
-            className="h-9 w-9 p-0 rounded-lg shrink-0 text-gray-600 hover:text-brand-primary hover:bg-brand-primary/10 transition-colors"
+            className="h-8 w-8 p-0 rounded-lg border-slate-300/80 shrink-0 text-slate-600 hover:text-brand-primary hover:bg-brand-primary/10 transition-colors"
             title="Go Back"
           >
             <ArrowLeft className="w-4 h-4" />
           </Button>
           <div>
-            <h1 className="text-lg md:text-xl font-bold text-gray-800">Edit Driver: {formData.name}</h1>
-            <p className="text-xs text-gray-500 mt-0.5">Update driver profile and documents.</p>
+            <h1 className="text-sm sm:text-base font-semibold text-slate-800 tracking-tight leading-tight">Edit Driver: {formData.name}</h1>
+            <p className="text-[11px] text-slate-500 mt-0.5">Update driver profile and documents</p>
           </div>
         </div>
-        <div className="flex gap-3">
-          <Button onClick={() => setDeleteConfirmOpen(true)} variant="outline" className="h-9 px-4 rounded-lg text-red-500 border-red-200 hover:bg-red-50 text-sm font-medium">
-            <Trash2 className="w-4 h-4 mr-2" /> Delete
+        <div className="flex gap-2">
+          <Button type="button" onClick={() => setDeleteConfirmOpen(true)} variant="outline" className="h-8 px-3 rounded-lg text-red-600 border-red-200 hover:bg-red-50 text-xs font-semibold">
+            <Trash2 className="w-3.5 h-3.5 mr-1.5" /> Delete
           </Button>
         </div>
       </div>
 
-      <form onSubmit={handleSubmit} noValidate className="space-y-6">
+      <form
+        onSubmit={handleSubmit}
+        noValidate
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            const target = e.target as HTMLElement;
+            if (target.tagName !== 'TEXTAREA' && (target as HTMLButtonElement).type !== 'submit') {
+              e.preventDefault();
+            }
+          }
+        }}
+        className="space-y-4"
+      >
         
-        <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-          {/* Personal Details */}
-          <Card className="border border-gray-100 shadow-sm rounded-2xl overflow-visible">
-            <CardHeader className="bg-gray-50 border-b border-gray-100 py-4 rounded-t-2xl">
-              <CardTitle className="text-lg text-brand-text-primary flex items-center gap-2">
-                <span className="flex items-center justify-center w-6 h-6 rounded-full bg-brand-secondary/10 text-brand-secondary text-sm">1</span>
-                Personal Details
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="p-6">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <Card className="border border-slate-300/90 shadow-none rounded-xl overflow-visible bg-white py-0 gap-0">
+          <CardContent className="p-5 space-y-6">
+            {/* Section 1: Personal Details */}
+            <div className="space-y-3.5">
+              <div className="flex items-center gap-2 text-xs font-semibold text-slate-700 uppercase tracking-wider pb-2 border-b border-slate-100">
+                <span className="w-1 h-3.5 rounded-full bg-brand-primary inline-block shrink-0" />
+                <span>1. Personal Details</span>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                 {(user?.role === 'logistic' || user?.role === 'superadmin') && (
-                  <div className="space-y-2 md:col-span-2 relative">
-                    <Label className="text-gray-600 font-medium">Assign Branch <span className="text-red-500">*</span></Label>
+                  <div className="space-y-1 relative">
+                    <Label className="text-xs font-medium text-slate-600">Assign Branch <span className="text-red-500">*</span></Label>
                     <div className="relative">
                       {branchSearch && filteredBranches.length > 0 && filteredBranches[0].name.toLowerCase().startsWith(branchSearch.toLowerCase()) && (
-                        <div className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-sm text-gray-400 select-none font-medium z-0 pl-[1px]">
+                        <div className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-sm text-slate-400 select-none font-medium z-0 pl-[1px]">
                           <span className="opacity-0">{filteredBranches[0].name.slice(0, branchSearch.length)}</span>
                           <span>{filteredBranches[0].name.slice(branchSearch.length)}</span>
                         </div>
@@ -316,10 +349,10 @@ export default function EditDriverPage() {
                         onBlur={() => setTimeout(() => setShowBranchDropdown(false), 250)}
                         onKeyDown={handleBranchKeyDown}
                         placeholder="Search Branch..."
-                        className="h-12 text-sm rounded-xl relative z-10 bg-transparent border-gray-200 focus-visible:border-brand-secondary focus-visible:ring-brand-secondary transition-all shadow-sm"
+                        className="h-9 text-sm rounded-[6px] relative z-10 bg-transparent border-slate-300/80 focus-visible:border-brand-primary focus-visible:ring-brand-primary shadow-none"
                       />
                       {showBranchDropdown && filteredBranches.length > 0 && (
-                        <div className="absolute z-50 left-0 right-0 mt-1 w-full bg-white rounded-xl border border-gray-200 p-1.5 shadow-lg max-h-56 overflow-y-auto">
+                        <div className="absolute z-50 left-0 right-0 mt-1 w-full bg-white rounded-lg border border-slate-200 p-1 shadow-lg max-h-56 overflow-y-auto">
                           {filteredBranches.map((suggestion, index) => (
                             <div
                               key={suggestion._id}
@@ -329,12 +362,12 @@ export default function EditDriverPage() {
                                 setShowBranchDropdown(false);
                                 setBranchHighlightIndex(-1);
                               }}
-                              className={`flex flex-col px-3 py-2.5 text-sm font-bold rounded-lg cursor-pointer transition-colors ${index === branchHighlightIndex
-                                  ? 'bg-brand-secondary/10 text-brand-secondary'
-                                  : 'hover:bg-gray-50 text-gray-800'
+                              className={`flex flex-col px-3 py-2 text-xs font-semibold rounded-md cursor-pointer transition-colors ${index === branchHighlightIndex
+                                  ? 'bg-brand-primary/10 text-brand-primary'
+                                  : 'hover:bg-slate-50 text-slate-800'
                                 }`}
                             >
-                              <span className="font-bold">{suggestion.name}</span>
+                              <span>{suggestion.name}</span>
                             </div>
                           ))}
                         </div>
@@ -343,14 +376,14 @@ export default function EditDriverPage() {
                     <ErrorText field="branch" />
                   </div>
                 )}
-                
-                <div className="space-y-2 md:col-span-2">
-                  <Label className="text-gray-600 font-medium">Full Name <span className="text-red-500">*</span></Label>
-                  <Input name="name" placeholder="Driver's Full Name" value={formData.name} onChange={handleChange} className={`h-12 bg-white rounded-xl focus-visible:ring-1 transition-all shadow-sm ${errors.name ? 'border-red-500 focus-visible:border-red-500 focus-visible:ring-red-500' : 'border-gray-200 focus-visible:border-brand-secondary focus-visible:ring-brand-secondary'}`} />
+
+                <div className="space-y-1">
+                  <Label className="text-xs font-medium text-slate-600">Full Name <span className="text-red-500">*</span></Label>
+                  <Input name="name" placeholder="Driver's Full Name" value={formData.name} onChange={handleChange} className={`h-9 bg-white rounded-[6px] text-sm shadow-none ${errors.name ? 'border-red-500 focus-visible:ring-red-500' : 'border-slate-300/80 focus-visible:border-brand-primary focus-visible:ring-brand-primary'}`} />
                   <ErrorText field="name" />
                 </div>
-                <div className="space-y-2 md:col-span-2">
-                  <Label className="text-gray-600 font-medium">Status <span className="text-red-500">*</span></Label>
+                <div className="space-y-1">
+                  <Label className="text-xs font-medium text-slate-600">Status <span className="text-red-500">*</span></Label>
                   <ThemeSelect 
                     name="status" 
                     value={formData.status} 
@@ -361,117 +394,86 @@ export default function EditDriverPage() {
                       { value: 'on-leave', label: 'On Leave' },
                       { value: 'inactive', label: 'Inactive' }
                     ]}
-                    className={`flex w-full h-12 rounded-xl bg-white border px-3 text-sm focus-visible:outline-none focus-visible:ring-1 transition-all shadow-sm ${errors.status ? 'border-red-500 focus-visible:border-red-500 focus-visible:ring-red-500' : 'border-gray-200 focus-visible:border-brand-secondary focus-visible:ring-brand-secondary'}`}
+                    className={`flex w-full h-9 rounded-[6px] bg-white border px-3 text-sm focus-visible:outline-none focus-visible:ring-1 shadow-none ${errors.status ? 'border-red-500 focus-visible:ring-red-500' : 'border-slate-300/80 focus-visible:border-brand-primary focus-visible:ring-brand-primary'}`}
                   />
                   <ErrorText field="status" />
                 </div>
-                <div className="space-y-2 md:col-span-2">
-                  <Label className="text-gray-600 font-medium">Residential Address</Label>
-                  <textarea name="address" rows={2} placeholder="Full address" value={formData.address} onChange={handleChange} className="flex w-full rounded-xl bg-white border border-gray-200 p-3 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:border-brand-secondary focus-visible:ring-brand-secondary transition-all shadow-sm resize-none" />
+                <div className="space-y-1 md:col-span-2 lg:col-span-3">
+                  <Label className="text-xs font-medium text-slate-600">Residential Address</Label>
+                  <textarea name="address" rows={2} placeholder="Full address" value={formData.address} onChange={handleChange} className="flex w-full rounded-[6px] bg-white border border-slate-300/80 p-2.5 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:border-brand-primary focus-visible:ring-brand-primary shadow-none resize-none" />
                 </div>
-                
-
               </div>
-            </CardContent>
-          </Card>
+            </div>
 
-          <div className="space-y-6">
-            {/* Contact Details */}
-            <Card className="border border-gray-100 shadow-sm rounded-2xl overflow-visible">
-              <CardHeader className="bg-gray-50 border-b border-gray-100 py-4 rounded-t-2xl">
-                <CardTitle className="text-lg text-brand-text-primary flex items-center gap-2">
-                  <span className="flex items-center justify-center w-6 h-6 rounded-full bg-brand-secondary/10 text-brand-secondary text-sm">2</span>
-                  Contact Information
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="p-6">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <div className="space-y-2">
-                    <Label className="text-gray-600 font-medium">Primary Phone <span className="text-red-500">*</span></Label>
-                    <Input name="phone" placeholder="10-digit mobile number" value={formData.phone} onChange={handleChange} className={`h-12 bg-white rounded-xl focus-visible:ring-1 transition-all shadow-sm ${errors.phone ? 'border-red-500 focus-visible:border-red-500 focus-visible:ring-red-500' : 'border-gray-200 focus-visible:border-brand-secondary focus-visible:ring-brand-secondary'}`} />
-                    <ErrorText field="phone" />
-                  </div>
-                  <div className="space-y-2">
-                    <Label className="text-gray-600 font-medium">Emergency Phone</Label>
-                    <Input name="alternatePhone" placeholder="Emergency contact number" value={formData.alternatePhone} onChange={handleChange} className={`h-12 bg-white rounded-xl focus-visible:ring-1 transition-all shadow-sm ${errors.alternatePhone ? 'border-red-500 focus-visible:border-red-500 focus-visible:ring-red-500' : 'border-gray-200 focus-visible:border-brand-secondary focus-visible:ring-brand-secondary'}`} />
-                    <ErrorText field="alternatePhone" />
-                  </div>
+            {/* Section 2: Contact Information */}
+            <div className="space-y-3.5">
+              <div className="flex items-center gap-2 text-xs font-semibold text-slate-700 uppercase tracking-wider pb-2 border-b border-slate-100">
+                <span className="w-1 h-3.5 rounded-full bg-brand-primary inline-block shrink-0" />
+                <span>2. Contact Information</span>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-1">
+                  <Label className="text-xs font-medium text-slate-600">Primary Phone <span className="text-red-500">*</span></Label>
+                  <Input name="phone" placeholder="10-digit mobile number" value={formData.phone} onChange={handleChange} className={`h-9 bg-white rounded-[6px] text-sm shadow-none ${errors.phone ? 'border-red-500 focus-visible:ring-red-500' : 'border-slate-300/80 focus-visible:border-brand-primary focus-visible:ring-brand-primary'}`} />
+                  <ErrorText field="phone" />
                 </div>
-              </CardContent>
-            </Card>
+                <div className="space-y-1">
+                  <Label className="text-xs font-medium text-slate-600">Emergency Phone</Label>
+                  <Input name="alternatePhone" placeholder="Emergency contact number" value={formData.alternatePhone} onChange={handleChange} className={`h-9 bg-white rounded-[6px] text-sm shadow-none ${errors.alternatePhone ? 'border-red-500 focus-visible:ring-red-500' : 'border-slate-300/80 focus-visible:border-brand-primary focus-visible:ring-brand-primary'}`} />
+                  <ErrorText field="alternatePhone" />
+                </div>
+              </div>
+            </div>
 
-            {/* KYC & License */}
-            <Card className="border border-gray-100 shadow-sm rounded-2xl overflow-visible">
-              <CardHeader className="bg-gray-50 border-b border-gray-100 py-4 rounded-t-2xl">
-                <CardTitle className="text-lg text-brand-text-primary flex items-center gap-2">
-                  <span className="flex items-center justify-center w-6 h-6 rounded-full bg-brand-secondary/10 text-brand-secondary text-sm">3</span>
-                  License & KYC
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="p-6">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <div className="space-y-2 md:col-span-2">
-                    <Label className="text-gray-600 font-medium">Driving License Number <span className="text-red-500">*</span></Label>
-                    <Input name="licenseNumber" placeholder="DL Number" value={formData.licenseNumber} onChange={handleChange} className={`h-12 bg-white rounded-xl focus-visible:ring-1 transition-all shadow-sm uppercase ${errors.licenseNumber ? 'border-red-500 focus-visible:border-red-500 focus-visible:ring-red-500' : 'border-gray-200 focus-visible:border-brand-secondary focus-visible:ring-brand-secondary'}`} />
-                    <ErrorText field="licenseNumber" />
-                  </div>
-                  <div className="space-y-2">
-                    <Label className="text-gray-600 font-medium">License Expiry Date</Label>
-                    <DatePicker value={formData.licenseExpiry} onChange={(date) => handleDateChange('licenseExpiry', date)} />
-                  </div>
-                  <div className="space-y-2">
-                    <Label className="text-gray-600 font-medium">Aadhar Card Number</Label>
-                    <Input name="aadharNumber" placeholder="12-digit Aadhar" value={formData.aadharNumber} onChange={handleChange} className="h-12 bg-white rounded-xl focus-visible:ring-1 border-gray-200 focus-visible:border-brand-secondary focus-visible:ring-brand-secondary transition-all shadow-sm" />
-                  </div>
+            {/* Section 3: License & KYC */}
+            <div className="space-y-3.5">
+              <div className="flex items-center gap-2 text-xs font-semibold text-slate-700 uppercase tracking-wider pb-2 border-b border-slate-100">
+                <span className="w-1 h-3.5 rounded-full bg-brand-primary inline-block shrink-0" />
+                <span>3. License &amp; KYC</span>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="space-y-1">
+                  <Label className="text-xs font-medium text-slate-600">Driving License Number <span className="text-red-500">*</span></Label>
+                  <Input name="licenseNumber" placeholder="DL Number" value={formData.licenseNumber} onChange={handleChange} className={`h-9 bg-white rounded-[6px] text-sm shadow-none uppercase ${errors.licenseNumber ? 'border-red-500 focus-visible:ring-red-500' : 'border-slate-300/80 focus-visible:border-brand-primary focus-visible:ring-brand-primary'}`} />
+                  <ErrorText field="licenseNumber" />
                 </div>
-              </CardContent>
-            </Card>
+                <div className="space-y-1">
+                  <Label className="text-xs font-medium text-slate-600">License Expiry Date</Label>
+                  <DatePicker value={formData.licenseExpiry} onChange={(date) => handleDateChange('licenseExpiry', date)} />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs font-medium text-slate-600">Aadhar Card Number</Label>
+                  <Input name="aadharNumber" placeholder="12-digit Aadhar" value={formData.aadharNumber} onChange={handleChange} className="h-9 bg-white rounded-[6px] text-sm border-slate-300/80 focus-visible:border-brand-primary focus-visible:ring-brand-primary shadow-none" />
+                </div>
+              </div>
+            </div>
+          </CardContent>
+
+          {/* Action Buttons */}
+          <div className="flex justify-end gap-2.5 px-5 py-3.5 border-t border-slate-200 bg-slate-50/50 rounded-b-xl">
+            <Button variant="outline" type="button" onClick={() => router.back()} className="h-9 px-4 rounded-lg border-slate-300 text-xs font-medium">
+              Cancel
+            </Button>
+            <Button type="submit" disabled={isLoading} className="h-9 px-5 rounded-lg bg-brand-primary hover:bg-brand-primary-dark text-white shadow-none text-xs font-semibold transition-all">
+              {isLoading ? 'Updating...' : 'Update Driver'}
+            </Button>
           </div>
-        </div>
-
-        {/* Action Buttons */}
-        <div className="flex justify-end gap-4 pt-4 border-t border-gray-100">
-          <Button variant="outline" type="button" onClick={() => router.back()} className="h-14 px-8 rounded-xl border-gray-200 hover:bg-gray-50 text-base font-medium">
-            Cancel
-          </Button>
-          <Button type="submit" disabled={isLoading} className="h-14 px-10 rounded-xl bg-brand-secondary hover:bg-brand-secondary/90 text-white shadow-lg shadow-brand-secondary/20 text-base font-bold transition-all">
-            {isLoading ? 'Updating...' : 'Update Driver'}
-          </Button>
-        </div>
+        </Card>
 
       </form>
 
-      <Dialog open={deleteConfirmOpen} onOpenChange={setDeleteConfirmOpen}>
-        <DialogContent className="sm:max-w-md bg-white overflow-hidden p-6 rounded-2xl shadow-xl border-none">
-          <DialogHeader>
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-red-100 mb-4">
-              <AlertTriangle className="h-6 w-6 text-red-600" aria-hidden="true" />
-            </div>
-            <DialogTitle className="text-center text-xl font-bold">Delete Driver?</DialogTitle>
-            <DialogDescription className="text-center text-base mt-2 text-gray-500">
-              Are you sure you want to delete this driver? This action cannot be undone and will permanently remove this driver profile and logs from the system.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="flex flex-row justify-center gap-4 mt-8 w-full border-t border-gray-100 pt-5">
-            <Button
-              type="button"
-              variant="outline"
-              className="flex-1 h-11 bg-white border-gray-200 text-gray-700 hover:bg-gray-50 hover:text-gray-900 shadow-sm rounded-xl font-semibold"
-              onClick={() => setDeleteConfirmOpen(false)}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              className="flex-1 h-11 bg-red-600 text-white hover:bg-red-700 shadow-sm rounded-xl font-semibold animate-none"
-              onClick={handleDelete}
-              disabled={isLoading}
-            >
-              {isLoading ? 'Deleting...' : 'Yes, Delete'}
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
+      <ConfirmDialog
+        isOpen={deleteConfirmOpen}
+        onClose={() => setDeleteConfirmOpen(false)}
+        onConfirm={handleDelete}
+        title="Delete Driver?"
+        description="Are you sure you want to delete this driver? This action cannot be undone and will permanently remove this driver profile and logs from the system."
+        confirmText={isLoading ? 'Deleting...' : 'Yes, delete it'}
+        cancelText="Cancel"
+        variant="danger"
+        isLoading={isLoading}
+        closeOnConfirm={false}
+      />
     </div>
   );
 }

@@ -9,6 +9,8 @@ import { FileText, Printer, CheckSquare, Square, IndianRupee, CreditCard, Filter
 import { ThemeSelect } from '@/components/ui/theme-select';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { toast } from 'sonner';
+import { formatCurrency } from '@/lib/currencyUtils';
 
 export default function BillingManager({ 
   initialPendingBookings, 
@@ -65,7 +67,7 @@ export default function BillingManager({
 
   const handleGenerateInvoice = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (selectedBookings.length === 0) return alert('Select at least one booking');
+    if (selectedBookings.length === 0) return toast.error('Select at least one booking');
     
     setIsGenerating(true);
     try {
@@ -88,7 +90,7 @@ export default function BillingManager({
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
 
-      // Reset & Refresh
+      toast.success('Master invoice generated successfully');
       setSelectedBookings([]);
       setClientId('');
       setClientName('');
@@ -99,7 +101,7 @@ export default function BillingManager({
       router.refresh();
       
     } catch (err: any) {
-      alert(err.message || 'Failed to generate invoice');
+      toast.error(err.message || 'Failed to generate invoice');
     } finally {
       setIsGenerating(false);
     }
@@ -119,11 +121,12 @@ export default function BillingManager({
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
 
+      toast.success('Payment updated successfully');
       setUpdatingInvoice(null);
       setAmountToUpdate('');
       router.refresh();
     } catch (err: any) {
-      alert(err.message || 'Failed to update payment');
+      toast.error(err.message || 'Failed to update payment');
     } finally {
       setIsUpdating(false);
     }
@@ -141,76 +144,76 @@ export default function BillingManager({
     .reduce((acc, curr) => acc + (curr.charges?.totalAmount || 0), 0);
 
   return (
-    <div>
+    <div className="space-y-4">
       {/* Tabs */}
-      <div className="flex border-b border-gray-200 mb-6 gap-6">
+      <div className="inline-flex bg-slate-100 p-0.5 rounded-lg border border-slate-200/80">
         <button 
           onClick={() => setActiveTab('pending')}
-          className={`pb-3 px-2 font-bold transition-all text-sm uppercase tracking-wide border-b-2 ${activeTab === 'pending' ? 'border-brand-primary text-brand-primary' : 'border-transparent text-gray-500 hover:text-gray-800'}`}
+          className={`cursor-pointer px-3.5 py-1.5 rounded-md font-semibold text-xs transition-all ${activeTab === 'pending' ? 'bg-white text-brand-primary border border-slate-200/70' : 'text-slate-600 hover:text-slate-800'}`}
         >
           Pending Bookings ({initialPendingBookings.length})
         </button>
         <button 
           onClick={() => setActiveTab('invoices')}
-          className={`pb-3 px-2 font-bold transition-all text-sm uppercase tracking-wide border-b-2 ${activeTab === 'invoices' ? 'border-brand-primary text-brand-primary' : 'border-transparent text-gray-500 hover:text-gray-800'}`}
+          className={`cursor-pointer px-3.5 py-1.5 rounded-md font-semibold text-xs transition-all ${activeTab === 'invoices' ? 'bg-white text-brand-primary border border-slate-200/70' : 'text-slate-600 hover:text-slate-800'}`}
         >
-          Generated Invoices
+          Generated Invoices ({initialInvoices.length})
         </button>
       </div>
 
       {activeTab === 'pending' && (
-        <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 xl:grid-cols-3 gap-5">
           <div className="xl:col-span-2">
-            <Card className="border-none shadow-sm rounded-2xl bg-white">
-              <CardHeader className="flex flex-row items-center justify-between border-b border-gray-100 pb-4">
-                <CardTitle className="text-xl font-bold">Unbilled LRs</CardTitle>
+            <Card className="border border-slate-300/90 shadow-none rounded-xl bg-white overflow-hidden py-0 gap-0">
+              <CardHeader className="flex flex-row items-center justify-between border-b border-slate-200 px-5 py-2.5 bg-slate-50/70">
+                <CardTitle className="text-sm font-semibold text-slate-800">Unbilled LRs</CardTitle>
                 {selectedBookings.length > 0 && (
-                  <div className="bg-brand-primary/10 text-brand-primary px-3 py-1.5 rounded-full text-sm font-bold animate-in fade-in">
-                    {selectedBookings.length} Selected (₹{selectedTotal.toLocaleString('en-IN')})
+                  <div className="bg-brand-primary/10 text-brand-primary px-2.5 py-1 rounded-md text-xs font-semibold tabular-nums">
+                    {selectedBookings.length} Selected ({formatCurrency(selectedTotal)})
                   </div>
                 )}
               </CardHeader>
               <CardContent className="p-0">
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left">
+                  <table className="w-full text-left border-collapse">
                     <thead>
-                      <tr className="bg-gray-50 text-gray-500 text-sm border-b border-gray-100">
-                        <th className="p-4 w-10">
+                      <tr className="bg-brand-primary/[0.06] text-slate-800 text-[11px] font-semibold uppercase tracking-wider border-b border-brand-primary/20 divide-x divide-brand-primary/15 whitespace-nowrap">
+                        <th className="py-2.5 px-3.5 w-10 text-center">
                           <button onClick={() => {
                             if (selectedBookings.length === filteredPendingBookings.length) setSelectedBookings([]);
                             else setSelectedBookings(filteredPendingBookings.map(b => b._id));
                           }}>
                             {selectedBookings.length === filteredPendingBookings.length && filteredPendingBookings.length > 0 ? 
-                              <CheckSquare className="w-5 h-5 text-brand-primary" /> : 
-                              <Square className="w-5 h-5" />
+                              <CheckSquare className="w-4 h-4 text-brand-primary" /> : 
+                              <Square className="w-4 h-4" />
                             }
                           </button>
                         </th>
-                        <th className="font-semibold p-4">LR Number</th>
-                        <th className="font-semibold p-4">Date</th>
-                        <th className="font-semibold p-4">Client (Consignor)</th>
-                        <th className="font-semibold p-4">Route</th>
-                        <th className="font-semibold p-4 text-right">Amount</th>
+                        <th className="py-2.5 px-3.5">LR Number</th>
+                        <th className="py-2.5 px-3.5">Date</th>
+                        <th className="py-2.5 px-3.5">Client (Consignor)</th>
+                        <th className="py-2.5 px-3.5">Route</th>
+                        <th className="py-2.5 px-3.5 text-right">Amount</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-gray-50">
+                    <tbody className="divide-y divide-slate-200/80 text-[13px]">
                       {filteredPendingBookings.length === 0 ? (
                          <tr>
-                          <td colSpan={6} className="p-8 text-center text-gray-500">No pending bookings to invoice.</td>
+                          <td colSpan={6} className="p-8 text-center text-slate-500">No pending bookings to invoice.</td>
                         </tr>
                       ) : filteredPendingBookings.map((b) => (
-                        <tr key={b._id} className={`hover:bg-gray-50 transition-colors cursor-pointer ${selectedBookings.includes(b._id) ? 'bg-brand-primary/5' : ''}`} onClick={() => toggleSelection(b._id)}>
-                          <td className="p-4">
+                        <tr key={b._id} className={`odd:bg-white even:bg-slate-50/40 hover:bg-emerald-50/40 transition-colors divide-x divide-slate-200/60 cursor-pointer ${selectedBookings.includes(b._id) ? '!bg-brand-primary/5' : ''}`} onClick={() => toggleSelection(b._id)}>
+                          <td className="py-2.5 px-3.5 text-center">
                             {selectedBookings.includes(b._id) ? 
-                              <CheckSquare className="w-5 h-5 text-brand-primary" /> : 
-                              <Square className="w-5 h-5 text-gray-300" />
+                              <CheckSquare className="w-4 h-4 text-brand-primary mx-auto" /> : 
+                              <Square className="w-4 h-4 text-slate-300 mx-auto" />
                             }
                           </td>
-                          <td className="p-4 font-bold">{b.lrNumber}</td>
-                          <td className="p-4 text-sm text-gray-600">{new Date(b.bookingDate).toLocaleDateString('en-IN')}</td>
-                          <td className="p-4 text-sm font-medium">{b.consignor?.name || 'N/A'}</td>
-                          <td className="p-4 text-xs text-gray-500">{b.pickupLocation} &rarr; {b.deliveryLocation}</td>
-                          <td className="p-4 text-right font-bold">₹{b.charges?.totalAmount?.toLocaleString('en-IN') || 0}</td>
+                          <td className="py-2.5 px-3.5 font-semibold text-brand-primary">{b.lrNumber}</td>
+                          <td className="py-2.5 px-3.5 text-slate-700 font-medium tabular-nums">{new Date(b.bookingDate).toLocaleDateString('en-IN')}</td>
+                          <td className="py-2.5 px-3.5 font-medium text-slate-900">{b.consignor?.name || 'N/A'}</td>
+                          <td className="py-2.5 px-3.5 text-slate-700 font-medium capitalize">{b.pickupLocation} &rarr; {b.deliveryLocation}</td>
+                          <td className="py-2.5 px-3.5 text-right font-semibold text-slate-900 tabular-nums">{formatCurrency(b.charges?.totalAmount)}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -221,21 +224,29 @@ export default function BillingManager({
           </div>
 
           <div>
-            <Card className="border-none shadow-sm rounded-2xl bg-white sticky top-24">
-              <CardHeader className="border-b border-gray-100 pb-4">
-                <CardTitle className="text-lg font-bold flex items-center gap-2">
-                  <FileText className="w-5 h-5 text-brand-primary" /> Generate Master Invoice
+            <Card className="border border-slate-300/90 shadow-none rounded-xl bg-white sticky top-24 overflow-hidden py-0 gap-0">
+              <CardHeader className="border-b border-slate-200 px-5 py-2.5 bg-slate-50/70">
+                <CardTitle className="text-sm font-semibold text-slate-800 flex items-center gap-2">
+                  <FileText className="w-4 h-4 text-brand-primary" /> Generate Master Invoice
                 </CardTitle>
               </CardHeader>
-              <CardContent className="p-6">
+              <CardContent className="p-5">
                 {selectedBookings.length === 0 ? (
-                  <div className="text-center p-6 text-gray-500 border border-dashed rounded-xl bg-gray-50">
-                    <p className="text-sm">Select one or more bookings from the list to generate an invoice.</p>
+                  <div className="text-center p-6 text-slate-500 border border-dashed border-slate-300 rounded-lg bg-slate-50/50">
+                    <p className="text-xs">Select one or more bookings from the list to generate an invoice.</p>
                   </div>
                 ) : (
-                  <form onSubmit={handleGenerateInvoice} className="space-y-4">
+                  <form
+                    onSubmit={handleGenerateInvoice}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && (e.target as HTMLElement).tagName !== 'BUTTON') {
+                        e.preventDefault();
+                      }
+                    }}
+                    className="space-y-3.5"
+                  >
                     <div>
-                      <Label htmlFor="clientSelect">Select Client</Label>
+                      <Label htmlFor="clientSelect" className="text-xs font-medium text-slate-600">Select Client</Label>
                       <ThemeSelect 
                         name="selectedClient"
                         value={clientId} 
@@ -245,42 +256,42 @@ export default function BillingManager({
                           { value: 'new', label: '+ Add New Client (Manual Entry)' }
                         ]}
                         placeholder="-- Choose a Client --"
-                        className="mt-1"
+                        className="mt-1 h-9 rounded-[6px] border-slate-300/80 shadow-none text-sm"
                       />
                     </div>
 
                     {(clientId === 'new' || clients.length === 0) && (
                       <div>
-                        <Label htmlFor="clientName">Billed To (Client Name) *</Label>
-                        <Input id="clientName" value={clientName} onChange={e => setClientName(e.target.value)} required placeholder="e.g. Reliance Industries" className="mt-1" />
+                        <Label htmlFor="clientName" className="text-xs font-medium text-slate-600">Billed To (Client Name) *</Label>
+                        <Input id="clientName" value={clientName} onChange={e => setClientName(e.target.value)} required placeholder="e.g. Reliance Industries" className="mt-1 h-9 rounded-[6px] border-slate-300/80 shadow-none text-sm" />
                       </div>
                     )}
                     
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-2 gap-3">
                       <div>
-                        <Label htmlFor="clientPhone">Phone</Label>
-                        <Input id="clientPhone" value={clientPhone} onChange={e => setClientPhone(e.target.value)} disabled={clientId !== 'new' && !!clientId} placeholder="Optional" className="mt-1" />
+                        <Label htmlFor="clientPhone" className="text-xs font-medium text-slate-600">Phone</Label>
+                        <Input id="clientPhone" value={clientPhone} onChange={e => setClientPhone(e.target.value)} disabled={clientId !== 'new' && !!clientId} placeholder="Optional" className="mt-1 h-9 rounded-[6px] border-slate-300/80 shadow-none text-sm" />
                       </div>
                       <div>
-                        <Label htmlFor="clientGst">GSTIN</Label>
-                        <Input id="clientGst" value={clientGst} onChange={e => setClientGst(e.target.value)} disabled={clientId !== 'new' && !!clientId} placeholder="Optional" className="mt-1" />
+                        <Label htmlFor="clientGst" className="text-xs font-medium text-slate-600">GSTIN</Label>
+                        <Input id="clientGst" value={clientGst} onChange={e => setClientGst(e.target.value)} disabled={clientId !== 'new' && !!clientId} placeholder="Optional" className="mt-1 h-9 rounded-[6px] border-slate-300/80 shadow-none text-sm" />
                       </div>
                     </div>
                     <div>
-                      <Label htmlFor="clientAddress">Billing Address</Label>
-                      <Input id="clientAddress" value={clientAddress} onChange={e => setClientAddress(e.target.value)} disabled={clientId !== 'new' && !!clientId} placeholder="Complete address" className="mt-1" />
+                      <Label htmlFor="clientAddress" className="text-xs font-medium text-slate-600">Billing Address</Label>
+                      <Input id="clientAddress" value={clientAddress} onChange={e => setClientAddress(e.target.value)} disabled={clientId !== 'new' && !!clientId} placeholder="Complete address" className="mt-1 h-9 rounded-[6px] border-slate-300/80 shadow-none text-sm" />
                     </div>
-                    <div className="pt-4 border-t border-gray-100">
-                      <div className="flex justify-between items-center mb-2">
-                        <span className="text-sm font-medium text-gray-500">Selected LRs:</span>
-                        <span className="font-bold">{selectedBookings.length}</span>
+                    <div className="pt-3 border-t border-slate-200">
+                      <div className="flex justify-between items-center mb-1.5">
+                        <span className="text-xs font-medium text-slate-500">Selected LRs:</span>
+                        <span className="text-xs font-semibold text-slate-800 tabular-nums">{selectedBookings.length}</span>
                       </div>
-                      <div className="flex justify-between items-center text-lg">
-                        <span className="font-bold text-gray-800">Total Amount:</span>
-                        <span className="font-extrabold text-brand-primary">₹{selectedTotal.toLocaleString('en-IN')}</span>
+                      <div className="flex justify-between items-center">
+                        <span className="text-sm font-semibold text-slate-800">Total Amount:</span>
+                        <span className="text-base font-bold text-brand-primary tabular-nums">{formatCurrency(selectedTotal)}</span>
                       </div>
                     </div>
-                    <Button type="submit" disabled={isGenerating} className="w-full font-bold h-12 text-md mt-4">
+                    <Button type="submit" disabled={isGenerating} className="w-full font-semibold h-9 rounded-lg text-xs shadow-none bg-brand-primary hover:bg-brand-primary-dark text-white">
                       {isGenerating ? 'Generating...' : 'Create Master Invoice'}
                     </Button>
                   </form>
@@ -292,33 +303,34 @@ export default function BillingManager({
       )}
 
       {activeTab === 'invoices' && (
-        <Card className="border-none shadow-sm rounded-2xl bg-white">
-          <CardHeader className="flex flex-col sm:flex-row justify-between items-start sm:items-center border-b border-gray-100 pb-4 gap-4">
-            <CardTitle className="text-xl font-bold text-brand-text-primary">Generated Invoices</CardTitle>
+        <Card className="border border-slate-300/90 shadow-none rounded-xl bg-white overflow-hidden py-0 gap-0">
+          <CardHeader className="flex flex-col sm:flex-row justify-between items-start sm:items-center border-b border-slate-200 px-5 py-2.5 bg-slate-50/70 gap-3">
+            <CardTitle className="text-sm font-semibold text-slate-800">Generated Invoices</CardTitle>
             <div className="relative w-full sm:w-64">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4" />
+              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 w-3.5 h-3.5" />
               <Input
                 value={invoiceSearch}
                 onChange={(e) => setInvoiceSearch(e.target.value)}
                 placeholder="Search Invoice No or Client..."
-                className="pl-9 h-10 bg-white rounded-xl border-gray-200 shadow-sm focus-visible:ring-1 focus-visible:ring-brand-primary/50 text-sm w-full"
+                className="pl-8 h-8 bg-white rounded-[6px] border-slate-300/80 shadow-none focus-visible:ring-1 focus-visible:ring-brand-primary text-xs w-full"
               />
             </div>
           </CardHeader>
           <CardContent className="p-0">
             <div className="overflow-x-auto">
-              <table className="w-full text-left">
+              <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="bg-gray-50 text-gray-500 text-sm border-b border-gray-100">
-                    <th className="font-semibold p-4">Invoice No</th>
-                    <th className="font-semibold p-4">Date</th>
-                    <th className="font-semibold p-4">Client Name</th>
-                    <th className="font-semibold p-4">Amount</th>
-                    <th className="font-semibold p-4">Status</th>
-                    <th className="font-semibold p-4 text-right">Actions</th>
+                  <tr className="bg-brand-primary/[0.06] text-slate-800 text-[11px] font-semibold uppercase tracking-wider border-b border-brand-primary/20 divide-x divide-brand-primary/15 whitespace-nowrap">
+                    <th className="py-2.5 px-3 w-14 text-center">Sr.</th>
+                    <th className="py-2.5 px-3.5">Invoice No</th>
+                    <th className="py-2.5 px-3.5">Date</th>
+                    <th className="py-2.5 px-3.5">Client Name</th>
+                    <th className="py-2.5 px-3.5 text-right">Amount</th>
+                    <th className="py-2.5 px-3.5 text-center">Status</th>
+                    <th className="py-2.5 px-3.5 text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-50">
+                <tbody className="divide-y divide-slate-200/80 text-[13px]">
                   {(() => {
                     const filtered = initialInvoices.filter(inv => {
                       if (!invoiceSearch) return true;
@@ -329,43 +341,46 @@ export default function BillingManager({
                       );
                     });
                     if (filtered.length === 0) {
-                      return <tr><td colSpan={6} className="p-8 text-center text-gray-500">No matching invoices found.</td></tr>;
+                      return <tr><td colSpan={7} className="p-10 text-center text-slate-500">No matching invoices found.</td></tr>;
                     }
-                    return filtered.map((inv) => (
-                      <tr key={inv._id} className="hover:bg-gray-50 transition-colors">
-                        <td className="p-4 font-bold text-brand-primary">{inv.invoiceNumber}</td>
-                        <td className="p-4 text-sm text-gray-600">{new Date(inv.invoiceDate).toLocaleDateString('en-IN')}</td>
-                        <td className="p-4 font-medium">
+                    return filtered.map((inv, idx) => (
+                      <tr key={inv._id} className="odd:bg-white even:bg-slate-50/40 hover:bg-emerald-50/40 transition-colors divide-x divide-slate-200/60 whitespace-nowrap">
+                        <td className="py-2.5 px-3 text-center text-slate-500 font-medium tabular-nums">{idx + 1}</td>
+                        <td className="py-2.5 px-3.5 font-semibold text-brand-primary tabular-nums">{inv.invoiceNumber}</td>
+                        <td className="py-2.5 px-3.5 text-xs text-slate-600 tabular-nums">{new Date(inv.invoiceDate).toLocaleDateString('en-IN')}</td>
+                        <td className="py-2.5 px-3.5 font-medium text-slate-900">
                           {inv.clientName}
-                          <span className="block text-xs text-gray-500">{inv.bookings.length} Trips</span>
+                          <span className="block text-[11px] text-slate-500">{inv.bookings.length} Trips</span>
                         </td>
-                        <td className="p-4">
-                          <div className="font-bold">₹{inv.grandTotal.toLocaleString('en-IN')}</div>
-                          {inv.amountPaid > 0 && <div className="text-xs text-brand-success font-medium">Paid: ₹{inv.amountPaid.toLocaleString('en-IN')}</div>}
+                        <td className="py-2.5 px-3.5 text-right tabular-nums">
+                          <div className="font-semibold text-slate-900">{formatCurrency(inv.grandTotal)}</div>
+                          {inv.amountPaid > 0 && <div className="text-[11px] text-emerald-600 font-medium">Paid: {formatCurrency(inv.amountPaid)}</div>}
                         </td>
-                        <td className="p-4">
-                          <span className={`px-3 py-1 rounded-full text-xs font-bold uppercase border inline-block
-                            ${inv.status === 'paid' ? 'bg-green-50 text-green-700 border-green-200' : ''}
+                        <td className="py-2.5 px-3.5 text-center">
+                          <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold uppercase border inline-block
+                            ${inv.status === 'paid' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : ''}
                             ${inv.status === 'partial' ? 'bg-orange-50 text-orange-700 border-orange-200' : ''}
                             ${inv.status === 'unpaid' ? 'bg-red-50 text-red-700 border-red-200' : ''}
                           `}>
                             {inv.status}
                           </span>
                         </td>
-                        <td className="p-4 text-right flex items-center justify-end gap-2">
-                          <Button 
-                            variant="outline" 
-                            size="sm" 
-                            onClick={() => { setUpdatingInvoice(inv); setAmountToUpdate(inv.amountPaid); }}
-                            className="h-9 border-gray-200 hover:border-brand-primary hover:text-brand-primary"
-                          >
-                            <IndianRupee className="w-4 h-4 mr-1" /> Update Pay
-                          </Button>
-                          <Link href={`/admin/billing/${inv._id}/print`} target="_blank">
-                            <Button variant="default" size="sm" className="h-9 bg-gray-800 hover:bg-black text-white">
-                              <Printer className="w-4 h-4 mr-1" /> Print
+                        <td className="py-2 px-3.5 text-right">
+                          <div className="flex items-center justify-end gap-1.5">
+                            <Button 
+                              variant="outline" 
+                              size="sm" 
+                              onClick={() => { setUpdatingInvoice(inv); setAmountToUpdate(inv.amountPaid); }}
+                              className="h-7.5 px-2.5 text-xs rounded-lg border-slate-300 hover:border-brand-primary hover:text-brand-primary shadow-none"
+                            >
+                              <IndianRupee className="w-3.5 h-3.5 mr-1" /> Update Pay
                             </Button>
-                          </Link>
+                            <Link href={`/admin/billing/${inv._id}/print`} target="_blank">
+                              <Button variant="default" size="sm" className="h-7.5 px-2.5 text-xs rounded-lg bg-slate-800 hover:bg-black text-white shadow-none">
+                                <Printer className="w-3.5 h-3.5 mr-1" /> Print
+                              </Button>
+                            </Link>
+                          </div>
                         </td>
                       </tr>
                     ));
@@ -379,19 +394,19 @@ export default function BillingManager({
 
       {/* Payment Update Modal */}
       {updatingInvoice && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden">
-            <div className="p-6 border-b border-gray-100">
-              <h3 className="text-xl font-bold">Update Payment</h3>
-              <p className="text-sm text-gray-500 mt-1">Invoice: {updatingInvoice.invoiceNumber}</p>
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-[1px] z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-xl border border-slate-200 shadow-lg w-full max-w-md overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-slate-200 bg-slate-50/70">
+              <h3 className="text-sm sm:text-base font-semibold text-slate-800">Update Payment</h3>
+              <p className="text-xs text-slate-500 mt-0.5 tabular-nums">Invoice: {updatingInvoice.invoiceNumber}</p>
             </div>
-            <form onSubmit={handleUpdatePayment} className="p-6 space-y-4">
-              <div className="bg-gray-50 p-4 rounded-xl flex justify-between items-center mb-4">
-                <span className="font-semibold text-gray-700">Total Invoice Amount:</span>
-                <span className="font-bold text-lg">₹{updatingInvoice.grandTotal.toLocaleString('en-IN')}</span>
+            <form onSubmit={handleUpdatePayment} className="p-5 space-y-4">
+              <div className="bg-slate-50 border border-slate-200 p-3.5 rounded-lg flex justify-between items-center">
+                <span className="text-xs font-medium text-slate-600">Total Invoice Amount:</span>
+                <span className="font-bold text-base text-slate-900 tabular-nums">{formatCurrency(updatingInvoice.grandTotal)}</span>
               </div>
-              <div className="space-y-2">
-                <Label className="text-gray-600 font-medium">Total Amount Received So Far (₹)</Label>
+              <div className="space-y-1">
+                <Label className="text-xs font-medium text-slate-600">Total Amount Received So Far (₹)</Label>
                 <Input 
                   type="number" 
                   value={amountToUpdate} 
@@ -399,12 +414,12 @@ export default function BillingManager({
                   required 
                   min="0"
                   max={updatingInvoice.grandTotal}
-                  className="mt-1 h-12 bg-white rounded-xl border-gray-200 focus-visible:ring-1 focus-visible:border-brand-primary focus-visible:ring-brand-primary text-lg font-bold transition-all shadow-sm"
+                  className="h-9 bg-white rounded-[6px] border-slate-300/80 focus-visible:ring-1 focus-visible:border-brand-primary focus-visible:ring-brand-primary text-sm font-semibold shadow-none"
                 />
               </div>
-              <div className="flex gap-3 pt-4 border-t border-gray-100">
-                <Button type="button" variant="outline" onClick={() => setUpdatingInvoice(null)} className="flex-1 h-12 rounded-xl border-gray-200 hover:bg-gray-50 font-medium">Cancel</Button>
-                <Button type="submit" disabled={isUpdating} className="flex-1 h-12 rounded-xl bg-brand-primary hover:bg-brand-primary-dark text-white font-bold shadow-md">
+              <div className="flex justify-end gap-2 pt-3 border-t border-slate-200">
+                <Button type="button" variant="outline" onClick={() => setUpdatingInvoice(null)} className="h-9 px-4 rounded-lg border-slate-300 text-xs font-medium shadow-none">Cancel</Button>
+                <Button type="submit" disabled={isUpdating} className="h-9 px-5 rounded-lg bg-brand-primary hover:bg-brand-primary-dark text-white text-xs font-semibold shadow-none">
                   {isUpdating ? 'Saving...' : 'Save Payment'}
                 </Button>
               </div>

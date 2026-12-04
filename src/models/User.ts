@@ -18,6 +18,23 @@ export interface IUser extends Document {
   gstNumber?: string;
   transporterId?: string;
   panNumber?: string;
+  receivingPin?: string;
+  printSettings?: {
+    enableCustomPrint?: boolean;
+    defaultMode?: 'digital' | 'preprinted';
+    stationeryImage?: string;
+    slip2OffsetY?: number;
+    slip3OffsetY?: number;
+    fields?: Array<{
+      key: string;
+      label: string;
+      x: number;
+      y: number;
+      fontSize?: number;
+      bold?: boolean;
+      visible?: boolean;
+    }>;
+  };
   
   permissions?: {
     bookings?: {
@@ -62,6 +79,18 @@ const UserSchema = new Schema<IUser>(
     gstNumber: { type: String },
     transporterId: { type: String },
     panNumber: { type: String },
+    receivingPin: { type: String, default: '1234' },
+    printSettings: {
+      type: Schema.Types.Mixed,
+      default: {
+        enableCustomPrint: false,
+        defaultMode: 'digital',
+        stationeryImage: '',
+        slip2OffsetY: 33.33,
+        slip3OffsetY: 66.66,
+        fields: [],
+      },
+    },
     permissions: {
       type: Schema.Types.Mixed,
       default: {

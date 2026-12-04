@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input';
 import { toast } from 'sonner';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Send, User, ShieldCheck, Headphones, Filter, Building2, Search } from 'lucide-react';
 import { useUserStore } from '@/store/useUserStore';
 
@@ -83,46 +84,62 @@ export default function SuperAdminSupportTickets() {
   };
 
   return (
-    <div className="space-y-6 pb-10">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center bg-white p-6 rounded-2xl shadow-sm border border-gray-100 gap-4">
-        <div className="flex items-center gap-4">
-          <div className="w-12 h-12 bg-amber-50 rounded-full flex items-center justify-center">
-            <Headphones className="w-6 h-6 text-amber-600" />
+    <div className="space-y-4 pb-10">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center bg-white px-5 py-2.5 rounded-xl border border-slate-300/90 gap-4">
+        <div className="flex items-center gap-3">
+          <div className="w-8 h-8 bg-amber-50 rounded-lg flex items-center justify-center shrink-0">
+            <Headphones className="w-4 h-4 text-amber-600" />
           </div>
           <div>
-            <h1 className="text-2xl font-bold text-gray-800">Support Helpdesk</h1>
-            <p className="text-gray-500 text-sm">Manage and resolve client issues across the platform</p>
+            <h1 className="text-lg font-bold text-slate-900 tracking-tight leading-tight">Support Helpdesk</h1>
+            <p className="text-slate-500 text-xs">Manage and resolve client issues across the platform</p>
           </div>
         </div>
         
-        <div className="flex items-center gap-2 bg-gray-50 p-1.5 rounded-lg border border-gray-200">
-          <Button variant={statusFilter === 'all' ? 'default' : 'ghost'} size="sm" onClick={() => setStatusFilter('all')} className={statusFilter === 'all' ? 'bg-white text-gray-800 shadow-sm' : 'text-gray-500'}>
+        <div className="flex items-center gap-1 bg-slate-100/80 p-1 rounded-lg border border-slate-200/80">
+          <Button variant={statusFilter === 'all' ? 'default' : 'ghost'} size="sm" onClick={() => setStatusFilter('all')} className={`h-7 px-3 text-xs rounded-md ${statusFilter === 'all' ? 'bg-white text-slate-800 shadow-none border border-slate-200 font-semibold' : 'text-slate-500'}`}>
             All
           </Button>
-          <Button variant={statusFilter === 'open' ? 'default' : 'ghost'} size="sm" onClick={() => setStatusFilter('open')} className={statusFilter === 'open' ? 'bg-orange-50 text-orange-700 shadow-sm border border-orange-100' : 'text-gray-500'}>
+          <Button variant={statusFilter === 'open' ? 'default' : 'ghost'} size="sm" onClick={() => setStatusFilter('open')} className={`h-7 px-3 text-xs rounded-md ${statusFilter === 'open' ? 'bg-orange-50 text-orange-700 shadow-none border border-orange-200 font-semibold' : 'text-slate-500'}`}>
             Open
           </Button>
-          <Button variant={statusFilter === 'in-progress' ? 'default' : 'ghost'} size="sm" onClick={() => setStatusFilter('in-progress')} className={statusFilter === 'in-progress' ? 'bg-blue-50 text-blue-700 shadow-sm border border-blue-100' : 'text-gray-500'}>
+          <Button variant={statusFilter === 'in-progress' ? 'default' : 'ghost'} size="sm" onClick={() => setStatusFilter('in-progress')} className={`h-7 px-3 text-xs rounded-md ${statusFilter === 'in-progress' ? 'bg-blue-50 text-blue-700 shadow-none border border-blue-200 font-semibold' : 'text-slate-500'}`}>
             In Progress
           </Button>
-          <Button variant={statusFilter === 'resolved' ? 'default' : 'ghost'} size="sm" onClick={() => setStatusFilter('resolved')} className={statusFilter === 'resolved' ? 'bg-green-50 text-green-700 shadow-sm border border-green-100' : 'text-gray-500'}>
+          <Button variant={statusFilter === 'resolved' ? 'default' : 'ghost'} size="sm" onClick={() => setStatusFilter('resolved')} className={`h-7 px-3 text-xs rounded-md ${statusFilter === 'resolved' ? 'bg-emerald-50 text-emerald-700 shadow-none border border-emerald-200 font-semibold' : 'text-slate-500'}`}>
             Resolved
           </Button>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4">
+      <div className="grid grid-cols-1 gap-3">
         {isLoading ? (
-          <p className="text-center text-gray-500 p-8">Loading tickets...</p>
+          Array.from({ length: 4 }).map((_, idx) => (
+            <Card key={idx} className="border border-slate-300/90 shadow-none rounded-xl bg-white p-5">
+              <div className="flex flex-col md:flex-row justify-between gap-4">
+                <div className="space-y-2 flex-1">
+                  <div className="flex items-center gap-2">
+                    <Skeleton className="h-5 w-20 rounded-md" />
+                    <Skeleton className="h-5 w-20 rounded-full" />
+                  </div>
+                  <Skeleton className="h-5 w-64" />
+                  <Skeleton className="h-4 w-48" />
+                </div>
+                <div className="flex items-center gap-2">
+                  <Skeleton className="h-8 w-28 rounded-md" />
+                </div>
+              </div>
+            </Card>
+          ))
         ) : tickets.length === 0 ? (
-          <div className="bg-white rounded-2xl border border-gray-100 p-12 text-center flex flex-col items-center">
-            <ShieldCheck className="w-12 h-12 text-gray-300 mb-4" />
-            <h3 className="text-lg font-bold text-gray-800 mb-1">No Tickets Found</h3>
-            <p className="text-gray-500">There are no {statusFilter !== 'all' ? statusFilter : ''} support tickets at the moment.</p>
+          <div className="bg-white rounded-xl border border-slate-300/90 p-12 text-center flex flex-col items-center">
+            <ShieldCheck className="w-10 h-10 text-slate-300 mb-3" />
+            <h3 className="text-base font-bold text-slate-800 mb-1">No Tickets Found</h3>
+            <p className="text-sm text-slate-500">There are no {statusFilter !== 'all' ? statusFilter : ''} support tickets at the moment.</p>
           </div>
         ) : (
           tickets.map(ticket => (
-            <Card key={ticket._id} onClick={() => setSelectedTicket(ticket)} className="cursor-pointer hover:border-amber-500/50 transition-colors border-gray-200 shadow-sm rounded-xl overflow-hidden bg-white">
+            <Card key={ticket._id} onClick={() => setSelectedTicket(ticket)} className="cursor-pointer hover:border-amber-500/60 transition-colors border border-slate-300/90 shadow-none rounded-xl overflow-hidden bg-white">
               <CardContent className="p-0">
                 <div className="flex flex-col md:flex-row items-start md:items-center justify-between p-4 gap-4">
                   <div className="flex-1 min-w-0">
@@ -226,16 +243,16 @@ export default function SuperAdminSupportTickets() {
 
               {/* Reply Input */}
               {selectedTicket.status !== 'resolved' ? (
-                <div className="p-4 border-t border-gray-200 bg-white flex gap-3 items-center">
+                <div className="p-3.5 border-t border-slate-200/80 bg-white flex gap-2.5 items-center">
                   <Input 
                     value={replyMessage}
                     onChange={e => setReplyMessage(e.target.value)}
                     placeholder="Type your official reply..."
-                    className="flex-1 rounded-full bg-gray-50 border-gray-300 focus-visible:ring-amber-500 h-12 px-5 text-sm"
+                    className="flex-1 rounded-lg bg-slate-50 border-slate-300/90 focus-visible:ring-amber-500 h-9 px-3.5 text-sm shadow-none"
                     onKeyDown={e => e.key === 'Enter' && handleSendReply()}
                   />
-                  <Button onClick={handleSendReply} className="rounded-full w-12 h-12 p-0 shrink-0 bg-amber-600 text-white hover:bg-amber-700 shadow-md">
-                    <Send className="w-5 h-5 ml-1" />
+                  <Button onClick={handleSendReply} className="rounded-lg w-9 h-9 p-0 shrink-0 bg-amber-600 text-white hover:bg-amber-700 shadow-none">
+                    <Send className="w-4 h-4" />
                   </Button>
                 </div>
               ) : (

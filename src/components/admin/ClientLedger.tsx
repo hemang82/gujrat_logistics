@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Building2, Phone, ArrowLeft, Printer, Download, Mail, ReceiptText, Calendar } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { formatCurrency } from '@/lib/currencyUtils';
 
 export default function ClientLedger({ client, invoices }: { client: any, invoices: any[] }) {
   const router = useRouter();
@@ -29,123 +30,118 @@ export default function ClientLedger({ client, invoices }: { client: any, invoic
   const currentBalance = Math.max(0, totalBilled - totalPaid);
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center gap-4">
-        <Button variant="ghost" onClick={() => router.back()} className="h-10 w-10 p-0 rounded-full">
-          <ArrowLeft className="w-5 h-5" />
-        </Button>
-        <div>
-          <h1 className="text-3xl font-bold text-brand-text-primary">{client.name} - Ledger</h1>
-          <p className="text-brand-text-secondary mt-1">Statement of Account</p>
+    <div className="w-full pb-6">
+      <Card className="border border-slate-300/90 shadow-none rounded-xl bg-white overflow-hidden py-0 gap-0 print:border-none print:shadow-none">
+        {/* Line 1: Unified Header */}
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center px-5 py-2.5 border-b border-slate-200 bg-white rounded-t-xl gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <Button
+              variant="outline"
+              onClick={() => router.back()}
+              className="h-8 w-8 p-0 rounded-lg border-slate-300/80 text-slate-600 hover:text-brand-primary shrink-0 print:hidden"
+            >
+              <ArrowLeft className="w-4 h-4" />
+            </Button>
+            <div className="min-w-0">
+              <h1 className="text-sm sm:text-base font-semibold text-slate-800 tracking-tight leading-tight truncate flex items-center gap-2">
+                <Building2 className="w-4 h-4 text-brand-primary shrink-0" />
+                <span>{client.name} — Ledger</span>
+              </h1>
+              <p className="text-[11px] text-slate-500 font-normal leading-tight mt-0.5 truncate">Statement of Account</p>
+            </div>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-8 px-3 text-xs font-semibold rounded-lg border-slate-300/80 shadow-none print:hidden"
+            onClick={() => window.print()}
+          >
+            <Printer className="w-3.5 h-3.5 mr-1.5" /> Print Statement
+          </Button>
         </div>
-      </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <Card className="border-none shadow-sm rounded-2xl bg-white md:col-span-2">
-          <CardHeader className="border-b border-gray-100 pb-4 flex flex-row justify-between items-center">
-            <CardTitle className="text-lg font-bold flex items-center gap-2">
-              <Building2 className="w-5 h-5 text-brand-primary" /> Client Profile
-            </CardTitle>
-            <div className="flex gap-2 text-gray-500">
-              <Button variant="outline" size="sm" className="h-8 text-xs font-semibold rounded-lg" onClick={() => window.print()}>
-                <Printer className="w-4 h-4 mr-1" /> Print Statement
-              </Button>
+        {/* Profile & Financial Summary Strip */}
+        <div className="grid grid-cols-1 md:grid-cols-3 border-b border-slate-200 bg-slate-50/50 divide-y md:divide-y-0 md:divide-x divide-slate-200">
+          <div className="md:col-span-2 p-4 sm:px-5 grid grid-cols-2 sm:grid-cols-4 gap-4">
+            <div>
+              <span className="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-0.5">Company Name</span>
+              <span className="text-xs font-semibold text-slate-800">{client.name}</span>
             </div>
-          </CardHeader>
-          <CardContent className="p-6">
-            <div className="grid grid-cols-2 gap-y-4 gap-x-8">
-              <div>
-                <span className="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1">Company Name</span>
-                <span className="font-bold text-gray-800">{client.name}</span>
-              </div>
-              <div>
-                <span className="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1">GSTIN</span>
-                <span className="font-medium text-gray-800">{client.gstin || 'N/A'}</span>
-              </div>
-              <div>
-                <span className="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1">Contact</span>
-                <span className="font-medium text-gray-800 flex items-center gap-1">
-                  <Phone className="w-4 h-4 text-gray-400" /> {client.phone || 'N/A'}
-                </span>
-              </div>
-              <div>
-                <span className="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1">Billing Address</span>
-                <span className="font-medium text-gray-800">{client.address || 'N/A'}</span>
-              </div>
+            <div>
+              <span className="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-0.5">GSTIN</span>
+              <span className="text-xs font-medium text-slate-700 tabular-nums">{client.gstin || 'N/A'}</span>
             </div>
-          </CardContent>
-        </Card>
+            <div>
+              <span className="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-0.5">Contact</span>
+              <span className="text-xs font-medium text-slate-700 tabular-nums flex items-center gap-1">
+                <Phone className="w-3 h-3 text-slate-400" /> {client.phone || 'N/A'}
+              </span>
+            </div>
+            <div>
+              <span className="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-0.5">Billing Address</span>
+              <span className="text-xs font-medium text-slate-700">{client.address || 'N/A'}</span>
+            </div>
+          </div>
 
-        <Card className="border-none shadow-sm rounded-2xl bg-gradient-to-br from-brand-primary/5 to-brand-primary/10">
-          <CardContent className="p-6 flex flex-col justify-center h-full">
-            <h3 className="text-sm font-bold text-gray-600 uppercase tracking-wider mb-2">Total Outstanding Due</h3>
-            <div className="text-4xl font-black text-brand-primary mb-4">
-              ₹{currentBalance.toLocaleString('en-IN')}
+          <div className="p-4 sm:px-5 bg-brand-primary/[0.04] flex flex-col justify-center">
+            <div className="flex items-baseline justify-between mb-1.5">
+              <span className="text-[11px] font-semibold text-slate-600 uppercase tracking-wider">Outstanding Due</span>
+              <span className="text-lg font-bold text-brand-primary tabular-nums">{formatCurrency(currentBalance)}</span>
             </div>
-            <div className="space-y-2 text-sm">
-              <div className="flex justify-between">
-                <span className="text-gray-500">Total Billed:</span>
-                <span className="font-bold text-gray-800">₹{totalBilled.toLocaleString('en-IN')}</span>
-              </div>
-              <div className="flex justify-between border-b border-gray-200 pb-2">
-                <span className="text-gray-500">Amount Received:</span>
-                <span className="font-bold text-green-600">₹{totalPaid.toLocaleString('en-IN')}</span>
-              </div>
+            <div className="flex justify-between text-xs text-slate-500 tabular-nums">
+              <span>Billed: <strong className="text-slate-700">{formatCurrency(totalBilled)}</strong></span>
+              <span>Paid: <strong className="text-emerald-600">{formatCurrency(totalPaid)}</strong></span>
             </div>
-          </CardContent>
-        </Card>
-      </div>
+          </div>
+        </div>
 
-      <Card className="border-none shadow-sm rounded-2xl bg-white print:shadow-none print:m-0 print:p-0">
-        <CardHeader className="border-b border-gray-100 pb-4">
-          <CardTitle className="text-lg font-bold flex items-center gap-2">
-            <ReceiptText className="w-5 h-5 text-brand-primary" /> Account Ledger
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="p-0">
+        {/* Account Ledger Table */}
+        <CardContent className="p-0 rounded-b-xl overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-left">
+            <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="bg-gray-50 text-gray-500 text-xs uppercase tracking-wider border-b border-gray-100">
-                  <th className="font-semibold p-4">Date</th>
-                  <th className="font-semibold p-4">Particulars</th>
-                  <th className="font-semibold p-4 text-right">Debit (₹)</th>
-                  <th className="font-semibold p-4 text-right">Credit (₹)</th>
-                  <th className="font-semibold p-4 text-right">Balance (₹)</th>
+                <tr className="bg-brand-primary/[0.06] text-slate-800 text-[11px] font-semibold uppercase tracking-wider border-b border-brand-primary/20 divide-x divide-brand-primary/15 whitespace-nowrap">
+                  <th className="py-2.5 px-3 w-12 text-center">Sr.</th>
+                  <th className="py-2.5 px-3.5">Date</th>
+                  <th className="py-2.5 px-3.5">Particulars</th>
+                  <th className="py-2.5 px-3.5 text-right">Debit (₹)</th>
+                  <th className="py-2.5 px-3.5 text-right">Credit (₹)</th>
+                  <th className="py-2.5 px-3.5 text-right">Balance (₹)</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-50">
+              <tbody className="divide-y divide-slate-200/80 text-[13px]">
                 {ledgerEntries.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="p-8 text-center text-gray-500">No transactions recorded for this client.</td>
+                    <td colSpan={6} className="p-10 text-center text-slate-500">No transactions recorded for this client.</td>
                   </tr>
                 ) : ledgerEntries.map((entry, idx) => (
-                  <tr key={entry._id} className="hover:bg-gray-50 transition-colors">
-                    <td className="p-4 text-sm whitespace-nowrap">
+                  <tr key={entry._id} className="odd:bg-white even:bg-slate-50/40 hover:bg-emerald-50/40 transition-colors divide-x divide-slate-200/60 whitespace-nowrap">
+                    <td className="py-2.5 px-3 text-center text-slate-500 font-medium tabular-nums">{idx + 1}</td>
+                    <td className="py-2.5 px-3.5 text-slate-700 tabular-nums">
                       {new Date(entry.invoiceDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
                     </td>
-                    <td className="p-4">
-                      <div className="font-bold text-brand-primary">Invoice #{entry.invoiceNumber}</div>
-                      <div className="text-xs text-gray-500">{entry.bookings?.length || 0} Trips Included</div>
+                    <td className="py-2.5 px-3.5">
+                      <span className="font-semibold text-brand-primary">Invoice #{entry.invoiceNumber}</span>
+                      <span className="text-xs text-slate-500 ml-2">({entry.bookings?.length || 0} Trips)</span>
                     </td>
-                    <td className="p-4 text-right font-semibold text-gray-800">
-                      {entry.debit > 0 ? entry.debit.toLocaleString('en-IN') : '-'}
+                    <td className="py-2.5 px-3.5 text-right font-semibold text-slate-800 tabular-nums">
+                      {entry.debit > 0 ? formatCurrency(entry.debit) : '-'}
                     </td>
-                    <td className="p-4 text-right font-semibold text-green-600">
-                      {entry.credit > 0 ? entry.credit.toLocaleString('en-IN') : '-'}
+                    <td className="py-2.5 px-3.5 text-right font-semibold text-emerald-600 tabular-nums">
+                      {entry.credit > 0 ? formatCurrency(entry.credit) : '-'}
                     </td>
-                    <td className="p-4 text-right font-bold text-brand-primary">
-                      {entry.runningBalance.toLocaleString('en-IN')}
+                    <td className="py-2.5 px-3.5 text-right font-semibold text-brand-primary tabular-nums">
+                      {formatCurrency(entry.runningBalance)}
                     </td>
                   </tr>
                 ))}
               </tbody>
-              <tfoot className="bg-gray-50 border-t-2 border-gray-200">
-                <tr>
-                  <td colSpan={2} className="p-4 text-right font-bold text-gray-600">Closing Balance:</td>
-                  <td className="p-4 text-right font-bold text-gray-800">{totalBilled.toLocaleString('en-IN')}</td>
-                  <td className="p-4 text-right font-bold text-green-600">{totalPaid.toLocaleString('en-IN')}</td>
-                  <td className="p-4 text-right font-black text-brand-primary text-lg">₹{currentBalance.toLocaleString('en-IN')}</td>
+              <tfoot className="bg-slate-50 border-t border-slate-300 text-[13px] tabular-nums">
+                <tr className="divide-x divide-slate-200/60">
+                  <td colSpan={3} className="py-2.5 px-3.5 text-right font-semibold text-slate-600">Closing Balance:</td>
+                  <td className="py-2.5 px-3.5 text-right font-bold text-slate-800">{formatCurrency(totalBilled)}</td>
+                  <td className="py-2.5 px-3.5 text-right font-bold text-emerald-600">{formatCurrency(totalPaid)}</td>
+                  <td className="py-2.5 px-3.5 text-right font-bold text-brand-primary text-sm">{formatCurrency(currentBalance)}</td>
                 </tr>
               </tfoot>
             </table>

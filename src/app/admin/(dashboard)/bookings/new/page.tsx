@@ -8,6 +8,8 @@ import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 import { ThemeSelect } from '@/components/ui/theme-select';
+import { PortalDropdown } from '@/components/ui/portal-dropdown';
+import { MultiEwbField } from '@/components/ui/multi-ewb-field';
 import { DatePicker } from '@/components/ui/date-picker';
 import { Plus, Trash2, ArrowLeft, Printer, RefreshCw, ShieldCheck, ChevronDown, MapPin, AlertTriangle, CheckCircle2, Lock, RotateCcw, Building2, Loader2, X } from 'lucide-react';
 import { getWhatsAppShareLink } from '@/lib/whatsappShare';
@@ -19,6 +21,8 @@ function NewBookingForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const isManual = searchParams.get('type') === 'manual';
+  const duplicateId = searchParams.get('duplicateId');
+  const [duplicatedFromLr, setDuplicatedFromLr] = useState<string | null>(null);
 
   const [isLoading, setIsLoading] = useState(false);
   const [submitAction, setSubmitAction] = useState<'save' | 'print'>('save');
@@ -353,13 +357,19 @@ function NewBookingForm() {
   const [activeDescriptionIndex, setActiveDescriptionIndex] = useState<number | null>(null);
   const [packagingHighlightIndex, setPackagingHighlightIndex] = useState(-1);
   const [descriptionHighlightIndex, setDescriptionHighlightIndex] = useState(-1);
+  const consignorAnchorRef = useRef<HTMLDivElement>(null);
+  const consigneeAnchorRef = useRef<HTMLDivElement>(null);
+  const pkgsInputRefs = useRef<(HTMLInputElement | null)[]>([]);
   const packagingDropdownRefs = useRef<(HTMLDivElement | null)[]>([]);
   const descriptionDropdownRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const packagingInputAnchorRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const descriptionInputAnchorRefs = useRef<(HTMLDivElement | null)[]>([]);
 
   // Multi-EWB Tags state
   const [ewbList, setEwbList] = useState<string[]>([]);
   const [currentEwbInput, setCurrentEwbInput] = useState('');
   const [showAddEwbInput, setShowAddEwbInput] = useState(false);
+  const ewbAddMoreBtnRef = useRef<HTMLButtonElement>(null);
   const [differentPartyModal, setDifferentPartyModal] = useState<{
     isOpen: boolean;
     consignorName: string;
@@ -605,11 +615,43 @@ function NewBookingForm() {
     }
   };
 
+  const handleAddManualEwb = (rawVal?: string) => {
+    const val = (rawVal !== undefined ? rawVal : (ewbList.length > 0 ? currentEwbInput : formData.ewayBillNo)).trim();
+    if (!/^\d{12}$/.test(val)) {
+      setErrors(prev => ({ ...prev, ewayBillNo: 'E-Way Bill must be 12 digits' }));
+      return;
+    }
+    if (ewbList.includes(val)) {
+      setErrors(prev => ({ ...prev, ewayBillNo: 'This E-Way Bill is already added' }));
+      return;
+    }
+    const updated = [...ewbList, val];
+    setEwbList(updated);
+    setFormData(prev => ({ ...prev, ewayBillNo: updated.join(', ') }));
+    setCurrentEwbInput('');
+    setShowAddEwbInput(false);
+    setErrors(prev => {
+      if (!prev.ewayBillNo) return prev;
+      const c = { ...prev };
+      delete c.ewayBillNo;
+      return c;
+    });
+    setTimeout(() => {
+      ewbAddMoreBtnRef.current?.focus();
+    }, 0);
+  };
+
   const handleRemoveEwb = (ewbToRemove: string) => {
     const updated = ewbList.filter(e => e !== ewbToRemove);
     setEwbList(updated);
     if (updated.length === 0) {
-      handleConfirmChangeEwb();
+      if (isEwbLocked) {
+        handleConfirmChangeEwb();
+      } else {
+        setFormData(prev => ({ ...prev, ewayBillNo: '' }));
+        setCurrentEwbInput('');
+        setShowAddEwbInput(false);
+      }
     } else {
       setFormData(prev => ({ ...prev, ewayBillNo: updated.join(', ') }));
       toast.info(`E-Way Bill ${ewbToRemove} removed.`);
@@ -742,11 +784,80 @@ function NewBookingForm() {
     if (user) {
       setFormData(prev => ({
         ...prev,
-        branch: user.branch || '',
-        bookingBranch: user.bookingBranch || ''
+        branch: prev.branch || user.branch || '',
+        bookingBranch: prev.bookingBranch || user.bookingBranch || ''
       }));
     }
   }, [user]);
+
+  // Repeat / Duplicate LR auto-fill (keeps LR No, Date, E-Way Bill, Invoice No fresh)
+  useEffect(() => {
+    if (!duplicateId) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(`/api/admin/bookings/${duplicateId}`);
+        if (!res.ok) return;
+        const booking = await res.json();
+        if (cancelled || !booking) return;
+
+        const loadedItems = booking.items && booking.items.length > 0
+          ? booking.items.map((it: any) => ({
+              packages: it.packages?.toString() || '',
+              packaging: it.packaging || '',
+              description: it.description || '',
+              weight: it.weight?.toString() || '',
+              nw: it.nw || 'N',
+              rate: it.rate?.toString() || '',
+              amount: it.amount?.toString() || '',
+            }))
+          : [{
+              packages: booking.material?.quantity?.toString() || '1',
+              packaging: booking.material?.packagingType || '',
+              description: booking.material?.itemName || '',
+              weight: booking.material?.weight?.toString() || '0',
+              nw: 'N',
+              rate: booking.material?.weight
+                ? (booking.charges?.freightAmount / booking.material.weight).toFixed(2)
+                : '0.00',
+              amount: booking.charges?.freightAmount?.toString() || '0.00',
+            }];
+
+        setFormData(prev => ({
+          ...prev,
+          branch: prev.branch || booking.branch?._id || booking.branch || booking.bookingBranch?._id || booking.bookingBranch || '',
+          bookingBranch: prev.bookingBranch || booking.bookingBranch?._id || booking.bookingBranch || '',
+          destinationBranch: booking.destinationBranch?._id || booking.destinationBranch || '',
+          rateType: booking.rateType || booking.paymentCondition || 'to_pay',
+          consignorName: booking.consignor?.name || '',
+          consignorGst: booking.consignor?.gstNumber || '',
+          consignorPhone: booking.consignor?.phone || '',
+          consigneeName: booking.consignee?.name || '',
+          consigneeGst: booking.consignee?.gstNumber || '',
+          consigneePhone: booking.consignee?.phone || '',
+          deliveryType: booking.deliveryType || 'Godown Delivery',
+          // Keep invoice/EWB/value fresh to avoid accidental duplicate EWB or invoice numbers
+          value: '',
+          invoiceNo: '',
+          ewayBillNo: '',
+          freightAmount: booking.charges?.freightAmount?.toString() || '0.00',
+          pf: booking.charges?.pf?.toString() || '0.00',
+          labour: booking.charges?.hamali?.toString() || '0.00',
+          ddCharge: booking.charges?.ddCharge?.toString() || '0.00',
+          biltyCharge: booking.charges?.biltyCharge?.toString() || '10.00',
+          gstRate: booking.charges?.gstRate?.toString() || '0',
+        }));
+
+        setItems(loadedItems);
+        setIsEwbLocked(false);
+        setDuplicatedFromLr(booking.lrNumber || null);
+        toast.success(`Copied party, route & rates from LR-${booking.lrNumber}. Update Packages/Weight if needed.`);
+      } catch (err) {
+        console.error('Error duplicating LR:', err);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [duplicateId]);
 
   const [items, setItems] = useState([
     { packages: '', packaging: '', description: '', weight: '', nw: 'N', rate: '', amount: '' }
@@ -1128,7 +1239,11 @@ function NewBookingForm() {
   };
 
   const addItem = () => {
+    const nextIndex = items.length;
     setItems([...items, { packages: '', packaging: '', description: '', weight: '', nw: 'N', rate: '', amount: '' }]);
+    setTimeout(() => {
+      pkgsInputRefs.current[nextIndex]?.focus();
+    }, 0);
   };
 
   const deleteItem = (index: number) => {
@@ -1159,6 +1274,21 @@ function NewBookingForm() {
   const submitActionRef = useRef<'save' | 'print'>('save');
 
   
+
+  const validateEwbBlur = (val: string) => {
+    if (isEwbLocked) return;
+    const cleaned = (val || '').trim();
+    if (cleaned.length > 0 && cleaned.length < 12) {
+      setErrors(prev => ({ ...prev, ewayBillNo: 'E-Way Bill must be 12 digits' }));
+    } else {
+      setErrors(prev => {
+        if (!prev.ewayBillNo) return prev;
+        const copy = { ...prev };
+        delete copy.ewayBillNo;
+        return copy;
+      });
+    }
+  };
 
   const validateForm = () => {
     const newErrors: Record<string, string> = {};
@@ -1347,30 +1477,7 @@ function NewBookingForm() {
   }
 
   return (
-    <div className="w-full pb-4">
-      {/* Compact Header Card */}
-      <div className="mb-2.5 flex items-center justify-between bg-white py-2 px-3.5 rounded-xl shadow-xs border border-slate-200/90">
-        <div className="flex items-center gap-3">
-          <Button
-            type="button"
-            onClick={() => router.back()}
-            variant="outline"
-            className="h-8 w-8 p-0 rounded-lg shrink-0 text-gray-600 hover:text-brand-primary hover:bg-brand-primary/10 transition-colors border border-gray-200"
-            title="Go Back"
-          >
-            <ArrowLeft className="w-4 h-4" />
-          </Button>
-          <div>
-            <h1 className="text-sm sm:text-base font-bold text-gray-800 leading-tight">
-              {isManual ? 'Add Manual Booking' : 'Add New Booking'}
-            </h1>
-            <p className="text-[11px] text-gray-500 leading-tight mt-0.5">
-              {isManual ? 'Create handwritten lorry receipt (bilty)' : 'Generate auto lorry receipt (bilty)'}
-            </p>
-          </div>
-        </div>
-      </div>
-
+    <div className="w-full pb-2">
       <form
         id="booking-form"
         onSubmit={handleSubmit}
@@ -1436,12 +1543,24 @@ function NewBookingForm() {
         )}
 
         {/* Unified Single Sheet Card Container */}
-        <div className="bg-white border border-slate-200/90 shadow-xs rounded-xl p-3.5 sm:p-4 relative z-10 !overflow-visible space-y-4">
+        <div className="bg-white border border-slate-300/90 shadow-none rounded-xl relative z-10 !overflow-visible">
+          <div className="flex items-center justify-between px-4 py-2 border-b border-slate-200 bg-white rounded-t-xl">
+            <div className="flex items-center gap-3">
+              <Button type="button" onClick={() => router.back()} variant="outline" className="h-8 w-8 p-0 rounded-lg shrink-0 text-slate-600 hover:text-brand-primary hover:bg-brand-primary/10 transition-colors border border-slate-200 shadow-none" title="Go Back">
+                <ArrowLeft className="w-4 h-4" />
+              </Button>
+              <div>
+                <h1 className="text-sm sm:text-base font-semibold text-slate-800 leading-tight">{isManual ? 'Add Manual Booking' : 'Add New Booking'}</h1>
+                <p className="text-[11px] text-slate-500 leading-tight mt-0.5">{isManual ? 'Create handwritten lorry receipt (bilty)' : 'Generate auto lorry receipt (bilty)'}</p>
+              </div>
+            </div>
+          </div>
+          <div className="px-4 py-2.5 space-y-2.5">
           {/* Section 1: Booking & Route Details */}
           <div className="relative z-40 focus-within:z-50 !overflow-visible">
-            <div className="flex items-center gap-2 pb-1.5 mb-2.5 border-b border-slate-100">
-              <span className="w-1.5 h-3.5 bg-brand-primary rounded-full inline-block"></span>
-              <span className="text-[11px] font-bold text-slate-700 tracking-wider">
+            <div className="flex items-center gap-2 pb-1 mb-1.5 border-b border-slate-100">
+              <span className="w-1 h-2.5 bg-brand-primary/70 rounded-full inline-block"></span>
+              <span className="booking-section-title font-semibold text-slate-400 uppercase tracking-[0.08em]">
                 1. Booking & Route Details
               </span>
             </div>
@@ -1450,13 +1569,13 @@ function NewBookingForm() {
               /* Manual Mode (Row 1 & Row 2) */
               <>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-                  <div className="space-y-1 relative pb-4 mb-0.5 sm:max-w-[95%]">
-                    <Label className="text-xs font-bold text-slate-800">LR No <span className="text-red-500">*</span></Label>
+                  <div className="space-y-1 relative  sm:max-w-[95%]">
+                    <Label className="text-xs font-semibold text-slate-800">LR No <span className="text-red-500">*</span></Label>
                     <Input name="grNo" value={formData.grNo} onChange={handleChange} placeholder="Please enter LR No" className={`h-9 rounded-[8px] text-sm font-medium text-slate-800 uppercase ${errors.grNo ? 'border-red-500' : 'border-[#64748b59]'}`} />
                     {renderError('grNo')}
                   </div>
                   <div className="space-y-1 relative sm:max-w-[95%]">
-                    <Label className="text-xs font-bold text-slate-800">Branch <span className="text-red-500">*</span></Label>
+                    <Label className="text-xs font-semibold text-slate-800">Branch <span className="text-red-500">*</span></Label>
                     {user?.role === 'branch' ? (
                       <Input name="branch" value={(() => {
                         const b = branches.find(b => b._id === formData.branch);
@@ -1475,7 +1594,7 @@ function NewBookingForm() {
                     {renderError('branch')}
                   </div>
                   <div className="space-y-1 flex flex-col justify-start sm:max-w-[95%]">
-                    <Label className="text-xs font-bold text-slate-800 mb-0.5">Booking Date <span className="text-red-500">*</span></Label>
+                    <Label className="text-xs font-semibold text-slate-800 mb-0.5">Booking Date <span className="text-red-500">*</span></Label>
                     <DatePicker
                       value={formData.bookingDate}
                       onChange={(dateStr) => setFormData(prev => ({ ...prev, bookingDate: dateStr }))}
@@ -1487,51 +1606,51 @@ function NewBookingForm() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 pt-0.5">
                   <div className="space-y-1 sm:max-w-[95%]">
-                    <Label className="text-xs font-bold text-slate-800">E Way Bill No</Label>
-                    <div className="relative flex items-center">
-                      <Input 
-                        name="ewayBillNo" 
-                        value={formData.ewayBillNo} 
-                        onChange={handleChange} 
-                        maxLength={12}
-                        readOnly={isEwbLocked}
-                        placeholder="e.g. 123456789012" 
-                        className={`h-9 rounded-[8px] font-medium text-sm w-full text-slate-800 ${isEwbLocked ? 'bg-emerald-50/70 border-emerald-400 font-bold text-emerald-950 pr-24 cursor-not-allowed select-none' : user?.ewbApiAccess ? 'pr-16 border-[#64748b59]' : 'border-[#64748b59]'} ${errors.ewayBillNo ? 'border-red-500 focus-visible:ring-red-500' : ''}`} 
-                      />
-                      {user?.ewbApiAccess && (
-                        isEwbLocked ? (
-                          <div className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center gap-1">
-                            <span className="hidden sm:inline-flex items-center text-[11px] font-bold text-emerald-700 bg-emerald-100/90 px-1.5 py-0.5 rounded border border-emerald-300">
-                              <CheckCircle2 className="w-3 h-3 mr-0.5 text-emerald-600" /> Verified
-                            </span>
-                            <Button
-                              type="button"
-                              onClick={handleOpenChangeModal}
-                              size="sm"
-                              variant="outline"
-                              className="h-7 px-2 rounded-md border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold text-xs shadow-none transition-colors"
-                              title="Change E-Way Bill"
-                            >
-                              <RotateCcw className="w-3 h-3 mr-0.5 text-amber-700" /> Change
-                            </Button>
-                          </div>
-                        ) : (
+                    <Label className="text-xs font-semibold text-slate-800">E Way Bill No</Label>
+                    {isEwbLocked ? (
+                      <div className="relative flex items-center">
+                        <Input
+                          name="ewayBillNo"
+                          value={formData.ewayBillNo}
+                          readOnly
+                          className="h-9 rounded-[8px] font-bold text-sm w-full bg-emerald-50/70 border-emerald-400 text-emerald-950 pr-24 cursor-not-allowed select-none"
+                        />
+                        <div className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center gap-1">
+                          <span className="hidden sm:inline-flex items-center text-[11px] font-bold text-emerald-700 bg-emerald-100/90 px-1.5 py-0.5 rounded border border-emerald-300">
+                            <CheckCircle2 className="w-3 h-3 mr-0.5 text-emerald-600" /> Verified
+                          </span>
                           <Button
                             type="button"
-                            onClick={() => handleFetchEwayBill()}
-                            disabled={isFetchingEway}
+                            onClick={handleOpenChangeModal}
                             size="sm"
-                            className="absolute right-1 top-1/2 -translate-y-1/2 h-7 px-2.5 rounded-md bg-brand-primary hover:bg-brand-primary-dark text-white font-semibold text-xs shadow-none transition-colors"
+                            variant="outline"
+                            className="h-7 px-2 rounded-md border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold text-xs shadow-none transition-colors"
+                            title="Change E-Way Bill"
                           >
-                            {isFetchingEway ? 'Fetching...' : 'Fetch'}
+                            <RotateCcw className="w-3 h-3 mr-0.5 text-amber-700" /> Change
                           </Button>
-                        )
-                      )}
-                    </div>
+                        </div>
+                      </div>
+                    ) : (
+                      <MultiEwbField
+                        value={formData.ewayBillNo}
+                        onChange={(val) => setFormData(prev => ({ ...prev, ewayBillNo: val }))}
+                        error={errors.ewayBillNo}
+                        onErrorChange={(err) => setErrors(prev => {
+                          const c = { ...prev };
+                          if (err) c.ewayBillNo = err;
+                          else delete c.ewayBillNo;
+                          return c;
+                        })}
+                        showFetchButton={!!user?.ewbApiAccess}
+                        isFetching={isFetchingEway}
+                        onFetch={(ewb) => handleFetchEwayBill(ewb)}
+                      />
+                    )}
                     {renderError('ewayBillNo')}
                   </div>
                   <div className="space-y-1 relative sm:max-w-[95%]">
-                    <Label className="text-xs font-bold text-slate-800">Destination Branch <span className="text-red-500">*</span></Label>
+                    <Label className="text-xs font-semibold text-slate-800">Destination Branch <span className="text-red-500">*</span></Label>
                     <div className="flex gap-1.5 items-center">
                       <div className="flex-1">
                         <BranchAutocomplete
@@ -1559,7 +1678,7 @@ function NewBookingForm() {
                     {renderError('destinationBranch')}
                   </div>
                   <div className="space-y-1 sm:max-w-[95%]">
-                    <Label className="text-xs font-bold text-slate-800">Rate Type</Label>
+                    <Label className="text-xs font-semibold text-slate-800">Rate Type</Label>
                     <ThemeSelect
                       name="rateType"
                       value={formData.rateType}
@@ -1579,11 +1698,11 @@ function NewBookingForm() {
               <>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                   <div className="space-y-1 sm:max-w-[95%]">
-                    <Label className="text-xs font-bold text-slate-800">LR No</Label>
+                    <Label className="text-xs font-semibold text-slate-800">LR No</Label>
                     <Input name="grNo" value={formData.grNo || grNo} readOnly disabled tabIndex={-1} className="h-9 rounded-[8px] border border-[#64748b59] bg-slate-100/70 text-slate-400 cursor-not-allowed select-none font-medium text-sm" />
                   </div>
                   <div className="space-y-1 relative sm:max-w-[95%]">
-                    <Label className="text-xs font-bold text-slate-800">Branch <span className="text-red-500">*</span></Label>
+                    <Label className="text-xs font-semibold text-slate-800">Branch <span className="text-red-500">*</span></Label>
                     {user?.role === 'branch' ? (
                       <Input name="branch" value={branchesList.find(b => b.value === formData.branch)?.label || formData.branch} readOnly disabled tabIndex={-1} className="h-9 rounded-[8px] border border-[#64748b59] bg-slate-100/70 text-slate-400 cursor-not-allowed select-none text-sm font-medium" />
                     ) : (
@@ -1599,7 +1718,7 @@ function NewBookingForm() {
                     {renderError('branch')}
                   </div>
                   <div className="space-y-1 flex flex-col justify-start sm:max-w-[95%]">
-                    <Label className="text-xs font-bold text-slate-800 mb-0.5">Booking Date <span className="text-red-500">*</span></Label>
+                    <Label className="text-xs font-semibold text-slate-800 mb-0.5">Booking Date <span className="text-red-500">*</span></Label>
                     <DatePicker
                       value={formData.bookingDate}
                       onChange={(dateStr) => setFormData(prev => ({ ...prev, bookingDate: dateStr }))}
@@ -1612,18 +1731,9 @@ function NewBookingForm() {
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 pt-0.5">
                   <div className="space-y-1 sm:max-w-[95%]">
                     <div className="flex items-center justify-between">
-                      <Label className="text-xs font-bold text-slate-800">
+                      <Label className="text-xs font-semibold text-slate-800">
                         E-Way Bill No {ewbList.length > 0 && <span className="text-[11px] font-semibold text-emerald-600">({ewbList.length} Attached)</span>}
                       </Label>
-                      {isEwbLocked && !showAddEwbInput && user?.ewbApiAccess && (
-                        <button
-                          type="button"
-                          onClick={() => setShowAddEwbInput(true)}
-                          className="text-[11px] font-bold text-brand-primary hover:text-brand-primary-dark hover:underline flex items-center gap-0.5 cursor-pointer"
-                        >
-                          <Plus className="w-3 h-3" /> Add More EWB
-                        </button>
-                      )}
                     </div>
 
                     {/* Multi-EWB Tags List */}
@@ -1632,30 +1742,31 @@ function NewBookingForm() {
                         {ewbList.map((ewbNo) => (
                           <span
                             key={ewbNo}
-                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-300 text-emerald-800 text-xs font-bold shadow-2xs animate-in fade-in-50 duration-150"
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-semibold"
                           >
                             <CheckCircle2 className="w-3 h-3 text-emerald-600 shrink-0" />
-                            <span>{ewbNo}</span>
+                            <span className="tabular-nums">{ewbNo}</span>
                             <button
                               type="button"
+                              tabIndex={-1}
                               onClick={() => handleRemoveEwb(ewbNo)}
-                              className="w-3.5 h-3.5 rounded-full hover:bg-emerald-200/60 inline-flex items-center justify-center text-emerald-700 hover:text-red-600 cursor-pointer transition-colors ml-0.5"
+                              className="w-3.5 h-3.5 rounded-full hover:bg-emerald-200/70 inline-flex items-center justify-center text-emerald-700 hover:text-red-600 cursor-pointer transition-colors ml-0.5"
                               title="Remove this E-Way Bill"
                             >
-                              <X className="w-3 h-3" />
+                              <X className="w-2.5 h-2.5" />
                             </button>
                           </span>
                         ))}
-                        <Button
-                          type="button"
-                          onClick={handleOpenChangeModal}
-                          size="sm"
-                          variant="ghost"
-                          className="h-6 px-1.5 text-[11px] font-semibold text-amber-700 hover:text-amber-800 hover:bg-amber-50"
-                          title="Reset and clear all E-Way Bills"
-                        >
-                          <RotateCcw className="w-2.5 h-2.5 mr-0.5" /> Clear All
-                        </Button>
+                        {(isEwbLocked || ewbList.length > 0) && !showAddEwbInput && (
+                          <button
+                            ref={ewbAddMoreBtnRef}
+                            type="button"
+                            onClick={() => setShowAddEwbInput(true)}
+                            className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-md bg-brand-primary/10 hover:bg-brand-primary/20 text-brand-primary text-[11px] font-semibold border border-brand-primary/20 cursor-pointer transition-colors focus:outline-none focus:ring-2 focus:ring-brand-primary/30"
+                          >
+                            <Plus className="w-3 h-3" /> Add More
+                          </button>
+                        )}
                       </div>
                     )}
 
@@ -1672,17 +1783,30 @@ function NewBookingForm() {
                             } else {
                               setFormData(prev => ({ ...prev, ewayBillNo: val }));
                             }
+                            if (errors.ewayBillNo) {
+                              setErrors(prev => {
+                                const copy = { ...prev };
+                                delete copy.ewayBillNo;
+                                return copy;
+                              });
+                            }
                           }} 
+                          onBlur={(e) => validateEwbBlur(e.target.value)}
                           onKeyDown={(e) => {
                             if (e.key === 'Enter') {
                               e.preventDefault();
                               e.stopPropagation();
-                              handleFetchEwayBill(ewbList.length > 0 ? currentEwbInput : formData.ewayBillNo);
+                              const val = ewbList.length > 0 ? currentEwbInput : formData.ewayBillNo;
+                              if (user?.ewbApiAccess) {
+                                handleFetchEwayBill(val);
+                              } else {
+                                handleAddManualEwb(val);
+                              }
                             }
                           }}
                           maxLength={12}
                           placeholder={ewbList.length > 0 ? "Enter another 12-digit EWB..." : "e.g. 123456789012"} 
-                          className={`h-9 rounded-[8px] font-medium text-sm w-full text-slate-800 pr-20 border-[#64748b59] ${errors.ewayBillNo ? 'border-red-500 focus-visible:ring-red-500' : ''}`} 
+                          className={`h-9 rounded-[8px] font-medium text-sm w-full text-slate-800 pr-20 border-[#64748b59] ${errors.ewayBillNo ? 'border-red-500 focus-visible:border-red-500 focus-visible:ring-2 focus-visible:ring-red-500/20' : ''}`} 
                           autoFocus={showAddEwbInput}
                         />
                         <div className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center gap-1">
@@ -1698,6 +1822,17 @@ function NewBookingForm() {
                               className="h-7 px-1.5 text-xs text-gray-500 hover:text-gray-700"
                             >
                               Cancel
+                            </Button>
+                          )}
+                          {!isEwbLocked && (
+                            <Button
+                              type="button"
+                              onClick={() => handleAddManualEwb(ewbList.length > 0 ? currentEwbInput : formData.ewayBillNo)}
+                              size="sm"
+                              className="h-7 px-2 rounded-md bg-brand-primary/10 hover:bg-brand-primary/20 text-brand-primary font-semibold text-xs border border-brand-primary/20 shadow-none transition-colors"
+                              title="Add 12-digit E-Way Bill"
+                            >
+                              + Add
                             </Button>
                           )}
                           {user?.ewbApiAccess && (
@@ -1718,7 +1853,7 @@ function NewBookingForm() {
                     {renderError('ewayBillNo')}
                   </div>
                   <div className="space-y-1 relative sm:max-w-[95%]">
-                    <Label className="text-xs font-bold text-slate-800">Destination Branch <span className="text-red-500">*</span></Label>
+                    <Label className="text-xs font-semibold text-slate-800">Destination Branch <span className="text-red-500">*</span></Label>
                     <div className="flex gap-1.5 items-center">
                       <div className="flex-1">
                         <BranchAutocomplete
@@ -1746,7 +1881,7 @@ function NewBookingForm() {
                     {renderError('destinationBranch')}
                   </div>
                   <div className="space-y-1 sm:max-w-[95%]">
-                    <Label className="text-xs font-bold text-slate-800">Rate Type</Label>
+                    <Label className="text-xs font-semibold text-slate-800">Rate Type</Label>
                     <ThemeSelect
                       name="rateType"
                       value={formData.rateType}
@@ -1768,9 +1903,9 @@ function NewBookingForm() {
         {/* Section 2: Consignor & Consignee Details */}
         <div className={`relative !overflow-visible transition-none ${showConsignorDropdown || showConsigneeDropdown ? "z-50" : "z-30 focus-within:z-50"}`}>
 
-          <div className="flex items-center gap-2 pb-1.5 mb-2.5 border-b border-slate-100">
-            <span className="w-1.5 h-3.5 bg-brand-primary rounded-full inline-block"></span>
-            <span className="text-[11px] font-bold text-slate-700 tracking-wider">
+          <div className="flex items-center gap-2 pb-1 mb-1.5 border-b border-slate-100">
+            <span className="w-1 h-2.5 bg-brand-primary/70 rounded-full inline-block"></span>
+            <span className="booking-section-title font-semibold text-slate-400 uppercase tracking-[0.08em]">
               2. Consignor & Consignee Details
             </span>
           </div>
@@ -1779,8 +1914,8 @@ function NewBookingForm() {
             <div className="pr-0 lg:pr-4">
               <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
                 <div className={`sm:col-span-2 space-y-1 relative sm:max-w-[96%] ${showConsignorDropdown ? "z-50" : "z-20"}`}>
-                  <Label className="text-xs font-bold text-slate-800 whitespace-nowrap">Consignor Name (Sender) <span className="text-red-500">*</span></Label>
-                  <div className="relative">
+                  <Label className="text-xs font-semibold text-slate-800 whitespace-nowrap">Consignor Name (Sender) <span className="text-red-500">*</span></Label>
+                  <div ref={consignorAnchorRef} className="relative">
                     {/* Backdrop autocomplete suggestion */}
                     {formData.consignorName && consignorSuggestions.length > 0 && consignorSuggestions[0].name.toLowerCase().startsWith(formData.consignorName.toLowerCase()) && (
                       <div className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-sm text-slate-300 select-none font-medium z-0 pl-[1px]">
@@ -1801,43 +1936,57 @@ function NewBookingForm() {
                   </div>
                   {renderError('consignorName')}
 
-                  {showConsignorDropdown && consignorSuggestions.length > 0 && (
-                    <div className="absolute z-[9999] mt-1 w-full bg-white rounded-xl border border-brand-primary p-1.5 shadow-2xl max-h-56 overflow-y-auto animate-in fade-in-50 zoom-in-95 duration-150 ring-1 ring-black/5">
-                      {consignorSuggestions.map((suggestion, index) => (
-                        <div
-                          key={suggestion.name}
-                          onMouseDown={() => {
-                            setFormData(prev => ({
-                              ...prev,
-                              consignorName: suggestion.name,
-                              consignorGst: suggestion.gst,
-                              consignorPhone: suggestion.phone
-                            }));
-                            setShowConsignorDropdown(false);
-                            setConsignorHighlightIndex(-1);
-                          }}
-                          className={`flex flex-col px-3 py-2 text-xs font-bold rounded-lg cursor-pointer transition-colors ${index === consignorHighlightIndex
-                            ? 'bg-brand-primary/10 text-brand-primary'
-                            : 'hover:bg-gray-50 text-gray-800'
+                  <PortalDropdown open={showConsignorDropdown && consignorSuggestions.length > 0} anchorRef={consignorAnchorRef} maxHeight={224}>
+                      {consignorSuggestions.map((suggestion, index) => {
+                        const isHighlighted = index === consignorHighlightIndex;
+                        const isSelected = formData.consignorName === suggestion.name;
+                        return (
+                          <div
+                            key={suggestion.name}
+                            onMouseDown={(e) => {
+                              e.preventDefault();
+                              setFormData(prev => ({
+                                ...prev,
+                                consignorName: suggestion.name,
+                                consignorGst: suggestion.gst,
+                                consignorPhone: suggestion.phone
+                              }));
+                              setShowConsignorDropdown(false);
+                              setConsignorHighlightIndex(-1);
+                            }}
+                            className={`flex flex-col px-2.5 py-2 rounded-lg cursor-pointer transition-colors ${
+                              isHighlighted || isSelected
+                                ? 'bg-brand-primary/[0.08] text-brand-primary'
+                                : 'hover:bg-slate-100/80 text-slate-800'
                             }`}
-                        >
-                          <span className="font-bold">{suggestion.name}</span>
-                          <div className="flex gap-2 text-gray-400 font-semibold mt-0.5 text-[10px]">
-                            {suggestion.gst && <span>GST: {suggestion.gst}</span>}
-                            {suggestion.phone && <span>Phone: {suggestion.phone}</span>}
+                          >
+                            <span className="text-[13px] font-semibold leading-tight truncate">{suggestion.name}</span>
+                            {(suggestion.gst || suggestion.phone) && (
+                              <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                                {suggestion.gst && (
+                                  <span className="inline-flex items-center rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-medium text-slate-600">
+                                    GST: {suggestion.gst}
+                                  </span>
+                                )}
+                                {suggestion.phone && (
+                                  <span className="text-[11px] font-medium text-slate-500 tabular-nums">
+                                    Ph: {suggestion.phone}
+                                  </span>
+                                )}
+                              </div>
+                            )}
                           </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
+                        );
+                      })}
+                  </PortalDropdown>
                 </div>
                 <div className="sm:col-span-1 space-y-1 sm:max-w-[96%]">
-                  <Label className="text-xs font-bold text-slate-800 whitespace-nowrap">Consignor GST</Label>
+                  <Label className="text-xs font-semibold text-slate-800 whitespace-nowrap">Consignor GST</Label>
                   <Input name="consignorGst" value={formData.consignorGst} onChange={handleChange} placeholder="24ABCDE1234F1Z1" className="h-9 text-xs sm:text-sm font-medium text-slate-800 rounded-[8px] border border-[#64748b59] uppercase px-2.5" />
                   {renderError('consignorGst')}
                 </div>
                 <div className="sm:col-span-1 space-y-1 sm:max-w-[96%]">
-                  <Label className="text-xs font-bold text-slate-800 whitespace-nowrap">Contact Phone</Label>
+                  <Label className="text-xs font-semibold text-slate-800 whitespace-nowrap">Contact Phone</Label>
                   <Input name="consignorPhone" value={formData.consignorPhone} onChange={handleChange} placeholder="9876543210" className="h-9 text-xs sm:text-sm font-medium text-slate-800 rounded-[8px] border border-[#64748b59] px-2.5" />
                   {renderError('consignorPhone')}
                 </div>
@@ -1848,8 +1997,8 @@ function NewBookingForm() {
             <div className="pt-3 lg:pt-0 pl-0 lg:pl-4">
               <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
                 <div className={`sm:col-span-2 space-y-1 relative sm:max-w-[96%] ${showConsigneeDropdown ? "z-50" : "z-20"}`}>
-                  <Label className="text-xs font-bold text-slate-800 whitespace-nowrap">Consignee Name (Receiver) <span className="text-red-500">*</span></Label>
-                  <div className="relative">
+                  <Label className="text-xs font-semibold text-slate-800 whitespace-nowrap">Consignee Name (Receiver) <span className="text-red-500">*</span></Label>
+                  <div ref={consigneeAnchorRef} className="relative">
                     {/* Backdrop autocomplete suggestion */}
                     {formData.consigneeName && consigneeSuggestions.length > 0 && consigneeSuggestions[0]?.name.toLowerCase().startsWith(formData.consigneeName.toLowerCase()) && (
                       <div className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-sm text-slate-300 select-none font-medium z-0 pl-[1px]">
@@ -1870,43 +2019,57 @@ function NewBookingForm() {
                   </div>
                   {renderError('consigneeName')}
 
-                  {showConsigneeDropdown && consigneeSuggestions.length > 0 && (
-                    <div className="absolute z-[9999] mt-1 w-full bg-white rounded-xl border border-brand-primary p-1.5 shadow-2xl max-h-56 overflow-y-auto animate-in fade-in-50 zoom-in-95 duration-150 ring-1 ring-black/5">
-                      {consigneeSuggestions.map((suggestion, index) => (
-                        <div
-                          key={suggestion.name}
-                          onMouseDown={() => {
-                            setFormData(prev => ({
-                              ...prev,
-                              consigneeName: suggestion.name,
-                              consigneeGst: suggestion.gst,
-                              consigneePhone: suggestion.phone
-                            }));
-                            setShowConsigneeDropdown(false);
-                            setConsigneeHighlightIndex(-1);
-                          }}
-                          className={`flex flex-col px-3 py-2 text-xs font-bold rounded-lg cursor-pointer transition-colors ${index === consigneeHighlightIndex
-                            ? 'bg-brand-primary/10 text-brand-primary'
-                            : 'hover:bg-gray-50 text-gray-800'
+                  <PortalDropdown open={showConsigneeDropdown && consigneeSuggestions.length > 0} anchorRef={consigneeAnchorRef} maxHeight={224}>
+                      {consigneeSuggestions.map((suggestion, index) => {
+                        const isHighlighted = index === consigneeHighlightIndex;
+                        const isSelected = formData.consigneeName === suggestion.name;
+                        return (
+                          <div
+                            key={suggestion.name}
+                            onMouseDown={(e) => {
+                              e.preventDefault();
+                              setFormData(prev => ({
+                                ...prev,
+                                consigneeName: suggestion.name,
+                                consigneeGst: suggestion.gst,
+                                consigneePhone: suggestion.phone
+                              }));
+                              setShowConsigneeDropdown(false);
+                              setConsigneeHighlightIndex(-1);
+                            }}
+                            className={`flex flex-col px-2.5 py-2 rounded-lg cursor-pointer transition-colors ${
+                              isHighlighted || isSelected
+                                ? 'bg-brand-primary/[0.08] text-brand-primary'
+                                : 'hover:bg-slate-100/80 text-slate-800'
                             }`}
-                        >
-                          <span className="font-bold">{suggestion.name}</span>
-                          <div className="flex gap-2 text-gray-400 font-semibold mt-0.5 text-[10px]">
-                            {suggestion.gst && <span>GST: {suggestion.gst}</span>}
-                            {suggestion.phone && <span>Phone: {suggestion.phone}</span>}
+                          >
+                            <span className="text-[13px] font-semibold leading-tight truncate">{suggestion.name}</span>
+                            {(suggestion.gst || suggestion.phone) && (
+                              <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                                {suggestion.gst && (
+                                  <span className="inline-flex items-center rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-medium text-slate-600">
+                                    GST: {suggestion.gst}
+                                  </span>
+                                )}
+                                {suggestion.phone && (
+                                  <span className="text-[11px] font-medium text-slate-500 tabular-nums">
+                                    Ph: {suggestion.phone}
+                                  </span>
+                                )}
+                              </div>
+                            )}
                           </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
+                        );
+                      })}
+                  </PortalDropdown>
                 </div>
                 <div className="sm:col-span-1 space-y-1 sm:max-w-[96%]">
-                  <Label className="text-xs font-bold text-slate-800 whitespace-nowrap">Consignee GST</Label>
+                  <Label className="text-xs font-semibold text-slate-800 whitespace-nowrap">Consignee GST</Label>
                   <Input name="consigneeGst" value={formData.consigneeGst} onChange={handleChange} placeholder="24ABCDE1234F1Z1" className="h-9 text-xs sm:text-sm font-medium text-slate-800 rounded-[8px] border border-[#64748b59] uppercase px-2.5" />
                   {renderError('consigneeGst')}
                 </div>
                 <div className="sm:col-span-1 space-y-1 sm:max-w-[96%]">
-                  <Label className="text-xs font-bold text-slate-800 whitespace-nowrap">Contact Phone</Label>
+                  <Label className="text-xs font-semibold text-slate-800 whitespace-nowrap">Contact Phone</Label>
                   <Input name="consigneePhone" value={formData.consigneePhone} onChange={handleChange} placeholder="9876543210" className="h-9 text-xs sm:text-sm font-medium text-slate-800 rounded-[8px] border border-[#64748b59] px-2.5" />
                   {renderError('consigneePhone')}
                 </div>
@@ -1917,15 +2080,17 @@ function NewBookingForm() {
 
         {/* Section 3: Material & Parcel Details */}
         <div className={`relative !overflow-visible ${activePackagingIndex !== null || activeDescriptionIndex !== null ? "z-50" : "z-20 focus-within:z-50"}`}>
-          <div className="flex items-center gap-2 pb-1.5 mb-2.5 border-b border-slate-100">
-            <span className="w-1.5 h-3.5 bg-brand-primary rounded-full inline-block"></span>
-            <span className="text-[11px] font-bold text-slate-700 tracking-wider">
-              3. Material & Packages Details
-            </span>
+          <div className="flex items-center justify-between pb-1 mb-1.5 border-b border-slate-100">
+            <div className="flex items-center gap-2">
+              <span className="w-1 h-2.5 bg-brand-primary/70 rounded-full inline-block"></span>
+              <span className="booking-section-title font-semibold text-slate-400 uppercase tracking-[0.08em]">
+                3. Material & Packages Details
+              </span>
+            </div>
           </div>
           <div className="space-y-2">
-            <div className="border border-[#64748b59] rounded-[8px] overflow-visible">
-              <div className="bg-slate-50 border-b border-gray-200 py-1.5 px-2.5 grid grid-cols-12 gap-2.5 text-xs font-bold text-slate-800 hidden lg:grid tracking-wider rounded-t-lg">
+            <div className="border border-slate-300/90 rounded-lg overflow-hidden">
+              <div className="bg-brand-primary/[0.06] border-b border-brand-primary/20 py-1.5 px-2.5 grid grid-cols-12 gap-2.5 booking-table-header font-semibold uppercase text-slate-600 hidden lg:grid tracking-wider rounded-t-lg">
                 <div className="col-span-1 text-center">Pkgs <span className="text-red-500">*</span></div>
                 <div className="col-span-2">Packaging</div>
                 <div className="col-span-3">Description <span className="text-red-500">*</span></div>
@@ -1934,23 +2099,23 @@ function NewBookingForm() {
                 <div className="col-span-1">Rate</div>
                 <div className="col-span-2">Amount</div>
               </div>
-              <div className="p-2 space-y-1.5 bg-white">
+              <div className="p-2 space-y-1.5 bg-white rounded-b-lg">
                 {items.map((item, index) => (
                   <div key={index} className={`grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-start border-b pb-2.5 lg:border-none lg:pb-0 relative ${activePackagingIndex === index || activeDescriptionIndex === index ? "z-50" : "z-10"}`}>
 
-                    <div className="col-span-1 relative pb-4 mb-0.5">
-                      <Label className="text-xs font-bold text-slate-800 lg:hidden">Pkgs <span className="text-red-500">*</span></Label>
+                    <div className="col-span-1 relative ">
+                      <Label className="text-xs font-semibold text-slate-800 lg:hidden">Pkgs <span className="text-red-500">*</span></Label>
                       <Input
+                        ref={(el) => { pkgsInputRefs.current[index] = el; }}
                         value={item.packages}
                         onChange={(e) => handleItemChange(index, 'packages', e.target.value)}
                         placeholder="Qty"
                         className={`h-9 text-sm font-medium text-slate-800 rounded-[8px] text-center ${errors[`item_${index}_packages`] ? 'border-red-500' : 'border-[#64748b59]'}`}
                       />
-                      {renderCellError(`item_${index}_packages`)}
                     </div>
-                    <div className={`col-span-2 relative pb-4 mb-0.5 ${activePackagingIndex === index ? "z-50" : "z-10"}`} ref={el => { packagingDropdownRefs.current[index] = el; }}>
-                      <Label className="text-xs font-bold text-slate-800 lg:hidden">Packaging</Label>
-                      <div className="relative">
+                    <div className={`col-span-2 relative  ${activePackagingIndex === index ? "z-50" : "z-10"}`} ref={el => { packagingDropdownRefs.current[index] = el; }}>
+                      <Label className="text-xs font-semibold text-slate-800 lg:hidden">Packaging</Label>
+                      <div ref={el => { packagingInputAnchorRefs.current[index] = el; }} className="relative">
                         {/* Backdrop autocomplete suggestion */}
                         {item.packaging && activePackagingIndex === index && packagingSuggestions.length > 0 && packagingSuggestions[0].toLowerCase().startsWith(item.packaging.toLowerCase()) && (
                           <div className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-sm text-slate-300 select-none font-medium z-0 pl-[1px]">
@@ -1965,27 +2130,25 @@ function NewBookingForm() {
                           onBlur={() => setTimeout(() => setActivePackagingIndex(null), 200)}
                           onKeyDown={(e) => handlePackagingKeyDown(index, e)}
                           placeholder="Bora / Bag / Roll"
-                          className="h-9 text-sm font-medium text-slate-800 rounded-[8px] relative z-10 bg-transparent pr-7 border border-[#64748b59] focus:border-brand-primary focus:ring-4 focus:ring-brand-primary/20 focus:bg-teal-50/20"
+                          className="h-9 text-sm font-medium text-slate-800 rounded-[8px] relative z-10 bg-transparent pr-7 border border-[#64748b59] focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/15"
                           autoComplete="off"
                         />
-                        {activePackagingIndex === index && packagingSuggestions.length > 0 && (
-                          <div className="absolute z-[9999] mt-1 w-full bg-white rounded-xl border border-brand-primary p-1.5 shadow-2xl max-h-56 overflow-y-auto animate-in fade-in-50 zoom-in-95 duration-150 ring-1 ring-black/5">
+                        <PortalDropdown open={activePackagingIndex === index && packagingSuggestions.length > 0} anchorRef={{ current: packagingInputAnchorRefs.current[index] }} maxHeight={224}>
                             {packagingSuggestions.map((s, si) => (
                               <div
                                 key={si}
-                                onMouseDown={() => selectPackagingSuggestion(index, s)}
-                                className={`flex flex-col px-3 py-2 text-xs font-bold rounded-lg cursor-pointer transition-colors ${si === packagingHighlightIndex ? 'bg-brand-primary/10 text-brand-primary' : item.packaging === s ? 'bg-brand-primary/5 text-brand-primary font-bold' : 'hover:bg-gray-50 text-gray-700'} flex items-center justify-between !border-b !border-b-gray-100 last:!border-b-0 pb-1.5 mb-0.5`}
+                                onMouseDown={(e) => { e.preventDefault(); selectPackagingSuggestion(index, s); }}
+                                className={`flex items-center justify-between px-2.5 py-2 text-[13px] rounded-lg cursor-pointer transition-colors ${si === packagingHighlightIndex ? 'bg-brand-primary/[0.08] text-brand-primary font-medium' : item.packaging === s ? 'bg-brand-primary/[0.08] text-brand-primary font-semibold' : 'hover:bg-slate-100/80 text-slate-700 font-medium'}`}
                               >
-                                {s}
+                                <span className="truncate">{s}</span>
                               </div>
                             ))}
-                          </div>
-                        )}
+                        </PortalDropdown>
                       </div>
                     </div>
-                    <div className={`col-span-3 relative pb-4 mb-0.5 ${activeDescriptionIndex === index ? "z-50" : "z-10"}`} ref={el => { descriptionDropdownRefs.current[index] = el; }}>
-                      <Label className="text-xs font-bold text-slate-800 lg:hidden">Description <span className="text-red-500">*</span></Label>
-                      <div className="relative">
+                    <div className={`col-span-3 relative  ${activeDescriptionIndex === index ? "z-50" : "z-10"}`} ref={el => { descriptionDropdownRefs.current[index] = el; }}>
+                      <Label className="text-xs font-semibold text-slate-800 lg:hidden">Description <span className="text-red-500">*</span></Label>
+                      <div ref={el => { descriptionInputAnchorRefs.current[index] = el; }} className="relative">
                         {/* Backdrop autocomplete suggestion */}
                         {item.description && activeDescriptionIndex === index && descriptionSuggestions.length > 0 && descriptionSuggestions[0].toLowerCase().startsWith(item.description.toLowerCase()) && (
                           <div className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-sm text-slate-300 select-none font-medium z-0 pl-[1px]">
@@ -2003,24 +2166,21 @@ function NewBookingForm() {
                           className={`h-9 text-sm font-medium text-slate-800 rounded-[8px] relative z-10 bg-transparent ${errors[`item_${index}_description`] ? 'border-red-500' : 'border-[#64748b59]'}`}
                           autoComplete="off"
                         />
-                        {activeDescriptionIndex === index && descriptionSuggestions.length > 0 && (
-                          <div className="absolute z-[9999] mt-1 w-full bg-white rounded-xl border border-brand-primary p-1.5 shadow-2xl max-h-56 overflow-y-auto animate-in fade-in-50 zoom-in-95 duration-150 ring-1 ring-black/5">
+                        <PortalDropdown open={activeDescriptionIndex === index && descriptionSuggestions.length > 0} anchorRef={{ current: descriptionInputAnchorRefs.current[index] }} maxHeight={224}>
                             {descriptionSuggestions.map((s, si) => (
                               <div
                                 key={si}
-                                onMouseDown={() => selectDescriptionSuggestion(index, s)}
-                                className={`flex flex-col px-3 py-2 text-xs font-bold rounded-lg cursor-pointer transition-colors ${si === descriptionHighlightIndex ? 'bg-brand-primary/10 text-brand-primary' : item.description === s ? 'bg-brand-primary/5 text-brand-primary font-bold' : 'hover:bg-gray-50 text-gray-700'} flex items-center justify-between !border-b !border-b-gray-100 last:!border-b-0 pb-1.5 mb-0.5`}
+                                onMouseDown={(e) => { e.preventDefault(); selectDescriptionSuggestion(index, s); }}
+                                className={`flex items-center justify-between px-2.5 py-2 text-[13px] rounded-lg cursor-pointer transition-colors ${si === descriptionHighlightIndex ? 'bg-brand-primary/[0.08] text-brand-primary font-medium' : item.description === s ? 'bg-brand-primary/[0.08] text-brand-primary font-semibold' : 'hover:bg-slate-100/80 text-slate-700 font-medium'}`}
                               >
-                                {s}
+                                <span className="truncate">{s}</span>
                               </div>
                             ))}
-                          </div>
-                        )}
+                        </PortalDropdown>
                       </div>
-                      {renderCellError(`item_${index}_description`)}
                     </div>
-                    <div className="col-span-2 relative pb-4 mb-0.5">
-                      <Label className="text-xs font-bold text-slate-800 lg:hidden">Weight</Label>
+                    <div className="col-span-2 relative ">
+                      <Label className="text-xs font-semibold text-slate-800 lg:hidden">Weight</Label>
                       <Input
                         value={item.weight}
                         onChange={(e) => handleItemChange(index, 'weight', e.target.value)}
@@ -2028,8 +2188,8 @@ function NewBookingForm() {
                         className="h-9 text-sm font-medium text-slate-800 rounded-[8px] border border-[#64748b59]"
                       />
                     </div>
-                    <div className="col-span-1 relative pb-4 mb-0.5">
-                      <Label className="text-xs font-bold text-slate-800 lg:hidden">N / W</Label>
+                    <div className="col-span-1 relative ">
+                      <Label className="text-xs font-semibold text-slate-800 lg:hidden">N / W</Label>
                       <ThemeSelect
                         name="nw"
                         value={item.nw || 'N'}
@@ -2041,8 +2201,8 @@ function NewBookingForm() {
                         className="text-center font-bold px-1.5"
                       />
                     </div>
-                    <div className="col-span-1 relative pb-4 mb-0.5">
-                      <Label className="text-xs font-bold text-slate-800 lg:hidden">Rate</Label>
+                    <div className="col-span-1 relative ">
+                      <Label className="text-xs font-semibold text-slate-800 lg:hidden">Rate</Label>
                       <Input
                         value={item.rate}
                         onChange={(e) => handleItemChange(index, 'rate', e.target.value)}
@@ -2050,9 +2210,9 @@ function NewBookingForm() {
                         className="h-9 text-sm font-medium text-slate-800 rounded-[8px] border border-[#64748b59]"
                       />
                     </div>
-                    <div className="col-span-2 relative pb-4 mb-0.5 flex items-start gap-2">
-                      <div className="w-full">
-                        <Label className="text-xs font-bold text-slate-800 lg:hidden">Amount</Label>
+                    <div className="col-span-2 relative flex items-end lg:items-center gap-1.5">
+                      <div className="flex-1 min-w-0">
+                        <Label className="text-xs font-semibold text-slate-800 lg:hidden">Amount</Label>
                         <Input
                           value={item.amount}
                           onChange={(e) => handleItemChange(index, 'amount', e.target.value)}
@@ -2065,9 +2225,20 @@ function NewBookingForm() {
                           type="button"
                           variant="ghost"
                           onClick={() => deleteItem(index)}
-                          className="h-9 w-9 rounded-lg text-red-500 hover:text-red-700 shrink-0 mt-0 lg:mt-0"
+                          className="h-9 w-8 p-0 rounded-lg text-red-500 hover:text-red-700 hover:bg-red-50 shrink-0"
+                          title="Remove Row"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
+                        </Button>
+                      )}
+                      {index === items.length - 1 && (
+                        <Button
+                          type="button"
+                          onClick={addItem}
+                          className="h-9 w-9 p-0 rounded-[8px] bg-brand-primary/10 hover:bg-brand-primary/20 text-brand-primary border border-brand-primary/20 shadow-none shrink-0 flex items-center justify-center transition-colors"
+                          title="Add New Row"
+                        >
+                          <Plus className="w-4 h-4 stroke-[2.25]" />
                         </Button>
                       )}
                     </div>
@@ -2076,15 +2247,7 @@ function NewBookingForm() {
               </div>
             </div>
 
-            <div className="flex justify-end pr-1">
-              <Button
-                type="button"
-                onClick={addItem}
-                className="h-9 px-3.5 rounded-lg bg-brand-primary/10 hover:bg-brand-primary/20 text-brand-primary text-xs font-semibold flex items-center gap-1.5 border border-brand-primary/20 transition-colors"
-              >
-                <Plus className="w-3.5 h-3.5" /> Add New Row
-              </Button>
-            </div>
+
           </div>
         </div>
 
@@ -2094,25 +2257,25 @@ function NewBookingForm() {
             {/* Section 4: Additional Details */}
             <div className="pr-0 lg:pr-4 flex flex-col justify-between">
               <div>
-                <div className="flex items-center gap-2 pb-1.5 mb-2.5 border-b border-slate-100">
-                  <span className="w-1.5 h-3.5 bg-brand-primary rounded-full inline-block"></span>
-                  <span className="text-[11px] font-bold text-slate-700 tracking-wider">
+                <div className="flex items-center gap-2 pb-1 mb-1.5 border-b border-slate-100">
+                  <span className="w-1 h-2.5 bg-brand-primary/70 rounded-full inline-block"></span>
+                  <span className="booking-section-title font-semibold text-slate-400 uppercase tracking-[0.08em]">
                     4. Additional Details
                   </span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div className="space-y-1 sm:max-w-[95%]">
-                    <Label className="text-xs font-bold text-slate-800">Invoice No</Label>
+                    <Label className="text-xs font-semibold text-slate-800">Invoice No</Label>
                     <Input name="invoiceNo" value={formData.invoiceNo} onChange={handleChange} placeholder="e.g. INV-101" className="h-9 text-sm font-medium text-slate-800 rounded-[8px] border border-[#64748b59]" />
                     {renderError('invoiceNo')}
                   </div>
                   <div className="space-y-1 sm:max-w-[95%]">
-                    <Label className="text-xs font-bold text-slate-800">Value</Label>
+                    <Label className="text-xs font-semibold text-slate-800">Value</Label>
                     <Input name="value" value={formData.value} onChange={handleChange} placeholder="Goods Value" className="h-9 text-sm font-medium text-slate-800 rounded-[8px] border border-[#64748b59]" />
                     {renderError('value')}
                   </div>
                   <div className="space-y-1 sm:max-w-[95%]">
-                    <Label className="text-xs font-bold text-slate-800">Del. Type</Label>
+                    <Label className="text-xs font-semibold text-slate-800">Del. Type</Label>
                     <ThemeSelect
                       name="deliveryType"
                       value={formData.deliveryType}
@@ -2125,12 +2288,12 @@ function NewBookingForm() {
                     />
                   </div>
                   <div className="space-y-1 sm:max-w-[95%]">
-                    <Label className="text-xs font-bold text-slate-800">Pvt. Marka</Label>
+                    <Label className="text-xs font-semibold text-slate-800">Pvt. Marka</Label>
                     <Input name="pvtMarka" value={formData.pvtMarka} onChange={handleChange} placeholder="e.g. 50" className="h-9 text-sm font-medium text-slate-800 rounded-[8px] border border-[#64748b59]" />
                     {renderError('pvtMarka')}
                   </div>
                   <div className="space-y-1 sm:max-w-[95%]">
-                    <Label className="text-xs font-bold text-slate-800">GST Rate (%)</Label>
+                    <Label className="text-xs font-semibold text-slate-800">GST Rate (%)</Label>
                     <ThemeSelect
                       name="gstRate"
                       value={formData.gstRate}
@@ -2145,7 +2308,7 @@ function NewBookingForm() {
                     />
                   </div>
                   <div className="space-y-1 sm:max-w-[95%]">
-                    <Label className="text-xs font-bold text-slate-800">Custom GST (%)</Label>
+                    <Label className="text-xs font-semibold text-slate-800">Custom GST (%)</Label>
                     <Input
                       name="gstRate"
                       value={formData.gstRate}
@@ -2154,52 +2317,6 @@ function NewBookingForm() {
                       className="h-9 text-sm font-medium text-slate-800 rounded-[8px] border border-[#64748b59] w-full"
                     />
                   </div>
-                  {isManual && (
-                    <div className="space-y-1 sm:col-span-2 sm:max-w-[97.5%]">
-                      <Label className="text-xs font-bold text-slate-800">E Way Bill No</Label>
-                      <div className="relative flex items-center">
-                        <Input 
-                        name="ewayBillNo" 
-                        value={formData.ewayBillNo} 
-                        onChange={handleChange} 
-                        maxLength={12}
-                        readOnly={isEwbLocked}
-                        placeholder="e.g. 123456789012" 
-                        className={`h-9 rounded-[8px] font-medium text-sm w-full text-slate-800 ${isEwbLocked ? 'bg-emerald-50/70 border-emerald-400 font-bold text-emerald-950 pr-24 cursor-not-allowed select-none' : user?.ewbApiAccess ? 'pr-16 border-[#64748b59]' : 'border-[#64748b59]'} ${errors.ewayBillNo ? 'border-red-500 focus-visible:ring-red-500' : ''}`} 
-                      />
-                      {user?.ewbApiAccess && (
-                        isEwbLocked ? (
-                          <div className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center gap-1">
-                            <span className="hidden sm:inline-flex items-center text-[11px] font-bold text-emerald-700 bg-emerald-100/90 px-1.5 py-0.5 rounded border border-emerald-300">
-                              <CheckCircle2 className="w-3 h-3 mr-0.5 text-emerald-600" /> Verified
-                            </span>
-                            <Button
-                              type="button"
-                              onClick={handleOpenChangeModal}
-                              size="sm"
-                              variant="outline"
-                              className="h-7 px-2 rounded-md border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold text-xs shadow-none transition-colors"
-                              title="Change E-Way Bill"
-                            >
-                              <RotateCcw className="w-3 h-3 mr-0.5 text-amber-700" /> Change
-                            </Button>
-                          </div>
-                        ) : (
-                          <Button
-                            type="button"
-                            onClick={() => handleFetchEwayBill()}
-                            disabled={isFetchingEway}
-                            size="sm"
-                            className="absolute right-1 top-1/2 -translate-y-1/2 h-7 px-2.5 rounded-md bg-brand-primary hover:bg-brand-primary-dark text-white font-semibold text-xs shadow-none transition-colors"
-                          >
-                            {isFetchingEway ? 'Fetching...' : 'Fetch'}
-                          </Button>
-                        )
-                      )}
-                      </div>
-                      {renderError('ewayBillNo')}
-                    </div>
-                  )}
                 </div>
               </div>
             </div>
@@ -2208,28 +2325,28 @@ function NewBookingForm() {
             <div className="pt-3 lg:pt-0 pl-0 lg:pl-4 flex flex-col justify-between gap-3">
               {/* Section 5: Financial Charges (Compact) */}
               <div>
-                <div className="flex items-center gap-2 pb-1.5 mb-2.5 border-b border-slate-100">
-                  <span className="w-1.5 h-3.5 bg-brand-primary rounded-full inline-block"></span>
-                  <span className="text-[11px] font-bold text-slate-700 tracking-wider">
+                <div className="flex items-center gap-2 pb-1 mb-1.5 border-b border-slate-100">
+                  <span className="w-1 h-2.5 bg-brand-primary/70 rounded-full inline-block"></span>
+                  <span className="booking-section-title font-semibold text-slate-400 uppercase tracking-[0.08em]">
                     5. Charges & Financials
                   </span>
                 </div>
                 <div className="space-y-2.5">
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                     <div className="space-y-1 sm:max-w-[95%]">
-                      <Label className="text-xs font-bold text-slate-800">Freight</Label>
+                      <Label className="text-xs font-semibold text-slate-800">Freight</Label>
                       <Input name="freightAmount" value={formData.freightAmount} onChange={handleChange} placeholder="0.00" className="h-9 text-sm font-medium text-slate-800 rounded-[8px] border border-[#64748b59]" />
                     </div>
                     <div className="space-y-1 sm:max-w-[95%]">
-                      <Label className="text-xs font-bold text-slate-800">PF</Label>
+                      <Label className="text-xs font-semibold text-slate-800">PF</Label>
                       <Input name="pf" value={formData.pf} onChange={handleChange} placeholder="0.00" className="h-9 text-sm font-medium text-slate-800 rounded-[8px] border border-[#64748b59]" />
                     </div>
                     <div className="space-y-1 sm:max-w-[95%]">
-                      <Label className="text-xs font-bold text-slate-800">Labour</Label>
+                      <Label className="text-xs font-semibold text-slate-800">Labour</Label>
                       <Input name="labour" value={formData.labour} onChange={handleChange} placeholder="0.00" className="h-9 text-sm font-medium text-slate-800 rounded-[8px] border border-[#64748b59]" />
                     </div>
                     <div className="space-y-1 sm:max-w-[95%]">
-                      <Label className="text-xs font-bold text-slate-800">
+                      <Label className="text-xs font-semibold text-slate-800">
                         {isManual ? 'Tempo Chg.' : 'DD Chg.'}
                       </Label>
                       <Input name="ddCharge" value={formData.ddCharge} onChange={handleChange} placeholder="0.00" className="h-9 text-sm font-medium text-slate-800 rounded-[8px] border border-[#64748b59]" />
@@ -2238,11 +2355,11 @@ function NewBookingForm() {
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-0.5">
                     <div className="space-y-1 sm:max-w-[95%]">
-                      <Label className="text-xs font-bold text-slate-800">Bilty Chg.</Label>
+                      <Label className="text-xs font-semibold text-slate-800">Bilty Chg.</Label>
                       <Input name="biltyCharge" value={formData.biltyCharge} onChange={handleChange} placeholder="10.00" className="h-9 text-sm font-medium text-slate-800 rounded-[8px] border border-[#64748b59]" />
                     </div>
                     <div className="space-y-1 sm:max-w-[95%]">
-                      <Label className="text-xs font-bold text-slate-800">Total Amount</Label>
+                      <Label className="text-xs font-semibold text-slate-800">Total Amount</Label>
                       <div className="h-9 rounded-lg border border-emerald-300 bg-emerald-50 text-emerald-900 flex items-center px-3 font-bold text-sm">
                         {'\u20B9'} {totals.total.toFixed(2)}
                       </div>
@@ -2257,7 +2374,7 @@ function NewBookingForm() {
                   variant="outline"
                   type="button"
                   onClick={() => router.back()}
-                  className="h-9 px-4 rounded-[8px] border border-gray-300 hover:bg-gray-50 text-xs font-semibold text-slate-700 shadow-xs transition-colors"
+                  className="h-9 px-4 rounded-[8px] border border-gray-300 hover:bg-gray-50 text-xs font-semibold text-slate-700 shadow-none transition-colors"
                 >
                   Cancel
                 </Button>
@@ -2265,7 +2382,7 @@ function NewBookingForm() {
                   type="submit"
                   onClick={() => setSubmitAction('save')}
                   disabled={isLoading}
-                  className="h-9 px-4 rounded-[8px] bg-white border border-gray-300 hover:bg-gray-50 text-slate-700 text-xs font-semibold shadow-xs transition-colors"
+                  className="h-9 px-4 rounded-[8px] bg-white border border-gray-300 hover:bg-gray-50 text-slate-700 text-xs font-semibold shadow-none transition-colors"
                 >
                   {isLoading && submitAction === 'save' ? 'Submitting...' : 'Submit & Exit'}
                 </Button>
@@ -2277,7 +2394,7 @@ function NewBookingForm() {
                     setSubmitAction('print');
                   }}
                   disabled={isLoading}
-                  className="h-9 px-4.5 rounded-[8px] bg-brand-primary hover:bg-brand-primary-dark text-white text-xs font-bold shadow-md flex items-center gap-1.5 transition-all"
+                  className="h-9 px-4.5 rounded-[8px] bg-brand-primary hover:bg-brand-primary-dark text-white text-xs font-semibold shadow-none flex items-center gap-1.5 transition-all"
                 >
                   {isLoading && submitAction === 'print' ? 'Printing...' : (
                     <>
@@ -2291,6 +2408,7 @@ function NewBookingForm() {
           </div>
         </div>
 
+        </div>
         {/* Closing Unified Single Sheet Card Container */}
         </div>
 
@@ -2399,57 +2517,61 @@ function NewBookingForm() {
 
         {/* E-Way Bill Expired Modal (Strict GST Rule & Optional WhatsApp Alert to Party) */}
         {showEwbExpiredModal && expiredEwbInfo && (
-          <div ref={activeModalContainerRef} className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in duration-200">
-            <div className="bg-white rounded-2xl shadow-2xl border border-red-200 max-w-lg w-full p-6 space-y-4 animate-in zoom-in-95 duration-200">
-              <div className="flex items-start gap-3.5">
-                <div className="w-12 h-12 rounded-full bg-red-100 border-2 border-red-200 flex items-center justify-center shrink-0">
-                  <AlertTriangle className="w-6 h-6 text-red-600 animate-pulse" />
+          <div ref={activeModalContainerRef} className="fixed inset-0 z-[10000] flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4 animate-in fade-in duration-150">
+            <div className="bg-white rounded-2xl shadow-2xl border border-slate-300/90 max-w-lg w-full overflow-hidden animate-in zoom-in-95 duration-150">
+              {/* Header */}
+              <div className="px-5 py-4 border-b border-slate-200/80 bg-rose-50/50 flex items-start gap-3">
+                <div className="w-10 h-10 rounded-xl bg-rose-100 border border-rose-200/80 flex items-center justify-center shrink-0">
+                  <AlertTriangle className="w-5 h-5 text-rose-600" />
                 </div>
-                <div>
-                  <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-red-100 text-red-700 border border-red-200 mb-1">
+                <div className="min-w-0 flex-1">
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold uppercase tracking-wider bg-rose-100 text-rose-700 border border-rose-200/80 mb-1">
                     GST Rule Violation Detected
-                  </div>
-                  <h3 className="text-base font-bold text-red-950">E-Way Bill is EXPIRED!</h3>
-                  <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-                    This E-Way Bill (<strong className="font-mono text-red-800">{expiredEwbInfo.ewbNo}</strong>) has expired and is legally invalid for vehicle transit.
+                  </span>
+                  <h3 className="text-sm font-bold text-slate-900">E-Way Bill is Expired</h3>
+                  <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
+                    E-Way Bill <span className="font-mono font-semibold text-rose-700">{expiredEwbInfo.ewbNo}</span> has expired and is invalid for vehicle transit.
                   </p>
                 </div>
               </div>
 
-              <div className="bg-red-50/70 border border-red-200/90 rounded-xl p-3.5 space-y-2">
-                <div className="flex justify-between items-center text-xs">
-                  <span className="text-slate-600 font-medium">Expired Date & Time:</span>
-                  <span className="font-bold text-red-700 bg-red-100 px-2 py-0.5 rounded border border-red-200 font-mono">
-                    {expiredEwbInfo.validUpto}
-                  </span>
+              {/* Body */}
+              <div className="p-5 space-y-3.5">
+                <div className="bg-slate-50/80 border border-slate-200/90 rounded-xl p-3.5 space-y-2">
+                  <div className="flex justify-between items-center text-xs gap-2">
+                    <span className="text-slate-500 font-medium">Expired Date &amp; Time:</span>
+                    <span className="font-semibold text-rose-700 bg-rose-50 px-2 py-0.5 rounded-md border border-rose-200/80 font-mono text-[11px] tabular-nums">
+                      {expiredEwbInfo.validUpto}
+                    </span>
+                  </div>
+                  {expiredEwbInfo.consignorName && (
+                    <div className="flex justify-between items-center text-xs gap-2">
+                      <span className="text-slate-500 font-medium">Sender (Party):</span>
+                      <span className="font-semibold text-slate-800 truncate">{expiredEwbInfo.consignorName}</span>
+                    </div>
+                  )}
+                  {expiredEwbInfo.invoiceNo && (
+                    <div className="flex justify-between items-center text-xs gap-2">
+                      <span className="text-slate-500 font-medium">Invoice No:</span>
+                      <span className="font-semibold text-slate-800 font-mono">{expiredEwbInfo.invoiceNo}</span>
+                    </div>
+                  )}
                 </div>
-                {expiredEwbInfo.consignorName && (
-                  <div className="flex justify-between items-center text-xs">
-                    <span className="text-slate-600 font-medium">Sender (Party):</span>
-                    <span className="font-bold text-slate-800">{expiredEwbInfo.consignorName}</span>
+
+                <div className="bg-amber-50/80 border border-amber-200/90 rounded-xl p-3 text-[11px] text-amber-900 space-y-1">
+                  <div className="font-semibold flex items-center gap-1.5 text-amber-950">
+                    <ShieldCheck className="w-3.5 h-3.5 text-amber-700 shrink-0" />
+                    Government GST Rules for Expired E-Way Bill:
                   </div>
-                )}
-                {expiredEwbInfo.invoiceNo && (
-                  <div className="flex justify-between items-center text-xs">
-                    <span className="text-slate-600 font-medium">Invoice No:</span>
-                    <span className="font-bold text-slate-800">{expiredEwbInfo.invoiceNo}</span>
-                  </div>
-                )}
+                  <ul className="list-disc list-inside space-y-0.5 pl-1 text-amber-900/90">
+                    <li><strong>Within 8 Hours:</strong> Customer can <em>Extend Validity</em> on the GST EWB portal.</li>
+                    <li><strong>After 8 Hours:</strong> Customer must <em>Generate a New E-Way Bill</em> for this invoice.</li>
+                  </ul>
+                </div>
               </div>
 
-              <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-[11px] text-amber-900 space-y-1">
-                <div className="font-bold flex items-center gap-1.5 text-amber-950">
-                  <ShieldCheck className="w-4 h-4 text-amber-700 shrink-0" />
-                  Government GST Rules for Expired E-Way Bill:
-                </div>
-                <ul className="list-disc list-inside space-y-0.5 pl-1 text-amber-900/90">
-                  <li><strong>Within 8 Hours of Expiry:</strong> Customer can <em>Extend Validity</em> on the GST EWB portal.</li>
-                  <li><strong>After 8 Hours:</strong> Customer must <em>Generate a New E-Way Bill</em> for this invoice.</li>
-                </ul>
-              </div>
-
-              <div className="flex flex-col sm:flex-row items-center justify-between gap-2.5 pt-3 border-t border-slate-100">
-                {/* Optional WhatsApp Share Button: Only show if phone exists or user wants to send */}
+              {/* Footer */}
+              <div className="px-5 py-3 bg-slate-50/80 border-t border-slate-200/80 flex flex-wrap items-center justify-between gap-2">
                 {expiredEwbInfo.consignorPhone && expiredEwbInfo.consignorPhone !== '0000000000' && expiredEwbInfo.consignorPhone.length >= 10 ? (
                   <Button
                     type="button"
@@ -2459,28 +2581,27 @@ function NewBookingForm() {
                       const waLink = getWhatsAppShareLink(expiredEwbInfo.consignorPhone, message);
                       window.open(waLink, 'whatsapp_share_tab');
                     }}
-                    className="w-full sm:w-auto h-9 px-3.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs flex items-center justify-center gap-1.5 transition-colors"
+                    className="h-8.5 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-none flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
                   >
-                    <span>Send WhatsApp to Party</span>
+                    <span>WhatsApp Party</span>
                   </Button>
                 ) : (
-                  <span className="text-[11px] text-slate-400 italic">Party phone not found in EWB</span>
+                  <span className="text-[11px] text-slate-400">Party phone not in EWB</span>
                 )}
 
-                <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
-                  {/* Retry with force-refresh to bypass stale cache */}
+                <div className="flex items-center gap-2 ml-auto">
                   <Button
                     type="button"
                     onClick={() => {
                       const ewbToRetry = expiredEwbInfo.ewbNo;
                       setShowEwbExpiredModal(false);
                       setErrors(prev => { const c = { ...prev }; delete c.ewayBillNo; return c; });
-                      handleFetchEwayBill(ewbToRetry, true); // forceRefresh=true bypasses cache
+                      handleFetchEwayBill(ewbToRetry, true);
                     }}
-                    className="h-9 px-4 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors"
+                    className="h-8.5 px-3 rounded-lg bg-brand-primary hover:bg-brand-primary-dark text-white text-xs font-semibold shadow-none flex items-center gap-1.5 transition-colors whitespace-nowrap"
                   >
                     <RefreshCw className="w-3.5 h-3.5" />
-                    Retry Fresh Fetch
+                    Retry Fetch
                   </Button>
                   <Button
                     type="button"
@@ -2489,7 +2610,7 @@ function NewBookingForm() {
                       setShowEwbExpiredModal(false);
                       setFormData(prev => ({ ...prev, ewayBillNo: '' }));
                     }}
-                    className="h-9 px-4 rounded-lg border-slate-300 text-slate-700 hover:bg-slate-100 text-xs font-semibold"
+                    className="h-8.5 px-3 rounded-lg border-slate-300 text-slate-700 hover:bg-slate-100 text-xs font-semibold shadow-none whitespace-nowrap"
                   >
                     Close &amp; Clear
                   </Button>
@@ -2590,8 +2711,8 @@ function NewBookingForm() {
                         </div>
                       )}
                       {showAreaDropdown && areaSuggestions.length > 0 && (
-                        <div className="absolute z-[9999] left-0 right-0 mt-1 bg-white rounded-xl border border-brand-primary p-1.5 shadow-md max-h-56 overflow-y-auto animate-in fade-in-50 zoom-in-95 duration-150">
-                          <div className="px-2 py-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider">Select Location:</div>
+                        <div className="absolute z-[9999] left-0 right-0 mt-1.5 bg-white rounded-xl border border-slate-200/90 p-1 shadow-[0_10px_30px_-5px_rgba(15,23,42,0.12),0_4px_10px_-3px_rgba(15,23,42,0.05)] max-h-56 overflow-y-auto space-y-0.5">
+                          <div className="px-2.5 py-1 text-[10px] font-semibold text-slate-400 uppercase tracking-wider">Select Location</div>
                           {areaSuggestions.map((item, idx) => (
                             <div
                               key={idx}
@@ -2599,12 +2720,12 @@ function NewBookingForm() {
                                 e.preventDefault();
                                 handleSelectArea(item);
                               }}
-                              className="px-3 py-2 text-xs rounded-lg cursor-pointer transition-colors hover:bg-brand-primary/10 hover:text-brand-primary text-slate-800 flex flex-col gap-0.5"
+                              className="px-2.5 py-2 text-[13px] rounded-lg cursor-pointer transition-colors hover:bg-brand-primary/[0.08] hover:text-brand-primary text-slate-800 flex flex-col gap-0.5"
                             >
-                              <div className="font-bold flex items-center justify-between">
+                              <div className="font-semibold flex items-center justify-between">
                                 <span>{item.areaName}</span>
                                 {item.pincode && (
-                                  <span className="text-[10px] bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded font-mono font-bold">
+                                  <span className="text-[10px] bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded font-mono font-medium">
                                     {item.pincode}
                                   </span>
                                 )}
@@ -2635,8 +2756,8 @@ function NewBookingForm() {
                         <div className="absolute right-2.5 top-1/2 -translate-y-1/2 w-4 h-4 border-2 border-brand-primary border-t-transparent rounded-full animate-spin"></div>
                       )}
                       {pincodePostOffices.length > 0 && (
-                        <div className="absolute z-50 left-0 right-0 mt-1.5 w-full bg-white rounded-xl border-2 border-brand-primary/30 p-1.5 shadow-2xl shadow-brand-primary/10 ring-4 ring-brand-primary/10 max-h-56 overflow-y-auto animate-in fade-in-50 zoom-in-95 duration-150">
-                          <div className="px-2 py-1 text-[10px] font-semibold text-gray-400 uppercase tracking-wider">Select Location</div>
+                        <div className="absolute z-50 left-0 right-0 mt-1.5 w-full bg-white rounded-xl border border-slate-200/90 p-1 shadow-[0_10px_30px_-5px_rgba(15,23,42,0.12),0_4px_10px_-3px_rgba(15,23,42,0.05)] max-h-56 overflow-y-auto space-y-0.5">
+                          <div className="px-2.5 py-1 text-[10px] font-semibold text-slate-400 uppercase tracking-wider">Select Location</div>
                           {pincodePostOffices.map((po: any, index: number) => (
                             <div
                               key={index}
@@ -2649,10 +2770,10 @@ function NewBookingForm() {
                                 setPincodePostOffices([]);
                                 toast.success(`Selected: ${po.Name} (${po.District}, ${po.State})`);
                               }}
-                              className="flex flex-col px-3 py-2 text-xs rounded-lg cursor-pointer transition-colors hover:bg-brand-primary/10 hover:text-brand-primary text-gray-800"
+                              className="flex flex-col px-2.5 py-2 text-[13px] rounded-lg cursor-pointer transition-colors hover:bg-brand-primary/[0.08] hover:text-brand-primary text-slate-800"
                             >
-                              <span className="font-bold">{po.Name}</span>
-                              <span className="text-[10px] text-gray-500">{po.District}, {po.State}</span>
+                              <span className="font-semibold">{po.Name}</span>
+                              <span className="text-[11px] text-slate-500">{po.District}, {po.State}</span>
                             </div>
                           ))}
                         </div>

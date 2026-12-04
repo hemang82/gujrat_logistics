@@ -43,6 +43,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       return NextResponse.json({ error: 'Challan not found' }, { status: 404 });
     }
 
+    if ((challan.status || 'pending') !== 'pending') {
+      return NextResponse.json(
+        { error: 'CEWB can only be generated when the challan status is Pending.' },
+        { status: 400 }
+      );
+    }
+
     // Check if CEWB already exists
     if (challan.cewbNo) {
       return NextResponse.json({
@@ -150,5 +157,68 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   } catch (error: any) {
     console.error('Error generating CEWB for challan:', error);
     return NextResponse.json({ error: error.message || 'Failed to generate CEWB' }, { status: 500 });
+  }
+}
+
+// PATCH: Save manual Consolidated E-Way Bill (CEWB) number for reference (for users without EWB API access)
+export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  try {
+    const { id } = await params;
+    const session = await getServerSession(authOptions);
+    if (!session) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    await connectToDatabase();
+
+    const sessionUser = session.user as any;
+    const isSuperAdmin = sessionUser.role === 'superadmin';
+    const isLogistic = sessionUser.role === 'logistic';
+    const logisticId = isLogistic ? sessionUser.id : sessionUser.logisticId;
+    const branchFilter =
+      sessionUser.role === 'branch' || sessionUser.role === 'branch_user'
+        ? sessionUser.branch
+          ? { branch: sessionUser.branch }
+          : {}
+        : {};
+
+    const body = await request.json();
+    const rawCewbNo = typeof body.cewbNo === 'string' ? body.cewbNo.trim() : '';
+
+    if (!/^\d{12}$/.test(rawCewbNo)) {
+      return NextResponse.json({ error: 'CEWB Number must be a valid 12-digit numeric value' }, { status: 400 });
+    }
+
+    const query: any = { _id: id, isDeleted: false, ...branchFilter };
+    if (!isSuperAdmin && logisticId) {
+      query.logisticId = logisticId;
+    }
+
+    const updated = await Challan.findOneAndUpdate(
+      query,
+      {
+        $set: {
+          cewbNo: rawCewbNo,
+          cewbUrl: 'https://ewaybillgst.gov.in/',
+        },
+      },
+      { new: true }
+    )
+      .select('cewbNo cewbUrl')
+      .lean();
+
+    if (!updated) {
+      return NextResponse.json({ error: 'Challan not found' }, { status: 404 });
+    }
+
+    return NextResponse.json({
+      success: true,
+      message: 'CEWB reference number saved successfully!',
+      cewbNo: (updated as any).cewbNo,
+      cewbUrl: (updated as any).cewbUrl,
+    });
+  } catch (error: any) {
+    console.error('Error saving manual CEWB:', error);
+    return NextResponse.json({ error: error.message || 'Failed to save CEWB number' }, { status: 500 });
   }
 }

@@ -553,36 +553,72 @@ export default function EditBranchPage() {
   };
 
   if (isFetching) {
-    return <div className="p-8 text-center text-gray-500">Loading branch details...</div>;
+    return (
+      <div className="w-full pb-8 space-y-4">
+        <div className="flex items-center gap-3 bg-white px-5 py-2.5 rounded-xl border border-slate-300/90">
+          <div className="h-8 w-8 bg-slate-200 rounded-lg animate-pulse" />
+          <div className="space-y-1.5">
+            <div className="h-4 w-32 bg-slate-200 rounded animate-pulse" />
+            <div className="h-3 w-52 bg-slate-100 rounded animate-pulse" />
+          </div>
+        </div>
+        <Card className="border border-slate-300/90 shadow-none rounded-xl bg-white overflow-hidden py-0 gap-0">
+          <div className="bg-slate-50/80 border-b border-slate-200 py-3 px-5">
+            <div className="h-3.5 w-36 bg-slate-200 rounded animate-pulse" />
+          </div>
+          <div className="p-5 grid grid-cols-1 md:grid-cols-3 gap-4">
+            {Array.from({ length: 9 }).map((_, i) => (
+              <div key={i} className="space-y-1.5">
+                <div className="h-3 w-24 bg-slate-200 rounded animate-pulse" />
+                <div className="h-9 w-full bg-slate-100 rounded-md animate-pulse" />
+              </div>
+            ))}
+          </div>
+        </Card>
+      </div>
+    );
   }
 
   return (
-    <div className="w-full pb-8">
-      <div className="mb-4 flex flex-col sm:flex-row sm:items-center justify-between bg-white p-3.5 rounded-xl shadow-sm border border-gray-100 gap-4">
+    <div className="w-full pb-8 space-y-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between bg-white px-5 py-2.5 rounded-xl shadow-none border border-slate-300/90 gap-3">
         <div className="flex items-center gap-3">
           <Button
             type="button"
             onClick={() => router.back()}
             variant="outline"
-            className="h-9 w-9 p-0 rounded-lg shrink-0 text-gray-600 hover:text-brand-primary hover:bg-brand-primary/10 transition-colors"
+            className="h-8 w-8 p-0 rounded-lg border-slate-300/80 shrink-0 text-slate-600 hover:text-brand-primary hover:bg-brand-primary/10 transition-colors"
             title="Go Back"
           >
             <ArrowLeft className="w-4 h-4" />
           </Button>
           <div>
-            <h1 className="text-lg md:text-xl font-bold text-gray-800">Edit Branch</h1>
-            <p className="text-xs text-gray-500 mt-0.5">Modify branch profile and billing configuration</p>
+            <h1 className="text-sm sm:text-base font-semibold text-slate-800 tracking-tight leading-tight">Edit Branch</h1>
+            <p className="text-[11px] text-slate-500 font-normal leading-tight mt-0.5">Modify branch profile and billing configuration</p>
           </div>
         </div>
       </div>
 
-      <form onSubmit={handleSubmit} noValidate className="space-y-4">
+      <form
+        onSubmit={handleSubmit}
+        noValidate
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            const target = e.target as HTMLElement;
+            if (target.tagName !== 'TEXTAREA' && (target as HTMLButtonElement).type !== 'submit') {
+              e.preventDefault();
+            }
+          }
+        }}
+        className="space-y-4"
+      >
         
         {/* Section 1: Fillup Information */}
-        <Card className="border border-gray-100 shadow-sm rounded-xl overflow-visible">
-          <CardHeader className="bg-gray-50 border-b border-gray-100 py-2.5 px-4 rounded-t-xl">
-            <CardTitle className="text-xs font-semibold text-slate-700 uppercase tracking-wide">
-              Fillup Information
+        <Card className="border border-slate-300/90 shadow-none rounded-xl overflow-visible bg-white py-0 gap-0">
+          <CardHeader className="bg-slate-50/80 border-b border-slate-200 py-3 px-5 rounded-t-xl">
+            <CardTitle className="flex items-center gap-2 text-xs font-semibold text-slate-700 uppercase tracking-wider">
+              <span className="w-1 h-3.5 rounded-full bg-brand-primary inline-block shrink-0" />
+              <span>Branch Information</span>
             </CardTitle>
           </CardHeader>
           <CardContent className="p-4 space-y-4">

@@ -8,6 +8,8 @@ import { Textarea } from '@/components/ui/textarea';
 import { toast } from 'sonner';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
+import ConfirmDialog from '@/components/admin/ConfirmDialog';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Megaphone, Plus, Calendar, Trash2, Edit2, AlertCircle, Info, CheckCircle2 } from 'lucide-react';
 
 export default function AnnouncementsPage() {
@@ -83,16 +85,29 @@ export default function AnnouncementsPage() {
     }
   };
 
-  const handleDelete = async (id: string) => {
-    if (!confirm('Are you sure you want to delete this announcement?')) return;
+  const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  const handleDelete = (id: string) => {
+    setDeleteId(id);
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteId) return;
+    setIsDeleting(true);
     try {
-      const res = await fetch(`/api/admin/announcements/${id}`, { method: 'DELETE' });
+      const res = await fetch(`/api/admin/announcements/${deleteId}`, { method: 'DELETE' });
       if (res.ok) {
         toast.success('Announcement deleted');
+        setDeleteId(null);
         fetchAnnouncements();
+      } else {
+        toast.error('Failed to delete announcement');
       }
     } catch (e) {
       toast.error('Failed to delete announcement');
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -129,36 +144,56 @@ export default function AnnouncementsPage() {
   };
 
   return (
-    <div className="space-y-6 pb-10">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center bg-white p-6 rounded-2xl shadow-sm border border-gray-100 gap-4">
-        <div className="flex items-center gap-4">
-          <div className="w-12 h-12 bg-brand-primary/10 rounded-full flex items-center justify-center">
-            <Megaphone className="w-6 h-6 text-brand-primary" />
+    <div className="space-y-4 pb-10">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center bg-white px-5 py-2.5 rounded-xl border border-slate-300/90 gap-4">
+        <div className="flex items-center gap-3">
+          <div className="w-8 h-8 bg-brand-primary/10 rounded-lg flex items-center justify-center shrink-0">
+            <Megaphone className="w-4 h-4 text-brand-primary" />
           </div>
           <div>
-            <h1 className="text-2xl font-bold text-gray-800">Broadcast Announcements</h1>
-            <p className="text-gray-500 text-sm">Send global alerts to all logistics and branch panels</p>
+            <h1 className="text-lg font-bold text-slate-900 tracking-tight leading-tight">Broadcast Announcements</h1>
+            <p className="text-slate-500 text-xs">Send global alerts to all logistics and branch panels</p>
           </div>
         </div>
-        <Button onClick={() => openModal()} className="bg-brand-primary hover:bg-brand-primary-dark text-white h-12 w-full sm:w-auto px-6 rounded-xl font-semibold shadow-md flex items-center justify-center gap-2">
+        <Button onClick={() => openModal()} size="sm" className="bg-brand-primary hover:bg-brand-primary-dark text-white h-9 w-full sm:w-auto px-4 rounded-lg font-semibold shadow-none flex items-center justify-center gap-1.5">
           <Plus className="w-4 h-4" />
           New Announcement
         </Button>
       </div>
 
-      <div className="grid grid-cols-1 gap-4">
+      <div className="grid grid-cols-1 gap-3">
         {isLoading ? (
-          <p className="text-center text-gray-500 p-8">Loading announcements...</p>
+          Array.from({ length: 3 }).map((_, idx) => (
+            <Card key={idx} className="border border-slate-300/90 shadow-none rounded-xl bg-white p-5">
+              <div className="flex flex-col md:flex-row justify-between gap-4">
+                <div className="flex-1 flex gap-4">
+                  <Skeleton className="w-6 h-6 rounded-full shrink-0 mt-1" />
+                  <div className="flex-1 space-y-2">
+                    <Skeleton className="h-5 w-48" />
+                    <Skeleton className="h-4 w-full max-w-xl" />
+                    <div className="flex gap-3 pt-1">
+                      <Skeleton className="h-6 w-32 rounded-md" />
+                      <Skeleton className="h-4 w-28" />
+                    </div>
+                  </div>
+                </div>
+                <div className="flex items-center gap-3">
+                  <Skeleton className="h-6 w-16 rounded-full" />
+                  <Skeleton className="h-8 w-8 rounded-md" />
+                </div>
+              </div>
+            </Card>
+          ))
         ) : announcements.length === 0 ? (
-          <div className="bg-white rounded-2xl border border-gray-100 p-12 text-center flex flex-col items-center">
-            <Megaphone className="w-12 h-12 text-gray-300 mb-4" />
-            <h3 className="text-lg font-bold text-gray-800 mb-1">No Announcements</h3>
-            <p className="text-gray-500 mb-6">Create your first broadcast message to alert your users.</p>
-            <Button onClick={() => openModal()} variant="outline">Create Announcement</Button>
+          <div className="bg-white rounded-xl border border-slate-300/90 p-12 text-center flex flex-col items-center">
+            <Megaphone className="w-10 h-10 text-slate-300 mb-3" />
+            <h3 className="text-base font-bold text-slate-800 mb-1">No Announcements</h3>
+            <p className="text-sm text-slate-500 mb-5">Create your first broadcast message to alert your users.</p>
+            <Button onClick={() => openModal()} variant="outline" size="sm" className="border-slate-300 shadow-none">Create Announcement</Button>
           </div>
         ) : (
           announcements.map(ann => (
-            <Card key={ann._id} className={`border ${getTypeColors(ann.type)} shadow-sm rounded-xl overflow-hidden`}>
+            <Card key={ann._id} className={`border ${getTypeColors(ann.type)} shadow-none rounded-xl overflow-hidden`}>
               <CardContent className="p-0">
                 <div className="flex flex-col md:flex-row justify-between p-5 gap-4">
                   <div className="flex-1 flex gap-4">
@@ -260,15 +295,27 @@ export default function AnnouncementsPage() {
               </div>
             </div>
 
-            <div className="flex justify-end gap-3 pt-6 border-t border-gray-100 mt-4">
-              <Button type="button" variant="outline" onClick={() => setIsModalOpen(false)} className="h-12 px-6 rounded-xl font-semibold">Cancel</Button>
-              <Button type="submit" className="bg-brand-primary hover:bg-brand-primary-dark text-white h-12 px-8 rounded-xl font-semibold shadow-md flex items-center justify-center gap-2">
+            <div className="flex justify-end gap-2.5 pt-4 border-t border-slate-200/80 mt-4">
+              <Button type="button" variant="outline" onClick={() => setIsModalOpen(false)} className="h-9 px-4 rounded-lg font-semibold border-slate-300/90 shadow-none">Cancel</Button>
+              <Button type="submit" className="bg-brand-primary hover:bg-brand-primary-dark text-white h-9 px-5 rounded-lg font-semibold shadow-none flex items-center justify-center gap-2">
                 {editingId ? 'Update' : 'Publish'}
               </Button>
             </div>
           </form>
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog
+        isOpen={!!deleteId}
+        onClose={() => setDeleteId(null)}
+        onConfirm={confirmDelete}
+        title="Delete Announcement"
+        description="Are you sure you want to delete this announcement? It will no longer be visible to users."
+        confirmText="Delete Announcement"
+        variant="danger"
+        isLoading={isDeleting}
+        closeOnConfirm={false}
+      />
     </div>
   );
 }

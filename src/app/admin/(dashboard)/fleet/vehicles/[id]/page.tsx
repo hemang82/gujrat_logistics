@@ -50,39 +50,39 @@ export default async function ViewVehiclePage({ params }: { params: Promise<{ id
   const hasAnyAlert = docs.some(d => isExpiring(d.date) || isExpired(d.date));
 
   return (
-    <div className="space-y-6 w-full">
+    <div className="space-y-5 w-full pb-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div className="flex items-center gap-4">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center bg-white px-5 py-2.5 rounded-xl border border-slate-300/90 gap-3">
+        <div className="flex items-center gap-3">
           <Link href="/admin/fleet/vehicles">
-            <Button variant="outline" size="icon" className="h-10 w-10 rounded-xl border-gray-200 hover:bg-gray-50">
-              <ArrowLeft className="h-5 w-5 text-gray-600" />
+            <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg border-slate-300/80 hover:bg-slate-50">
+              <ArrowLeft className="h-4 w-4 text-slate-600" />
             </Button>
           </Link>
           <div>
-            <h1 className="text-2xl md:text-3xl font-bold text-brand-text-primary flex items-center gap-3">
+            <h1 className="text-sm sm:text-base font-semibold text-slate-800 tracking-tight leading-tight">
               Vehicle Details
             </h1>
-            <p className="text-brand-text-secondary mt-1">View complete vehicle information and documents.</p>
+            <p className="text-[11px] text-slate-500 mt-0.5">View complete vehicle information and documents</p>
           </div>
         </div>
-        <div className="flex gap-3 w-full sm:w-auto">
+        <div className="flex gap-2 w-full sm:w-auto">
           <Link href={`/admin/fleet/vehicles/${id}/edit`} className="w-full sm:w-auto">
-            <Button className="w-full sm:w-auto bg-brand-primary hover:bg-brand-primary-dark text-white h-11 px-6 rounded-xl font-semibold shadow-md transition-all">
+            <Button className="w-full sm:w-auto bg-brand-primary hover:bg-brand-primary-dark text-white h-8 px-3.5 rounded-lg text-xs font-semibold shadow-none transition-all">
               Edit Vehicle Profile
             </Button>
           </Link>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
         
         {/* Left Column: Main Profile */}
-        <div className="lg:col-span-1 space-y-6">
-          <Card className="border-none shadow-sm rounded-2xl bg-white overflow-hidden">
+        <div className="lg:col-span-1 space-y-5">
+          <Card className="border border-slate-300/90 shadow-none rounded-xl bg-white overflow-hidden py-0 gap-0">
             <div className="h-24 bg-gradient-to-r from-brand-primary/80 to-brand-primary"></div>
             <CardContent className="px-6 pb-6 relative pt-0">
-              <div className="absolute -top-12 left-6 p-1 bg-white rounded-2xl shadow-sm">
+              <div className="absolute -top-12 left-6 p-1 bg-white rounded-xl border border-slate-200">
                 <div className="w-20 h-20 rounded-xl bg-brand-primary/10 flex items-center justify-center text-brand-primary">
                   <Truck className="w-10 h-10" />
                 </div>
@@ -152,17 +152,17 @@ export default async function ViewVehiclePage({ params }: { params: Promise<{ id
         </div>
 
         {/* Right Column: Documents and Assigned Driver */}
-        <div className="lg:col-span-2 space-y-6">
-          <Card className="border-none shadow-sm rounded-2xl bg-white">
-            <CardHeader className="border-b border-gray-50/80 bg-gray-50/30">
-              <CardTitle className="text-lg font-bold text-brand-text-primary flex items-center gap-2">
-                <FileText className="w-5 h-5 text-brand-primary" /> RTO Documents & Compliances
+        <div className="lg:col-span-2 space-y-5">
+          <Card className="border border-slate-300/90 shadow-none rounded-xl bg-white overflow-hidden py-0 gap-0">
+            <CardHeader className="border-b border-slate-200 bg-slate-50/80 py-2.5 px-5">
+              <CardTitle className="text-xs font-semibold text-slate-700 uppercase tracking-wider flex items-center gap-2">
+                <FileText className="w-4 h-4 text-brand-primary" /> RTO Documents &amp; Compliances
               </CardTitle>
             </CardHeader>
-            <CardContent className="p-6">
-              <div className="mb-6 bg-gray-50 rounded-xl p-4 border border-gray-100">
-                <p className="text-xs uppercase font-bold text-gray-400 mb-1">RC Number</p>
-                <p className="text-lg font-black text-gray-800 tracking-wide">{vehicle.rcNumber || 'Not provided'}</p>
+            <CardContent className="p-5">
+              <div className="mb-4 bg-slate-50 rounded-lg p-3.5 border border-slate-200/80">
+                <p className="text-[11px] uppercase font-semibold text-slate-400 mb-0.5">RC Number</p>
+                <p className="text-base font-bold text-slate-800 tracking-wide">{vehicle.rcNumber || 'Not provided'}</p>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -201,13 +201,13 @@ export default async function ViewVehiclePage({ params }: { params: Promise<{ id
             </CardContent>
           </Card>
 
-          <Card className="border-none shadow-sm rounded-2xl bg-white">
-            <CardHeader className="border-b border-gray-50/80 bg-gray-50/30">
-              <CardTitle className="text-lg font-bold text-brand-text-primary flex items-center gap-2">
-                <UserCircle className="w-5 h-5 text-brand-secondary" /> Assigned Driver
+          <Card className="border border-slate-300/90 shadow-none rounded-xl bg-white overflow-hidden py-0 gap-0">
+            <CardHeader className="border-b border-slate-200 bg-slate-50/80 py-2.5 px-5">
+              <CardTitle className="text-xs font-semibold text-slate-700 uppercase tracking-wider flex items-center gap-2">
+                <UserCircle className="w-4 h-4 text-brand-secondary" /> Assigned Driver
               </CardTitle>
             </CardHeader>
-            <CardContent className="p-6">
+            <CardContent className="p-5">
               {vehicle.assignedDriver ? (
                 <div className="flex items-center justify-between p-4 bg-brand-secondary/5 rounded-xl border border-brand-secondary/10">
                   <div className="flex items-center gap-4">

@@ -8,6 +8,8 @@ import { toast } from 'sonner';
 import { Search, ChevronLeft, ChevronRight, Phone, Building2, User, HelpCircle, CheckCircle2, Clock, Truck, Eye } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import ConfirmDialog from '@/components/admin/ConfirmDialog';
+import { Skeleton } from '@/components/ui/skeleton';
 
 export default function DemoRequestsPage() {
   const [requests, setRequests] = useState<any[]>([]);
@@ -60,15 +62,21 @@ export default function DemoRequestsPage() {
     }
   };
 
-  const handleDelete = async (id: string, name: string) => {
-    if (!confirm(`Are you sure you want to delete demo request from ${name}?`)) {
-      return;
-    }
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
+  const handleDelete = (id: string, name: string) => {
+    setDeleteTarget({ id, name });
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+    setIsDeleting(true);
     try {
-      const res = await fetch(`/api/admin/demo-requests/${id}`, { method: 'DELETE' });
+      const res = await fetch(`/api/admin/demo-requests/${deleteTarget.id}`, { method: 'DELETE' });
       if (res.ok) {
         toast.success(`Request deleted successfully.`);
+        setDeleteTarget(null);
         fetchRequests();
       } else {
         const err = await res.json();
@@ -76,28 +84,35 @@ export default function DemoRequestsPage() {
       }
     } catch (error) {
       toast.error('Could not delete request.');
+    } finally {
+      setIsDeleting(false);
     }
   };
 
   return (
     <div className="w-full pb-8 space-y-4">
       {/* Top Title Bar */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center bg-white p-4 rounded-xl shadow-sm border border-gray-100 gap-4">
-        <div>
-          <h1 className="text-xl font-extrabold text-gray-800 tracking-tight">Demo Requests / Leads</h1>
-          <p className="text-xs text-gray-500 mt-0.5">Manage incoming demo requests from the public website</p>
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center bg-white px-5 py-2.5 rounded-xl border border-slate-300/90 gap-4">
+        <div className="flex items-center gap-3">
+          <div className="h-8 w-8 rounded-lg bg-brand-primary/10 flex items-center justify-center shrink-0">
+            <Phone className="w-4 h-4 text-brand-primary" />
+          </div>
+          <div>
+            <h1 className="text-lg font-bold text-slate-900 tracking-tight leading-tight">Demo Requests / Leads</h1>
+            <p className="text-xs text-slate-500">Manage incoming demo requests from the public website</p>
+          </div>
         </div>
       </div>
 
       {/* Table grid */}
-      <Card className="border-none shadow-sm rounded-2xl bg-white overflow-hidden">
-        <div className="border-b border-gray-100 p-4 bg-gray-50/30 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-          <h2 className="text-lg font-bold text-gray-800">Requests List</h2>
-          <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
+      <Card className="border border-slate-300/90 shadow-none rounded-xl bg-white overflow-hidden">
+        <div className="border-b border-slate-200/80 px-4 py-3 bg-slate-50/50 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+          <h2 className="text-sm font-bold text-slate-800 uppercase tracking-wider">Requests List</h2>
+          <div className="flex flex-col sm:flex-row gap-2.5 w-full sm:w-auto">
             <select 
               value={status} 
               onChange={(e) => { setStatus(e.target.value); setPage(1); }}
-              className="h-9 w-full sm:w-40 rounded-xl border border-gray-200 px-3 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-brand-primary/50 shadow-sm bg-white"
+              className="h-8 w-full sm:w-40 rounded-[6px] border border-slate-300/90 px-2.5 text-xs font-medium text-slate-700 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-brand-primary/50 bg-white"
             >
               <option value="">All Statuses</option>
               <option value="pending">Pending</option>
@@ -105,12 +120,12 @@ export default function DemoRequestsPage() {
               <option value="closed">Closed</option>
             </select>
             <div className="relative w-full sm:w-64">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4" />
+              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 w-3.5 h-3.5" />
               <Input 
                 value={search} 
                 onChange={(e) => { setSearch(e.target.value); setPage(1); }} 
                 placeholder="Search requests..." 
-                className="pl-9 h-9 rounded-xl border-gray-200 text-sm focus-visible:ring-brand-primary/50 shadow-sm"
+                className="pl-8 h-8 rounded-[6px] border-slate-300/90 text-xs focus-visible:ring-brand-primary/50 shadow-none"
               />
             </div>
           </div>
@@ -119,27 +134,40 @@ export default function DemoRequestsPage() {
           <div className="overflow-x-auto">
             <table className="w-full text-left">
               <thead>
-                <tr className="bg-gray-50 text-gray-500 text-xs border-b border-gray-100 uppercase tracking-wider font-bold">
-                  <th className="p-4">Contact Detail</th>
-                  <th className="p-4">Business Info</th>
-                  <th className="p-4">Pain Point</th>
-                  <th className="p-4">Date</th>
-                  <th className="p-4">Status</th>
-                  <th className="p-4 text-right">Actions</th>
+                <tr className="bg-brand-primary/[0.06] text-slate-700 text-xs border-b border-slate-300/80 uppercase tracking-wider font-semibold divide-x divide-slate-300/60">
+                  <th className="px-4 py-3">Contact Detail</th>
+                  <th className="px-4 py-3">Business Info</th>
+                  <th className="px-4 py-3">Pain Point</th>
+                  <th className="px-4 py-3">Date</th>
+                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-50 text-sm">
+              <tbody className="divide-y divide-slate-200/80 text-sm">
                 {isLoading ? (
-                  <tr>
-                    <td colSpan={6} className="p-8 text-center text-gray-500 font-medium">Loading requests...</td>
-                  </tr>
+                  Array.from({ length: 5 }).map((_, idx) => (
+                    <tr key={idx} className="divide-x divide-slate-200/70">
+                      <td className="px-4 py-3.5 space-y-1.5">
+                        <Skeleton className="h-4 w-32" />
+                        <Skeleton className="h-3 w-24" />
+                      </td>
+                      <td className="px-4 py-3.5 space-y-1.5">
+                        <Skeleton className="h-4 w-36" />
+                        <Skeleton className="h-3 w-20" />
+                      </td>
+                      <td className="px-4 py-3.5"><Skeleton className="h-4 w-40" /></td>
+                      <td className="px-4 py-3.5"><Skeleton className="h-4 w-24" /></td>
+                      <td className="px-4 py-3.5"><Skeleton className="h-7 w-28 rounded-md" /></td>
+                      <td className="px-4 py-3.5 text-right"><Skeleton className="h-7 w-16 ml-auto rounded-md" /></td>
+                    </tr>
+                  ))
                 ) : requests.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="p-8 text-center text-gray-500 font-medium">No demo requests found.</td>
+                    <td colSpan={6} className="p-8 text-center text-slate-500 font-medium">No demo requests found.</td>
                   </tr>
                 ) : (
                   requests.map((req) => (
-                    <tr key={req._id} className="hover:bg-gray-50/50 transition-colors whitespace-nowrap">
+                    <tr key={req._id} className="hover:bg-slate-50/80 transition-colors whitespace-nowrap divide-x divide-slate-200/70">
                       <td className="p-4">
                         <div className="flex items-center gap-2">
                           <User className="w-4 h-4 text-gray-400" />
@@ -329,6 +357,18 @@ export default function DemoRequestsPage() {
           </div>
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog
+        isOpen={!!deleteTarget}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={confirmDelete}
+        title="Delete Demo Request"
+        description={`Are you sure you want to delete the demo request from ${deleteTarget?.name}?`}
+        confirmText="Delete Request"
+        variant="danger"
+        isLoading={isDeleting}
+        closeOnConfirm={false}
+      />
     </div>
   );
 }

@@ -9,9 +9,12 @@ import Vehicle from '@/models/Vehicle';
 import Driver from '@/models/Driver';
 import Branch from '@/models/Branch';
 import Client from '@/models/Client';
+import User from '@/models/User';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { 
   Package, 
+  PackagePlus,
+  Wallet,
   Truck, 
   Users, 
   IndianRupee, 
@@ -26,31 +29,19 @@ import {
   ShieldAlert,
   Scale,
   TrendingUp,
-  ArrowUpRight
+  ArrowUpRight,
+  KeyRound
 } from 'lucide-react';
 import { DashboardCharts } from '@/components/admin/DashboardCharts';
 import { DashboardAnalytics } from '@/components/admin/DashboardAnalytics';
 import Link from 'next/link';
 import { format } from 'date-fns';
 import { formatDate } from '@/lib/dateUtils';
+import { formatCurrency, formatCompactCurrency, formatCompactNumber } from '@/lib/currencyUtils';
+import { StatusBadge } from '@/components/admin/StatusBadge';
 import SuperAdminDashboard from '@/components/admin/SuperAdminDashboard';
 
 export const dynamic = 'force-dynamic';
-
-function formatCompactCurrency(val: number) {
-  if (!val || val === 0) return '₹0';
-  if (val >= 10000000) return `₹${(val / 10000000).toFixed(1)}Cr`;
-  if (val >= 100000) return `₹${(val / 100000).toFixed(1)}L`;
-  if (val >= 1000) return `₹${(val / 1000).toFixed(1)}K`;
-  return `₹${Math.round(val).toLocaleString('en-IN')}`;
-}
-
-function formatCompactNumber(val: number) {
-  if (!val || val === 0) return '0';
-  if (val >= 100000) return `${(val / 100000).toFixed(1)}L`;
-  if (val >= 10000) return `${(val / 1000).toFixed(1)}K`;
-  return val.toLocaleString('en-IN');
-}
 
 export default async function AdminDashboard() {
   const session = await getServerSession(authOptions);
@@ -81,6 +72,14 @@ export default async function AdminDashboard() {
       ]
     }).lean();
   }
+
+  const logisticCompanyDoc = baseQuery.logisticId
+    ? ((await User.findById(baseQuery.logisticId).select('receivingPin').lean()) as any)
+    : null;
+  const challanAcceptCode =
+    logisticCompanyDoc?.receivingPin && /^\d{4}$/.test(logisticCompanyDoc.receivingPin)
+      ? logisticCompanyDoc.receivingPin
+      : '1234';
 
   const bookingScope: any = { ...baseQuery };
   const challanScope: any = { ...baseQuery };
@@ -135,7 +134,8 @@ export default async function AdminDashboard() {
     sixMonthsBookingsAgg,
     sixMonthsExpenseAgg,
     recentBookings,
-    expiringVehicles
+    expiringVehicles,
+    branchPendingList
   ] = await Promise.all([
     // 1. TODAY BOOKINGS & MONTH BOOKINGS
     Booking.countDocuments({ ...bookingScope, isDeleted: { $ne: true }, bookingDate: { $gte: todayStart, $lte: todayEnd } }),
@@ -335,7 +335,19 @@ export default async function AdminDashboard() {
         { fitnessExpiry: { $lte: next15Days } },
         { nationalPermitExpiry: { $lte: next15Days } }
       ]
-    }).select('vehicleNumber rcExpiry insuranceExpiry fitnessExpiry nationalPermitExpiry').lean()
+    }).select('vehicleNumber rcExpiry insuranceExpiry fitnessExpiry nationalPermitExpiry').lean(),
+
+    // 17. PENDING INWARD DELIVERIES (FOR BRANCH OPERATORS)
+    isBranchUser && activeBranchDoc ? (
+      Booking.find({
+        ...deliveryScope,
+        status: { $in: ['in_transit', 'out_for_delivery'] }
+      })
+        .sort({ bookingDate: -1, createdAt: -1 })
+        .limit(5)
+        .select('lrNumber consignee material paymentCondition charges bookingDate status')
+        .lean()
+    ) : Promise.resolve([])
   ]);
 
   const todayRevenue = todayRevenueAgg[0]?.total || 0;
@@ -344,6 +356,7 @@ export default async function AdminDashboard() {
   const todayWeight = todayPackagesAgg[0]?.totalWeight || 0;
   const currentMonthExpense = currentExpenseAgg[0]?.total || 0;
   const currentMonthProfit = currentMonthRevenue - currentMonthExpense;
+  const branchCashInHand = activeBranchDoc?.currentCashBalance ?? 0;
 
   // Process Last 7 Days Booking Activity in-memory
   const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -504,50 +517,73 @@ export default async function AdminDashboard() {
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
         <div>
           <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-xl sm:text-2xl font-black text-slate-800 tracking-tight">
+            <h1 className="text-xl sm:text-2xl font-bold text-slate-800 tracking-tight">
               {activeTitle}
             </h1>
             {isBranchUser && activeBranchDoc && (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-50 text-brand-primary border border-emerald-200 shrink-0">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-50 text-brand-primary border border-emerald-200 shrink-0">
                 <Building2 className="w-3.5 h-3.5" />
                 {activeBranchDoc.code || 'BRANCH'}
               </span>
             )}
           </div>
-          <p className="text-xs sm:text-sm text-slate-500 font-medium mt-1">
+          <p className="text-xs sm:text-sm text-slate-500 font-normal mt-1">
             Live operational performance and real-time transit tracking.
           </p>
         </div>
-        <div className="shrink-0 flex items-center gap-2 text-xs sm:text-sm font-bold text-slate-700 bg-white border border-slate-200 px-3.5 py-2 rounded-xl shadow-2xs whitespace-nowrap">
-          <CalendarDays className="w-4 h-4 text-brand-primary shrink-0" />
-          <span>{formattedHeaderDate}</span>
+        <div className="flex flex-wrap items-center gap-2.5 w-full md:w-auto">
+          {baseQuery.logisticId && (
+            <div
+              className="shrink-0 flex items-center gap-2 text-xs sm:text-sm font-semibold text-emerald-900 bg-emerald-50 border border-emerald-200 px-3.5 py-2 rounded-xl shadow-2xs whitespace-nowrap"
+              title="4-Digit QR Challan Accept Code (set by Logistic Admin)"
+            >
+              <KeyRound className="w-4 h-4 text-emerald-700 shrink-0" />
+              <span className="text-emerald-700 font-medium">Challan Accept Code:</span>
+              <span className="font-mono font-extrabold tracking-widest text-emerald-950 bg-white px-2 py-0.5 rounded-md border border-emerald-200">
+                {challanAcceptCode}
+              </span>
+            </div>
+          )}
+          <Link
+            href={isBranchUser ? "/bookings/new" : "/admin/bookings/new"}
+            className="flex-1 md:flex-none inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-[#007A65] hover:bg-[#00604f] text-white shadow-xs hover:shadow-md transition-all duration-200 cursor-pointer active:scale-95"
+            title="Create a new LR (Consignment Booking)"
+          >
+            <PackagePlus className="w-4 h-4 stroke-[2]" />
+            <span>New LR Booking</span>
+          </Link>
+          <div className="shrink-0 flex items-center gap-2 text-xs sm:text-sm font-medium text-slate-700 bg-white border border-slate-200 px-3.5 py-2 rounded-xl shadow-2xs whitespace-nowrap">
+            <CalendarDays className="w-4 h-4 text-brand-primary shrink-0" />
+            <span>{formattedHeaderDate}</span>
+          </div>
         </div>
       </div>
 
-      {/* 6 High-Performance Operational KPI Cards (Clickable & Light Premium Theme Sync) */}
+      {/* 6 High-Performance Operational KPI Cards (Premium SaaS Minimal & Eye-Friendly Design) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3.5">
         
         {/* Card 1: TODAY BOOKINGS -> Navigates to Bookings List */}
         <Link 
-          href="/admin/bookings"
-          className="relative overflow-hidden rounded-2xl p-4 bg-white border border-slate-200/90 shadow-2xs hover:shadow-md hover:border-indigo-500 hover:ring-2 hover:ring-indigo-500/20 hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between min-h-[148px] group cursor-pointer"
+          href={isBranchUser ? "/bookings" : "/admin/bookings"}
+          className="relative overflow-hidden rounded-2xl p-4 bg-white border border-slate-200/80 shadow-[0_1px_3px_rgba(15,23,42,0.03),0_4px_12px_rgba(15,23,42,0.02)] hover:shadow-[0_10px_25px_-5px_rgba(15,23,42,0.06),0_4px_10px_-4px_rgba(15,23,42,0.03)] hover:border-indigo-300/80 hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between min-h-[144px] group cursor-pointer"
           title="Click to view all Bookings / LRs"
         >
+          <div className="absolute -top-10 -right-10 w-24 h-24 rounded-full bg-indigo-500/5 blur-xl pointer-events-none group-hover:scale-125 transition-transform duration-500" />
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 group-hover:text-indigo-600 transition-colors flex items-center gap-1">
+            <span className="text-xs font-medium text-slate-500 group-hover:text-indigo-600 transition-colors flex items-center gap-1">
               Today Bookings
-              <ArrowUpRight className="w-3.5 h-3.5 opacity-0 group-hover:opacity-100 transition-all text-indigo-500" />
+              <ArrowUpRight className="w-3.5 h-3.5 opacity-0 -translate-x-0.5 translate-y-0.5 group-hover:opacity-100 group-hover:translate-x-0 group-hover:translate-y-0 transition-all text-indigo-500" />
             </span>
-            <div className="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-600 border border-indigo-100 flex items-center justify-center group-hover:scale-110 transition-transform shadow-2xs">
+            <div className="w-8.5 h-8.5 rounded-xl bg-indigo-50/80 text-indigo-600 ring-1 ring-indigo-500/10 flex items-center justify-center group-hover:scale-105 group-hover:bg-indigo-100/70 transition-all duration-200">
               <Package className="w-4 h-4" />
             </div>
           </div>
-          <div className="my-1">
-            <div className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">{todayBookingsCount}</div>
+          <div className="my-1.5">
+            <div className="text-2xl sm:text-[28px] font-semibold text-slate-900 tracking-tight leading-none">{todayBookingsCount}</div>
           </div>
-          <div className="pt-2 border-t border-slate-100 flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-500">Month: {currentMonthBookings}</span>
-            <span className="text-[10px] font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-0.5 rounded-full flex items-center gap-1.5 shadow-2xs">
+          <div className="pt-2.5 border-t border-slate-100/80 flex items-center justify-between text-xs">
+            <span className="text-slate-500 font-normal">Month: <strong className="font-semibold text-slate-700">{currentMonthBookings}</strong></span>
+            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-medium bg-emerald-50 text-emerald-700">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
               Live
             </span>
@@ -556,26 +592,27 @@ export default async function AdminDashboard() {
 
         {/* Card 2: TODAY REVENUE -> Navigates to Branch Ledger or Billing Invoices */}
         <Link 
-          href={isBranchUser ? "/admin/accounts/branch-ledger" : "/admin/billing"}
-          className="relative overflow-hidden rounded-2xl p-4 bg-white border border-slate-200/90 shadow-2xs hover:shadow-md hover:border-[#007A65] hover:ring-2 hover:ring-[#007A65]/20 hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between min-h-[148px] group cursor-pointer"
+          href={isBranchUser ? "/accounts/branch-ledger" : "/admin/billing"}
+          className="relative overflow-hidden rounded-2xl p-4 bg-white border border-slate-200/80 shadow-[0_1px_3px_rgba(15,23,42,0.03),0_4px_12px_rgba(15,23,42,0.02)] hover:shadow-[0_10px_25px_-5px_rgba(15,23,42,0.06),0_4px_10px_-4px_rgba(15,23,42,0.03)] hover:border-teal-300/80 hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between min-h-[144px] group cursor-pointer"
           title={isBranchUser ? "Click to view Branch Cash Ledger" : "Click to view Billing & Invoices"}
         >
+          <div className="absolute -top-10 -right-10 w-24 h-24 rounded-full bg-teal-500/5 blur-xl pointer-events-none group-hover:scale-125 transition-transform duration-500" />
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 group-hover:text-[#007A65] transition-colors flex items-center gap-1">
+            <span className="text-xs font-medium text-slate-500 group-hover:text-teal-700 transition-colors flex items-center gap-1">
               Today Revenue
-              <ArrowUpRight className="w-3.5 h-3.5 opacity-0 group-hover:opacity-100 transition-all text-[#007A65]" />
+              <ArrowUpRight className="w-3.5 h-3.5 opacity-0 -translate-x-0.5 translate-y-0.5 group-hover:opacity-100 group-hover:translate-x-0 group-hover:translate-y-0 transition-all text-teal-600" />
             </span>
-            <div className="w-8 h-8 rounded-xl bg-teal-50 text-brand-primary border border-teal-100 flex items-center justify-center group-hover:scale-110 transition-transform shadow-2xs">
-              <IndianRupee className="w-4 h-4 text-[#007A65]" />
+            <div className="w-8.5 h-8.5 rounded-xl bg-teal-50/80 text-teal-700 ring-1 ring-teal-600/10 flex items-center justify-center group-hover:scale-105 group-hover:bg-teal-100/70 transition-all duration-200">
+              <IndianRupee className="w-4 h-4 text-teal-700" />
             </div>
           </div>
-          <div className="my-1">
-            <div className="text-2xl sm:text-3xl font-black text-[#007A65] tracking-tight">{formatCompactCurrency(todayRevenue)}</div>
+          <div className="my-1.5">
+            <div className="text-2xl sm:text-[28px] font-semibold text-teal-800 tracking-tight leading-none">{formatCompactCurrency(todayRevenue)}</div>
           </div>
-          <div className="pt-2 border-t border-slate-100 flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-500">Month: {formatCompactCurrency(currentMonthRevenue)}</span>
-            <span className="text-[10px] font-extrabold bg-teal-50 text-teal-700 border border-teal-200 px-2.5 py-0.5 rounded-full flex items-center gap-1 shadow-2xs">
-              <TrendingUp className="w-3 h-3 text-[#007A65]" />
+          <div className="pt-2.5 border-t border-slate-100/80 flex items-center justify-between text-xs">
+            <span className="text-slate-500 font-normal">Month: <strong className="font-semibold text-slate-700">{formatCompactCurrency(currentMonthRevenue)}</strong></span>
+            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-medium bg-teal-50 text-teal-700">
+              <TrendingUp className="w-2.5 h-2.5 text-teal-600" />
               Tracking
             </span>
           </div>
@@ -583,26 +620,27 @@ export default async function AdminDashboard() {
 
         {/* Card 3: TODAY CHALLANS -> Navigates to Challans List */}
         <Link 
-          href="/admin/challans"
-          className="relative overflow-hidden rounded-2xl p-4 bg-white border border-slate-200/90 shadow-2xs hover:shadow-md hover:border-amber-500 hover:ring-2 hover:ring-amber-500/20 hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between min-h-[148px] group cursor-pointer"
+          href={isBranchUser ? "/challans" : "/admin/challans"}
+          className="relative overflow-hidden rounded-2xl p-4 bg-white border border-slate-200/80 shadow-[0_1px_3px_rgba(15,23,42,0.03),0_4px_12px_rgba(15,23,42,0.02)] hover:shadow-[0_10px_25px_-5px_rgba(15,23,42,0.06),0_4px_10px_-4px_rgba(15,23,42,0.03)] hover:border-amber-300/80 hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between min-h-[144px] group cursor-pointer"
           title="Click to view all Lorry Challans"
         >
+          <div className="absolute -top-10 -right-10 w-24 h-24 rounded-full bg-amber-500/5 blur-xl pointer-events-none group-hover:scale-125 transition-transform duration-500" />
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 group-hover:text-amber-600 transition-colors flex items-center gap-1">
+            <span className="text-xs font-medium text-slate-500 group-hover:text-amber-700 transition-colors flex items-center gap-1">
               Today Challans
-              <ArrowUpRight className="w-3.5 h-3.5 opacity-0 group-hover:opacity-100 transition-all text-amber-500" />
+              <ArrowUpRight className="w-3.5 h-3.5 opacity-0 -translate-x-0.5 translate-y-0.5 group-hover:opacity-100 group-hover:translate-x-0 group-hover:translate-y-0 transition-all text-amber-600" />
             </span>
-            <div className="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 border border-amber-100 flex items-center justify-center group-hover:scale-110 transition-transform shadow-2xs">
+            <div className="w-8.5 h-8.5 rounded-xl bg-amber-50/80 text-amber-700 ring-1 ring-amber-500/10 flex items-center justify-center group-hover:scale-105 group-hover:bg-amber-100/70 transition-all duration-200">
               <FileText className="w-4 h-4" />
             </div>
           </div>
-          <div className="my-1">
-            <div className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">{todayChallansCount}</div>
+          <div className="my-1.5">
+            <div className="text-2xl sm:text-[28px] font-semibold text-slate-900 tracking-tight leading-none">{todayChallansCount}</div>
           </div>
-          <div className="pt-2 border-t border-slate-100 flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-500">Month: {currentMonthChallans}</span>
-            <span className="text-[10px] font-extrabold bg-amber-50 text-amber-700 border border-amber-200 px-2.5 py-0.5 rounded-full flex items-center gap-1 shadow-2xs">
-              <Truck className="w-3 h-3 text-amber-600" />
+          <div className="pt-2.5 border-t border-slate-100/80 flex items-center justify-between text-xs">
+            <span className="text-slate-500 font-normal">Month: <strong className="font-semibold text-slate-700">{currentMonthChallans}</strong></span>
+            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-medium bg-amber-50 text-amber-700">
+              <Truck className="w-2.5 h-2.5 text-amber-600" />
               Dispatched
             </span>
           </div>
@@ -610,28 +648,27 @@ export default async function AdminDashboard() {
 
         {/* Card 4: TODAY PACKAGES -> Navigates to Booking Summary Report (Weight & Packages breakdown) */}
         <Link 
-          href="/admin/reports/booking-summary"
-          className="relative overflow-hidden rounded-2xl p-4 bg-white border border-slate-200/90 shadow-2xs hover:shadow-md hover:border-blue-500 hover:ring-2 hover:ring-blue-500/20 hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between min-h-[148px] group cursor-pointer"
+          href={isBranchUser ? "/reports/booking-summary" : "/admin/reports/booking-summary"}
+          className="relative overflow-hidden rounded-2xl p-4 bg-white border border-slate-200/80 shadow-[0_1px_3px_rgba(15,23,42,0.03),0_4px_12px_rgba(15,23,42,0.02)] hover:shadow-[0_10px_25px_-5px_rgba(15,23,42,0.06),0_4px_10px_-4px_rgba(15,23,42,0.03)] hover:border-blue-300/80 hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between min-h-[144px] group cursor-pointer"
           title="Click to view Packages & Weight Summary Report"
         >
+          <div className="absolute -top-10 -right-10 w-24 h-24 rounded-full bg-blue-500/5 blur-xl pointer-events-none group-hover:scale-125 transition-transform duration-500" />
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 group-hover:text-blue-600 transition-colors flex items-center gap-1">
+            <span className="text-xs font-medium text-slate-500 group-hover:text-blue-600 transition-colors flex items-center gap-1">
               Today Packages
-              <ArrowUpRight className="w-3.5 h-3.5 opacity-0 group-hover:opacity-100 transition-all text-blue-500" />
+              <ArrowUpRight className="w-3.5 h-3.5 opacity-0 -translate-x-0.5 translate-y-0.5 group-hover:opacity-100 group-hover:translate-x-0 group-hover:translate-y-0 transition-all text-blue-500" />
             </span>
-            <div className="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 border border-blue-100 flex items-center justify-center group-hover:scale-110 transition-transform shadow-2xs">
+            <div className="w-8.5 h-8.5 rounded-xl bg-blue-50/80 text-blue-600 ring-1 ring-blue-500/10 flex items-center justify-center group-hover:scale-105 group-hover:bg-blue-100/70 transition-all duration-200">
               <Boxes className="w-4 h-4" />
             </div>
           </div>
-          <div className="my-1">
-            <div className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">{todayPackages}</div>
+          <div className="my-1.5">
+            <div className="text-2xl sm:text-[28px] font-semibold text-slate-900 tracking-tight leading-none">{todayPackages}</div>
           </div>
-          <div className="pt-2 border-t border-slate-100 flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-500 truncate">
-              {todayWeight > 0 ? `${todayWeight.toLocaleString('en-IN', { maximumFractionDigits: 1 })} kg` : '0 kg'}
-            </span>
-            <span className="text-[10px] font-extrabold bg-blue-50 text-blue-700 border border-blue-200 px-2.5 py-0.5 rounded-full flex items-center gap-1 shadow-2xs">
-              <Scale className="w-3 h-3 text-blue-600" />
+          <div className="pt-2.5 border-t border-slate-100/80 flex items-center justify-between text-xs">
+            <span className="text-slate-500 font-normal truncate">Weight: <strong className="font-semibold text-slate-700">{todayWeight > 0 ? `${todayWeight.toLocaleString('en-IN', { maximumFractionDigits: 1 })} kg` : '0 kg'}</strong></span>
+            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-medium bg-blue-50 text-blue-700">
+              <Scale className="w-2.5 h-2.5 text-blue-600" />
               Measured
             </span>
           </div>
@@ -639,57 +676,116 @@ export default async function AdminDashboard() {
 
         {/* Card 5: PENDING DELIVERIES -> Navigates to Delivery Entry List */}
         <Link 
-          href="/admin/delivery/delivery-entry"
-          className="relative overflow-hidden rounded-2xl p-4 bg-white border border-slate-200/90 shadow-2xs hover:shadow-md hover:border-rose-500 hover:ring-2 hover:ring-rose-500/20 hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between min-h-[148px] group cursor-pointer"
+          href={isBranchUser ? "/delivery/delivery-entry" : "/admin/delivery/delivery-entry"}
+          className="relative overflow-hidden rounded-2xl p-4 bg-white border border-slate-200/80 shadow-[0_1px_3px_rgba(15,23,42,0.03),0_4px_12px_rgba(15,23,42,0.02)] hover:shadow-[0_10px_25px_-5px_rgba(15,23,42,0.06),0_4px_10px_-4px_rgba(15,23,42,0.03)] hover:border-rose-300/80 hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between min-h-[144px] group cursor-pointer"
           title="Click to view Pending Deliveries"
         >
+          <div className="absolute -top-10 -right-10 w-24 h-24 rounded-full bg-rose-500/5 blur-xl pointer-events-none group-hover:scale-125 transition-transform duration-500" />
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 group-hover:text-rose-600 transition-colors flex items-center gap-1">
+            <span className="text-xs font-medium text-slate-500 group-hover:text-rose-600 transition-colors flex items-center gap-1">
               Pending Deliveries
-              <ArrowUpRight className="w-3.5 h-3.5 opacity-0 group-hover:opacity-100 transition-all text-rose-500" />
+              <ArrowUpRight className="w-3.5 h-3.5 opacity-0 -translate-x-0.5 translate-y-0.5 group-hover:opacity-100 group-hover:translate-x-0 group-hover:translate-y-0 transition-all text-rose-500" />
             </span>
-            <div className="w-8 h-8 rounded-xl bg-rose-50 text-rose-600 border border-rose-100 flex items-center justify-center group-hover:scale-110 transition-transform shadow-2xs">
+            <div className="w-8.5 h-8.5 rounded-xl bg-rose-50/80 text-rose-600 ring-1 ring-rose-500/10 flex items-center justify-center group-hover:scale-105 group-hover:bg-rose-100/70 transition-all duration-200">
               <Clock className="w-4 h-4" />
             </div>
           </div>
-          <div className="my-1">
-            <div className="text-2xl sm:text-3xl font-black text-rose-600 tracking-tight">{pendingDeliveriesCount}</div>
+          <div className="my-1.5">
+            <div className={`text-2xl sm:text-[28px] font-semibold tracking-tight leading-none ${pendingDeliveriesCount > 0 ? 'text-rose-600' : 'text-slate-900'}`}>
+              {pendingDeliveriesCount}
+            </div>
           </div>
-          <div className="pt-2 border-t border-slate-100 flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-500">Requires action</span>
-            <span className="text-[10px] font-extrabold bg-rose-50 text-rose-700 border border-rose-200 px-2.5 py-0.5 rounded-full flex items-center gap-1 shadow-2xs">
-              <AlertTriangle className="w-3 h-3 text-rose-600" />
-              Alert
+          <div className="pt-2.5 border-t border-slate-100/80 flex items-center justify-between text-xs">
+            <span className="text-slate-500 font-normal">Status: <strong className="font-semibold text-slate-700">{pendingDeliveriesCount > 0 ? 'Requires action' : 'All clear'}</strong></span>
+            <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-medium ${
+              pendingDeliveriesCount > 0
+                ? 'bg-rose-50 text-rose-700'
+                : 'bg-emerald-50 text-emerald-700'
+            }`}>
+              <AlertTriangle className="w-2.5 h-2.5" />
+              {pendingDeliveriesCount > 0 ? 'Action' : 'Clear'}
             </span>
           </div>
         </Link>
 
-        {/* Card 6: ACTIVE TRUCKS -> Navigates to Vehicles List */}
-        <Link 
-          href="/admin/fleet/vehicles"
-          className="relative overflow-hidden rounded-2xl p-4 bg-white border border-slate-200/90 shadow-2xs hover:shadow-md hover:border-purple-600 hover:ring-2 hover:ring-purple-600/20 hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between min-h-[148px] group cursor-pointer"
-          title="Click to view Fleet & Vehicles"
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 group-hover:text-purple-600 transition-colors flex items-center gap-1">
-              Active Trucks
-              <ArrowUpRight className="w-3.5 h-3.5 opacity-0 group-hover:opacity-100 transition-all text-purple-500" />
-            </span>
-            <div className="w-8 h-8 rounded-xl bg-purple-50 text-purple-600 border border-purple-100 flex items-center justify-center group-hover:scale-110 transition-transform shadow-2xs">
-              <Navigation className="w-4 h-4" />
+        {/* Card 6: BRANCH CASH IN HAND (for branch users) OR ACTIVE TRUCKS (for logistic/admin) */}
+        {isBranchUser ? (
+          <Link 
+            href="/accounts/branch-ledger"
+            className={`relative overflow-hidden rounded-2xl p-4 bg-white border border-slate-200/80 shadow-[0_1px_3px_rgba(15,23,42,0.03),0_4px_12px_rgba(15,23,42,0.02)] hover:shadow-[0_10px_25px_-5px_rgba(15,23,42,0.06),0_4px_10px_-4px_rgba(15,23,42,0.03)] hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between min-h-[144px] group cursor-pointer ${
+              branchCashInHand < 0 ? 'hover:border-rose-300/80' : 'hover:border-emerald-300/80'
+            }`}
+            title="Click to view Branch Day-Book & Cash Ledger (Rojmel)"
+          >
+            <div className={`absolute -top-10 -right-10 w-24 h-24 rounded-full blur-xl pointer-events-none group-hover:scale-125 transition-transform duration-500 ${
+              branchCashInHand < 0 ? 'bg-rose-500/5' : 'bg-emerald-500/5'
+            }`} />
+            <div className="flex items-center justify-between">
+              <span className={`text-xs font-medium transition-colors flex items-center gap-1 ${
+                branchCashInHand < 0
+                  ? 'text-rose-600 group-hover:text-rose-700'
+                  : 'text-slate-500 group-hover:text-emerald-700'
+              }`}>
+                Cash in Hand
+                <ArrowUpRight className={`w-3.5 h-3.5 opacity-0 -translate-x-0.5 translate-y-0.5 group-hover:opacity-100 group-hover:translate-x-0 group-hover:translate-y-0 transition-all ${
+                  branchCashInHand < 0 ? 'text-rose-600' : 'text-emerald-600'
+                }`} />
+              </span>
+              <div className={`w-8.5 h-8.5 rounded-xl ring-1 flex items-center justify-center group-hover:scale-105 transition-all duration-200 ${
+                branchCashInHand < 0
+                  ? 'bg-rose-50/80 text-rose-600 ring-rose-500/15 group-hover:bg-rose-100/70'
+                  : 'bg-emerald-50/80 text-emerald-700 ring-emerald-600/10 group-hover:bg-emerald-100/70'
+              }`}>
+                <Wallet className="w-4 h-4" />
+              </div>
             </div>
-          </div>
-          <div className="my-1">
-            <div className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">{activeVehicles}</div>
-          </div>
-          <div className="pt-2 border-t border-slate-100 flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-500">{availableVehicles} available</span>
-            <span className="text-[10px] font-extrabold bg-purple-50 text-purple-700 border border-purple-200 px-2.5 py-0.5 rounded-full flex items-center gap-1 shadow-2xs">
-              <Navigation className="w-3 h-3 text-purple-600" />
-              In transit
-            </span>
-          </div>
-        </Link>
+            <div className="my-1.5">
+              <div className={`text-2xl sm:text-[28px] font-semibold tracking-tight leading-none ${
+                branchCashInHand < 0 ? 'text-rose-600' : 'text-emerald-700'
+              }`}>
+                {formatCompactCurrency(branchCashInHand)}
+              </div>
+            </div>
+            <div className="pt-2.5 border-t border-slate-100/80 flex items-center justify-between text-xs">
+              <span className="text-slate-500 font-normal">Day-Book: <strong className={`font-semibold ${branchCashInHand < 0 ? 'text-rose-600' : 'text-slate-700'}`}>{branchCashInHand < 0 ? 'Deficit' : 'Balanced'}</strong></span>
+              <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-medium ${
+                branchCashInHand < 0
+                  ? 'bg-rose-50 text-rose-700'
+                  : 'bg-emerald-50 text-emerald-700'
+              }`}>
+                <Wallet className="w-2.5 h-2.5" />
+                {branchCashInHand < 0 ? 'Negative' : 'Rojmel'}
+              </span>
+            </div>
+          </Link>
+        ) : (
+          <Link 
+            href="/admin/fleet/vehicles"
+            className="relative overflow-hidden rounded-2xl p-4 bg-white border border-slate-200/80 shadow-[0_1px_3px_rgba(15,23,42,0.03),0_4px_12px_rgba(15,23,42,0.02)] hover:shadow-[0_10px_25px_-5px_rgba(15,23,42,0.06),0_4px_10px_-4px_rgba(15,23,42,0.03)] hover:border-purple-300/80 hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between min-h-[144px] group cursor-pointer"
+            title="Click to view Fleet & Vehicles"
+          >
+            <div className="absolute -top-10 -right-10 w-24 h-24 rounded-full bg-purple-500/5 blur-xl pointer-events-none group-hover:scale-125 transition-transform duration-500" />
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-medium text-slate-500 group-hover:text-purple-600 transition-colors flex items-center gap-1">
+                Active Trucks
+                <ArrowUpRight className="w-3.5 h-3.5 opacity-0 -translate-x-0.5 translate-y-0.5 group-hover:opacity-100 group-hover:translate-x-0 group-hover:translate-y-0 transition-all text-purple-500" />
+              </span>
+              <div className="w-8.5 h-8.5 rounded-xl bg-purple-50/80 text-purple-600 ring-1 ring-purple-500/10 flex items-center justify-center group-hover:scale-105 group-hover:bg-purple-100/70 transition-all duration-200">
+                <Navigation className="w-4 h-4" />
+              </div>
+            </div>
+            <div className="my-1.5">
+              <div className="text-2xl sm:text-[28px] font-semibold text-slate-900 tracking-tight leading-none">{activeVehicles}</div>
+            </div>
+            <div className="pt-2.5 border-t border-slate-100/80 flex items-center justify-between text-xs">
+              <span className="text-slate-500 font-normal">Available: <strong className="font-semibold text-slate-700">{availableVehicles} units</strong></span>
+              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-medium bg-purple-50 text-purple-700">
+                <Navigation className="w-2.5 h-2.5 text-purple-600" />
+                Transit
+              </span>
+            </div>
+          </Link>
+        )}
 
       </div>
 
@@ -707,9 +803,9 @@ export default async function AdminDashboard() {
           <Card className="border border-slate-200/80 shadow-xs rounded-2xl bg-white h-full overflow-hidden">
             <CardHeader className="flex flex-row items-center justify-between pb-2 border-b border-slate-100 bg-slate-50/50">
               <div>
-                <CardTitle className="text-base font-bold text-slate-800">Monthly Revenue vs Expenses</CardTitle>
-                <p className="text-xs text-slate-500 font-medium mt-0.5">
-                  Net Profit this month: <span className="font-extrabold text-emerald-600">₹{currentMonthProfit.toLocaleString('en-IN')}</span>
+                <CardTitle className="text-base font-semibold text-slate-800">Monthly Revenue vs Expenses</CardTitle>
+                <p className="text-xs text-slate-500 font-normal mt-0.5">
+                  Net Profit this month: <span className="font-semibold text-emerald-600">{formatCurrency(currentMonthProfit)}</span>
                 </p>
               </div>
             </CardHeader>
@@ -725,11 +821,11 @@ export default async function AdminDashboard() {
             <CardHeader className="flex flex-row items-center justify-between py-3.5 px-5 border-b border-slate-100 bg-slate-50/50">
               <div className="flex items-center gap-2">
                 <Users className="w-4 h-4 text-brand-primary" />
-                <CardTitle className="text-sm sm:text-base font-black text-slate-800 tracking-tight">
+                <CardTitle className="text-sm sm:text-base font-semibold text-slate-800 tracking-tight">
                   Top Consignors &mdash; This Month
                 </CardTitle>
               </div>
-              <span className="text-[10.5px] font-extrabold uppercase tracking-wider text-slate-500 bg-white border border-slate-200 px-2.5 py-0.5 rounded-md shadow-2xs">
+              <span className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-500 bg-white border border-slate-200 px-2.5 py-0.5 rounded-md shadow-2xs">
                 Top 5
               </span>
             </CardHeader>
@@ -737,7 +833,7 @@ export default async function AdminDashboard() {
               {topConsignors.length === 0 ? (
                 <div className="py-8 text-center text-slate-400">
                   <Users className="w-8 h-8 text-slate-300 mx-auto mb-2" />
-                  <p className="text-xs font-bold text-slate-600">No Consignor Bookings Recorded</p>
+                  <p className="text-xs font-medium text-slate-600">No Consignor Bookings Recorded</p>
                   <p className="text-[11px] text-slate-400 mt-0.5">Top revenue consignors will display here this month.</p>
                 </div>
               ) : (
@@ -747,16 +843,16 @@ export default async function AdminDashboard() {
                     className="flex items-center justify-between p-3 rounded-xl border border-slate-100 bg-slate-50/40 hover:bg-slate-50 hover:border-slate-200 transition-all duration-200"
                   >
                     <div className="min-w-0 pr-3">
-                      <p className="font-black text-slate-800 text-xs uppercase tracking-wide truncate">
+                      <p className="font-semibold text-slate-800 text-xs uppercase tracking-wide truncate">
                         {c._id}
                       </p>
-                      <p className="text-[11px] font-bold text-slate-500 mt-0.5">
+                      <p className="text-[11px] font-normal text-slate-500 mt-0.5">
                         {c.bookingsCount} {c.bookingsCount === 1 ? 'booking' : 'bookings'}
                       </p>
                     </div>
                     <div className="text-right shrink-0">
-                      <span className="font-black text-xs sm:text-sm text-brand-primary">
-                        ₹{Number(c.totalRevenue).toLocaleString('en-IN')}
+                      <span className="font-semibold text-xs sm:text-sm text-brand-primary">
+                        {formatCurrency(c.totalRevenue)}
                       </span>
                     </div>
                   </div>
@@ -765,51 +861,108 @@ export default async function AdminDashboard() {
             </CardContent>
           </Card>
           
-          {/* Fleet Document Expiry Alerts */}
-          <Card className="border border-slate-200/80 shadow-xs rounded-2xl bg-white overflow-hidden">
-            <CardHeader className="bg-amber-50/60 pb-3 border-b border-amber-100/70">
-              <CardTitle className="text-xs font-black text-slate-800 flex items-center gap-1.5 uppercase tracking-wide">
-                <AlertTriangle className="w-4 h-4 text-amber-600" />
-                Action Required (Fleet Compliance)
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="p-0">
-              {alerts.length === 0 ? (
-                <div className="p-6 text-center">
-                  <CheckCircle2 className="w-8 h-8 text-emerald-500 mx-auto mb-2" />
-                  <p className="text-xs font-bold text-slate-700">All Vehicles Compliant</p>
-                  <p className="text-[11px] text-slate-400 mt-0.5">No document expiry in the next 15 days.</p>
-                </div>
-              ) : (
-                <div className="max-h-[220px] overflow-y-auto divide-y divide-slate-100">
-                  {alerts.map((alert, idx) => (
-                    <div key={idx} className={`p-3.5 flex justify-between items-start hover:bg-slate-50 transition-colors ${alert.isExpired ? 'bg-rose-50/40' : ''}`}>
-                      <div>
-                        <p className="font-black text-slate-800 text-xs">{alert.vehicle}</p>
-                        <p className="text-[11px] font-bold text-slate-500 mt-0.5">{alert.document} Expiry</p>
+          {/* Action Required Box: For Branch Users show Pending Deliveries; for Admin show Fleet Expiry */}
+          {isBranchUser ? (
+            <Card className="border border-slate-200/80 shadow-xs rounded-2xl bg-white overflow-hidden">
+              <CardHeader className="bg-rose-50/60 py-3 px-5 border-b border-rose-100/70 flex flex-row items-center justify-between">
+                <CardTitle className="text-xs font-semibold text-slate-800 flex items-center gap-1.5 uppercase tracking-wide">
+                  <AlertTriangle className="w-4 h-4 text-rose-600" />
+                  Action Required (Pending Deliveries)
+                </CardTitle>
+                <Link href="/delivery/delivery-entry" className="text-[11px] font-semibold text-rose-700 hover:underline">
+                  Deliver &rarr;
+                </Link>
+              </CardHeader>
+              <CardContent className="p-0">
+                {(!branchPendingList || branchPendingList.length === 0) ? (
+                  <div className="p-6 text-center">
+                    <CheckCircle2 className="w-8 h-8 text-emerald-500 mx-auto mb-2" />
+                    <p className="text-xs font-medium text-slate-700">All Parcels Delivered</p>
+                    <p className="text-[11px] text-slate-400 mt-0.5">No pending customer parcels at this branch.</p>
+                  </div>
+                ) : (
+                  <div className="max-h-[240px] overflow-y-auto divide-y divide-slate-100">
+                    {branchPendingList.map((bk: any, idx: number) => (
+                      <Link 
+                        key={idx} 
+                        href="/delivery/delivery-entry"
+                        className="p-3.5 flex justify-between items-center hover:bg-slate-50 transition-colors block group cursor-pointer"
+                      >
+                        <div className="min-w-0 pr-2">
+                          <div className="flex items-center gap-2">
+                            <span className="font-semibold text-xs text-brand-primary group-hover:underline">
+                              #{bk.lrNumber}
+                            </span>
+                            <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded uppercase ${
+                              bk.paymentCondition === 'to_pay' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'
+                            }`}>
+                              {bk.paymentCondition === 'to_pay' ? 'To Pay' : 'Paid'}
+                            </span>
+                          </div>
+                          <p className="text-[11px] font-medium text-slate-700 truncate mt-0.5">
+                            {bk.consignee?.name || 'Customer'} {bk.consignee?.phone ? `(${bk.consignee.phone})` : ''}
+                          </p>
+                        </div>
+                        <div className="text-right shrink-0">
+                          <span className="font-semibold text-xs text-slate-900 block">
+                            {formatCurrency(bk.charges?.totalAmount)}
+                          </span>
+                          <span className="text-[10px] text-rose-600 font-medium">
+                            Pending
+                          </span>
+                        </div>
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          ) : (
+            <Card className="border border-slate-200/80 shadow-xs rounded-2xl bg-white overflow-hidden">
+              <CardHeader className="bg-amber-50/60 pb-3 border-b border-amber-100/70">
+                <CardTitle className="text-xs font-semibold text-slate-800 flex items-center gap-1.5 uppercase tracking-wide">
+                  <AlertTriangle className="w-4 h-4 text-amber-600" />
+                  Action Required (Fleet Compliance)
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="p-0">
+                {alerts.length === 0 ? (
+                  <div className="p-6 text-center">
+                    <CheckCircle2 className="w-8 h-8 text-emerald-500 mx-auto mb-2" />
+                    <p className="text-xs font-medium text-slate-700">All Vehicles Compliant</p>
+                    <p className="text-[11px] text-slate-400 mt-0.5">No document expiry in the next 15 days.</p>
+                  </div>
+                ) : (
+                  <div className="max-h-[220px] overflow-y-auto divide-y divide-slate-100">
+                    {alerts.map((alert, idx) => (
+                      <div key={idx} className={`p-3.5 flex justify-between items-start hover:bg-slate-50 transition-colors ${alert.isExpired ? 'bg-rose-50/40' : ''}`}>
+                        <div>
+                          <p className="font-semibold text-slate-800 text-xs">{alert.vehicle}</p>
+                          <p className="text-[11px] font-medium text-slate-500 mt-0.5">{alert.document} Expiry</p>
+                        </div>
+                        <div className="text-right">
+                          <p className={`text-[10px] font-semibold px-2 py-0.5 rounded-md inline-block ${alert.isExpired ? 'bg-rose-100 text-rose-700 border border-rose-200' : 'bg-amber-100 text-amber-800 border border-amber-200'}`}>
+                            {alert.isExpired ? 'Expired' : `${alert.daysLeft} Days`}
+                          </p>
+                          <p className="text-[10px] text-slate-400 mt-0.5">
+                            {formatDate(alert.date)}
+                          </p>
+                        </div>
                       </div>
-                      <div className="text-right">
-                        <p className={`text-[10px] font-black px-2 py-0.5 rounded-md inline-block ${alert.isExpired ? 'bg-rose-100 text-rose-700 border border-rose-200' : 'bg-amber-100 text-amber-800 border border-amber-200'}`}>
-                          {alert.isExpired ? 'Expired' : `${alert.daysLeft} Days`}
-                        </p>
-                        <p className="text-[10px] text-slate-400 mt-0.5">
-                          {formatDate(alert.date)}
-                        </p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </CardContent>
-          </Card>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          )}
         </div>
       </div>
 
       {/* Recent Bookings Table */}
-      <Card className="border border-slate-200/80 shadow-xs rounded-2xl bg-white overflow-hidden">
-        <CardHeader className="flex flex-row justify-between items-center py-3.5 px-6 border-b border-slate-100 bg-slate-50/50">
-          <CardTitle className="text-sm sm:text-base font-bold text-slate-800">Recent Bookings (LR)</CardTitle>
-          <Link href="/admin/bookings" className="text-xs font-bold text-brand-primary hover:underline">
+      <Card className="border border-slate-300/90 shadow-none rounded-xl bg-white overflow-hidden py-0 gap-0">
+        <CardHeader className="flex flex-row justify-between items-center py-3 px-5 border-b border-slate-200 bg-slate-50/70">
+          <CardTitle className="text-sm sm:text-base font-semibold text-slate-800">Recent Bookings (LR)</CardTitle>
+          <Link href={isBranchUser ? "/bookings" : "/admin/bookings"} className="text-xs sm:text-sm font-semibold text-brand-primary hover:underline flex items-center gap-1">
             View All &rarr;
           </Link>
         </CardHeader>
@@ -817,50 +970,59 @@ export default async function AdminDashboard() {
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="bg-slate-50/80 text-slate-600 text-xs font-bold uppercase tracking-wider border-b border-slate-100 whitespace-nowrap">
-                  <th className="p-3.5 pl-6">LR Number</th>
-                  <th className="p-3.5">Date</th>
-                  <th className="p-3.5">Consignee</th>
-                  <th className="p-3.5">Route</th>
-                  <th className="p-3.5">Freight</th>
-                  <th className="p-3.5 pr-6">Status</th>
+                <tr className="bg-brand-primary/[0.06] text-slate-800 text-[11px] font-semibold uppercase tracking-wider border-b border-brand-primary/20 divide-x divide-brand-primary/15 whitespace-nowrap">
+                  <th className="py-2.5 px-4 pl-5">LR Number</th>
+                  <th className="py-2.5 px-4">Date</th>
+                  <th className="py-2.5 px-4">Consignee</th>
+                  <th className="py-2.5 px-4">Route</th>
+                  <th className="py-2.5 px-4 text-right">Freight</th>
+                  <th className="py-2.5 px-4 pr-5 text-center">Status</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 text-xs font-semibold">
+              <tbody className="divide-y divide-slate-200/80 text-[13px]">
                 {recentBookings.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="p-8 text-center text-slate-400">
+                    <td colSpan={6} className="p-8 text-center text-slate-500">
                       <div className="flex flex-col items-center justify-center">
-                        <FileText className="w-8 h-8 text-slate-300 mb-2" />
-                        <p>No recent bookings recorded.</p>
+                        <FileText className="w-8 h-8 text-slate-400 mb-2" />
+                        <p className="font-medium">No recent bookings recorded.</p>
                       </div>
                     </td>
                   </tr>
                 ) : (
-                  recentBookings.map((booking: any) => (
-                    <tr key={booking._id.toString()} className="hover:bg-slate-50/60 transition-colors whitespace-nowrap">
-                      <td className="p-3.5 pl-6 font-extrabold text-brand-primary">LR-{booking.lrNumber}</td>
-                      <td className="p-3.5 text-slate-600 font-medium">
-                        {formatDate(booking.bookingDate)}
-                      </td>
-                      <td className="p-3.5 text-slate-800 font-bold">{booking.consignee?.name || 'N/A'}</td>
-                      <td className="p-3.5 text-slate-600 font-medium">
-                        {booking.bookingBranch?.name || booking.branch?.name || booking.pickupLocation} &rarr; {booking.destinationBranch?.name || booking.deliveryLocation}
-                      </td>
-                      <td className="p-3.5 font-black text-slate-900">
-                        ₹{booking.charges?.totalAmount?.toLocaleString('en-IN') || 0}
-                      </td>
-                      <td className="p-3.5 pr-6">
-                        <span className={`px-2.5 py-0.5 rounded-md text-[10.5px] font-black uppercase tracking-wider border inline-block ${
-                          booking.status === 'delivered' ? 'text-emerald-700 bg-emerald-50 border-emerald-200' :
-                          booking.status === 'in_transit' ? 'text-sky-700 bg-sky-50 border-sky-200' :
-                          'text-amber-700 bg-amber-50 border-amber-200'
-                        }`}>
-                          {booking.status.replace('_', ' ')}
-                        </span>
-                      </td>
-                    </tr>
-                  ))
+                  recentBookings.map((booking: any) => {
+                    const lrLink = isBranchUser ? `/bookings/${booking._id}` : `/admin/bookings/${booking._id}`;
+                    const originName = booking.bookingBranch?.name || booking.branch?.name || booking.pickupLocation || '';
+                    const destName = booking.destinationBranch?.name || booking.deliveryLocation || '';
+                    return (
+                      <tr key={booking._id.toString()} className="odd:bg-white even:bg-slate-50/40 hover:bg-emerald-50/40 transition-colors divide-x divide-slate-200/60 whitespace-nowrap">
+                        <td className="py-2.5 px-4 pl-5">
+                          <Link 
+                            href={lrLink} 
+                            className="font-semibold text-brand-primary hover:underline hover:text-emerald-800 inline-block"
+                            title="View LR Details"
+                          >
+                            LR-{booking.lrNumber}
+                          </Link>
+                        </td>
+                        <td className="py-2.5 px-4 text-slate-700 font-medium whitespace-nowrap tabular-nums">
+                          {formatDate(booking.bookingDate)}
+                        </td>
+                        <td className="py-2.5 px-4 text-slate-900 font-medium">
+                          {booking.consignee?.name || 'N/A'}
+                        </td>
+                        <td className="py-2.5 px-4 text-slate-700 font-medium capitalize">
+                          {originName} &rarr; {destName}
+                        </td>
+                        <td className="py-2.5 px-4 text-right font-semibold text-slate-900 tabular-nums">
+                          {formatCurrency(booking.charges?.totalAmount)}
+                        </td>
+                        <td className="py-2 px-4 pr-5 text-center">
+                          <StatusBadge status={booking.status} />
+                        </td>
+                      </tr>
+                    );
+                  })
                 )}
               </tbody>
             </table>

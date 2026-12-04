@@ -25,10 +25,15 @@ export async function GET(request: Request) {
     const skip = (page - 1) * limit;
 
     const query: any = { isDeleted: { $ne: true }, status: statusParam };
-    if ((session.user as any).role === 'logistic') {
+    const userRole = (session.user as any).role;
+    if (userRole === 'logistic') {
       query.logisticId = (session.user as any).id;
     } else if ((session.user as any).logisticId) {
       query.logisticId = (session.user as any).logisticId;
+      // Branch isolation: branch users only see LRs destined for their own branch
+      if ((userRole === 'branch' || userRole === 'branch_user') && (session.user as any).branch) {
+        query.destinationBranch = (session.user as any).branch;
+      }
     }
 
     if (search) {

@@ -48,12 +48,10 @@ export async function GET(request: Request) {
       query.logisticId = (session.user as any).id;
     } else if ((session.user as any).logisticId) {
       query.logisticId = (session.user as any).logisticId;
-      if ((session.user as any).role === 'branch' && (session.user as any).branch) {
+      const userRole = (session.user as any).role;
+      if ((userRole === 'branch' || userRole === 'branch_user') && (session.user as any).branch) {
         const userBranchId = new mongoose.Types.ObjectId((session.user as any).branch);
-        query.$or = [
-          { fromBranch: userBranchId },
-          { toBranch: userBranchId }
-        ];
+        query.fromBranch = userBranchId;
       }
     }
 
@@ -76,10 +74,10 @@ export async function GET(request: Request) {
     if (search) {
       const searchRegex = new RegExp(search, 'i');
       
-      const matchingVehicles = await Vehicle.find({ vehicleNumber: searchRegex }, '_id').lean();
-      const matchingBranches = await Branch.find({ 
-        $or: [ { name: searchRegex }, { code: searchRegex } ] 
-      }, '_id').lean();
+      const [matchingVehicles, matchingBranches] = await Promise.all([
+        Vehicle.find({ vehicleNumber: searchRegex }, '_id').lean(),
+        Branch.find({ $or: [ { name: searchRegex }, { code: searchRegex } ] }, '_id').lean(),
+      ]);
 
       const vehicleIds = matchingVehicles.map(v => v._id);
       const branchIds = matchingBranches.map(b => b._id);
@@ -104,25 +102,26 @@ export async function GET(request: Request) {
       }
     }
 
-    const totalCount = await LorryHire.countDocuments(query);
+    const [totalCount, list] = await Promise.all([
+      LorryHire.countDocuments(query),
+      LorryHire.find(query)
+        .populate('fromBranch', 'name code')
+        .populate('toBranch', 'name code')
+        .populate('truckNo', 'vehicleNumber')
+        .populate('balancePaidBy', 'name code')
+        .populate({
+          path: 'challans',
+          populate: [
+            { path: 'bookings', model: 'Booking', select: 'lrNumber bookingDate consignor consignee charges items paymentCondition' },
+            { path: 'memoDestinationBranch', model: 'Branch', select: 'name code' }
+          ]
+        })
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limit)
+        .lean(),
+    ]);
     const totalPages = Math.ceil(totalCount / limit);
-
-    const list = await LorryHire.find(query)
-      .populate('fromBranch', 'name code')
-      .populate('toBranch', 'name code')
-      .populate('truckNo', 'vehicleNumber')
-      .populate('balancePaidBy', 'name code')
-      .populate({
-        path: 'challans',
-        populate: [
-          { path: 'bookings', model: 'Booking' },
-          { path: 'memoDestinationBranch', model: 'Branch', select: 'name code' }
-        ]
-      })
-      .sort({ createdAt: -1 })
-      .skip(skip)
-      .limit(limit)
-      .lean();
 
     return NextResponse.json({ lorryHires: list, totalPages, totalCount, currentPage: page });
   } catch (error: any) {
@@ -184,6 +183,7 @@ export async function POST(request: Request) {
         { 
           $set: { 
             status: 'in_transit',
+            inTransitAt: new Date(),
             truckNo: body.truckNo,
             driverName: body.driver
           } 

@@ -38,6 +38,25 @@ export default function BookingsFilter({ branches = [] }: { branches?: Branch[] 
     setSelectedBranch(currentBranch);
   }, [currentSearch, currentBranch]);
 
+  // Debounced live search (300ms delay while typing)
+  useEffect(() => {
+    const trimmed = searchValue.trim();
+    if (trimmed === currentSearch) return;
+
+    const timer = setTimeout(() => {
+      const params = new URLSearchParams(searchParams.toString());
+      if (trimmed) {
+        params.set('search', trimmed);
+      } else {
+        params.delete('search');
+      }
+      params.delete('page');
+      router.replace(`${pathname}?${params.toString()}`);
+    }, 300);
+
+    return () => clearTimeout(timer);
+  }, [searchValue, currentSearch, pathname, router, searchParams]);
+
   const handleUpdate = (key: string, value: string) => {
     const params = new URLSearchParams(searchParams);
     if (value) {
@@ -77,12 +96,7 @@ export default function BookingsFilter({ branches = [] }: { branches?: Branch[] 
           className="pl-8 pr-7 h-8 bg-white rounded-[6px] border border-[#64748b59] focus-visible:ring-2 focus-visible:ring-brand-primary/20 text-xs w-full"
           onKeyDown={(e) => {
             if (e.key === 'Enter') {
-              handleUpdate('search', searchValue);
-            }
-          }}
-          onBlur={() => {
-            if (searchValue !== currentSearch) {
-              handleUpdate('search', searchValue);
+              handleUpdate('search', searchValue.trim());
             }
           }}
         />
@@ -109,7 +123,7 @@ export default function BookingsFilter({ branches = [] }: { branches?: Branch[] 
       </div>
       
       {/* Date Filter (Global DatePicker) */}
-      <div className="w-full sm:w-36 relative z-10">
+      <div className="w-full sm:w-40 relative z-10">
         <DatePicker 
           value={currentDate}
           onChange={(val) => {

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -8,12 +8,14 @@ import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { toast } from 'sonner';
+import { invalidateLiveCache } from '@/lib/liveCache';
 import { ThemeSelect } from '@/components/ui/theme-select';
 import { SearchSelect } from '@/components/ui/search-select';
 import { DatePicker } from '@/components/ui/date-picker';
 import { ArrowLeft, Plus, Trash2, X, Loader2, Truck, User, Building2 } from 'lucide-react';
 import { useUserStore } from '@/store/useUserStore';
 import { BranchAutocomplete } from '@/components/ui/branch-autocomplete';
+import { PortalDropdown } from '@/components/ui/portal-dropdown';
 import { AGENT_TYPES } from '@/config/constants';
 
 export default function EditCrossingPage() {
@@ -89,6 +91,11 @@ export default function EditCrossingPage() {
   const [lrSuggestions, setLrSuggestions] = useState<any[]>([]);
   const [showLrDropdown, setShowLrDropdown] = useState(false);
   const [lrHighlightIndex, setLrHighlightIndex] = useState(-1);
+
+  const lrAnchorRef = useRef<HTMLDivElement>(null);
+  const truckAnchorRef = useRef<HTMLDivElement>(null);
+  const driverAnchorRef = useRef<HTMLDivElement>(null);
+  const agentAnchorRef = useRef<HTMLDivElement>(null);
 
   const [showAgentDropdown, setShowAgentDropdown] = useState(false);
   const agentSuggestions = agentsList.filter(a => a.value.toLowerCase().includes(formData.agent.toLowerCase()));
@@ -628,22 +635,7 @@ export default function EditCrossingPage() {
   };
 
   // Keyboard Shortcut: Enter to update Crossing Memo
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Enter') {
-        const target = e.target as HTMLElement | null;
-        if (!target) return;
-        if (target.closest('[role="dialog"]') || target.closest('.fixed.inset-0')) return;
-        if (target.tagName === 'TEXTAREA' || target.tagName === 'BUTTON' || target.tagName === 'A' || target.closest('button')) return;
-
-        e.preventDefault();
-        const form = document.getElementById('edit-crossing-challan-form') as HTMLFormElement;
-        if (form) form.requestSubmit();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
+  // Enter inside form inputs must not auto-submit; only Submit button submits.
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -667,6 +659,7 @@ export default function EditCrossingPage() {
       });
 
       if (response.ok) {
+        invalidateLiveCache('/api/admin/challans');
         toast.success('Crossing Challan updated successfully!');
         router.push('/admin/challans/crossing');
         router.refresh();
@@ -979,28 +972,7 @@ export default function EditCrossingPage() {
   }
 
   return (
-    <div className="w-full pb-4">
-      {/* Compact Header Bar - Synced with LR Booking */}
-      <div className="mb-2.5 flex items-center justify-between bg-white py-2 px-3.5 rounded-xl shadow-xs border border-slate-200/90">
-        <div className="flex items-center gap-3">
-          <Button
-            type="button"
-            onClick={() => router.back()}
-            variant="outline"
-            className="h-8 w-8 p-0 rounded-lg shrink-0 text-gray-600 hover:text-brand-primary hover:bg-brand-primary/10 transition-colors border border-gray-200"
-            title="Go Back"
-          >
-            <ArrowLeft className="w-4 h-4" />
-          </Button>
-          <div>
-            <h1 className="text-sm sm:text-base font-bold text-gray-800 leading-tight">
-              Edit Crossing Memo #{getBranchCode(formData.branch)}-{formData.challanNumber}
-            </h1>
-            <p className="text-[11px] text-gray-500 leading-tight mt-0.5">Modify crossing transport sheet and load contents</p>
-          </div>
-        </div>
-      </div>
-
+    <div className="w-full pb-2">
       <form
         id="edit-crossing-challan-form"
         onSubmit={handleSubmit}
@@ -1014,21 +986,40 @@ export default function EditCrossingPage() {
               return;
             }
             e.preventDefault();
-            const form = document.getElementById('edit-crossing-challan-form') as HTMLFormElement;
-            if (form) form.requestSubmit();
           }
         }}
         className="space-y-3"
       >
         
         {/* Unified Single Sheet Card Container */}
-        <div className="bg-white border border-slate-200/90 shadow-xs rounded-xl p-3.5 sm:p-5 relative z-10 !overflow-visible space-y-5">
+        <div className="bg-white border border-slate-300/90 shadow-none rounded-xl relative z-10 !overflow-visible">
+          {/* Unified Header */}
+          <div className="flex items-center justify-between px-4 py-2 border-b border-slate-200 bg-white rounded-t-xl">
+            <div className="flex items-center gap-3">
+              <Button
+                type="button"
+                onClick={() => router.back()}
+                variant="outline"
+                className="h-8 w-8 p-0 rounded-lg shrink-0 text-slate-600 hover:text-brand-primary hover:bg-brand-primary/10 transition-colors border border-slate-200 shadow-none"
+                title="Go Back"
+              >
+                <ArrowLeft className="w-4 h-4" />
+              </Button>
+              <div>
+                <h1 className="text-sm sm:text-base font-semibold text-slate-800 leading-tight">
+                  Edit Crossing Memo #{getBranchCode(formData.branch)}-{formData.challanNumber}
+                </h1>
+                <p className="text-[11px] text-slate-500 leading-tight mt-0.5">Modify crossing transport sheet and load contents</p>
+              </div>
+            </div>
+          </div>
+          <div className="px-4 py-2.5 space-y-3">
           
           {/* Section 1: Fillup Information */}
-          <div className="relative z-20 !overflow-visible">
-            <div className="flex items-center gap-2 pb-2 mb-3.5 border-b border-slate-100">
-              <span className="w-1.5 h-3.5 bg-brand-primary rounded-full inline-block"></span>
-              <span className="text-[11px] font-bold text-slate-700 tracking-wider uppercase">
+          <div className="relative z-40 !overflow-visible">
+            <div className="flex items-center gap-2 pb-1 mb-2 border-b border-slate-100">
+              <span className="w-1 h-2.5 bg-brand-primary/70 rounded-full inline-block"></span>
+              <span className="booking-section-title font-semibold text-slate-400 uppercase tracking-[0.08em]">
                 1. Fillup Information
               </span>
             </div>
@@ -1036,7 +1027,7 @@ export default function EditCrossingPage() {
             {/* Row 1: Primary Document Details (4 Balanced Columns) */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <div className="space-y-1">
-                <Label className="text-xs font-bold text-slate-800">Branch</Label>
+                <Label className="text-xs font-semibold text-slate-800">Branch</Label>
                 {userBranch ? (
                   <Input name="branch" value={user?.branchName || getBranchLabel(formData.branch) || formData.branch} readOnly disabled tabIndex={-1} className="h-9 text-sm bg-slate-100/70 text-slate-500 cursor-not-allowed select-none rounded-[8px] font-medium border border-[#64748b59]" />
                 ) : (
@@ -1053,12 +1044,12 @@ export default function EditCrossingPage() {
                 )}
               </div>
               <div className="space-y-1">
-                <Label className="text-xs font-bold text-slate-800">Challan number (CH Number)</Label>
+                <Label className="text-xs font-semibold text-slate-800">Challan number (CH Number)</Label>
                 <Input name="challanNumber" value={formData.challanNumber} readOnly disabled tabIndex={-1} placeholder="e.g. 819" className="h-9 text-sm font-bold rounded-[8px] bg-slate-100/70 text-brand-primary/80 cursor-not-allowed select-none border border-[#64748b59]" />
                 {renderError('challanNumber')}
               </div>
               <div className="space-y-1">
-                <Label className="text-xs font-bold text-slate-800">LR Type</Label>
+                <Label className="text-xs font-semibold text-slate-800">LR Type</Label>
                 <ThemeSelect
                   name="bookingCrossing"
                   value={formData.bookingCrossing}
@@ -1073,7 +1064,7 @@ export default function EditCrossingPage() {
                 />
               </div>
               <div className="space-y-1">
-                <Label className="text-xs font-bold text-slate-800">Challan Date <span className="text-red-500">*</span></Label>
+                <Label className="text-xs font-semibold text-slate-800">Challan Date <span className="text-red-500">*</span></Label>
                 <DatePicker 
                   value={formData.challanDate} 
                   onChange={(date) => {
@@ -1093,7 +1084,7 @@ export default function EditCrossingPage() {
             {/* Row 2: Target & Loading Filter Controls (3 Proportional Columns) */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3">
               <div className="space-y-1">
-                <Label className="text-xs font-bold text-slate-800">All / Branchwise</Label>
+                <Label className="text-xs font-semibold text-slate-800">All / Branchwise</Label>
                 <ThemeSelect
                   name="allBranchwise"
                   value={formData.allBranchwise}
@@ -1107,7 +1098,7 @@ export default function EditCrossingPage() {
                 />
               </div>
               <div className="space-y-1">
-                <Label className="text-xs font-bold text-slate-800">Adding Method</Label>
+                <Label className="text-xs font-semibold text-slate-800">Adding Method</Label>
                 <ThemeSelect
                   name="selectiveDefault"
                   value={formData.selectiveDefault}
@@ -1121,7 +1112,7 @@ export default function EditCrossingPage() {
                 />
               </div>
               <div className="space-y-1">
-                <Label className="text-xs font-bold text-slate-800">
+                <Label className="text-xs font-semibold text-slate-800">
                   LR To Branch
                 </Label>
                 <div className="relative">
@@ -1141,10 +1132,10 @@ export default function EditCrossingPage() {
 
           {/* Section 2: LR Scanning / Manual Entry */}
           <div className="relative z-10 !overflow-visible pt-1">
-            <div className="flex items-center justify-between pb-2 mb-3.5 border-b border-slate-100">
+            <div className="flex items-center justify-between pb-1 mb-2 border-b border-slate-100">
               <div className="flex items-center gap-2">
-                <span className="w-1.5 h-3.5 bg-brand-primary rounded-full inline-block"></span>
-                <span className="text-[11px] font-bold text-slate-700 tracking-wider uppercase">
+                <span className="w-1 h-2.5 bg-brand-primary/70 rounded-full inline-block"></span>
+                <span className="booking-section-title font-semibold text-slate-400 uppercase tracking-[0.08em]">
                   2. Scan / Add Lorry Receipt
                 </span>
               </div>
@@ -1164,10 +1155,10 @@ export default function EditCrossingPage() {
             {/* Top Scanning Row: LR Search Input + Add Button */}
             <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-start">
               <div className="sm:col-span-5 md:col-span-4 space-y-1">
-                <Label className="text-xs font-bold text-slate-800">
+                <Label className="text-xs font-semibold text-slate-800">
                   LR Number <span className="text-red-500">*</span>
                 </Label>
-                <div className="relative">
+                <div ref={lrAnchorRef} className="relative">
                   <div className="flex gap-1.5">
                     <Input 
                       value={scanGrNo} 
@@ -1177,7 +1168,8 @@ export default function EditCrossingPage() {
                         if (val.trim().length > 0) {
                           const filtered = allPendingBookings.filter((b: any) =>
                             String(b.lrNumber || '').toLowerCase().includes(val.trim().toLowerCase()) &&
-                            b.status === 'pending'
+                            b.status === 'pending' &&
+                            !pendingLrs.some(p => p._id === b._id)
                           ).slice(0, 10);
                           setLrSuggestions(filtered);
                           setShowLrDropdown(filtered.length > 0);
@@ -1205,14 +1197,12 @@ export default function EditCrossingPage() {
                               handleScanLr();
                             }
                           } else if (e.key === 'Tab') {
-                            // On Tab, if a suggestion is active, fill it and let Tab focus + Add button
                             if (lrHighlightIndex >= 0 && lrHighlightIndex < lrSuggestions.length) {
                               handleSelectLrSuggestion(lrSuggestions[lrHighlightIndex]);
                             } else if (lrSuggestions.length > 0 && scanGrNo.trim().length > 0) {
                               handleSelectLrSuggestion(lrSuggestions[0]);
                             }
                             setShowLrDropdown(false);
-                            // Do NOT preventDefault() so Tab naturally focuses the "+ Add" button!
                           } else if (e.key === 'Escape') {
                             setShowLrDropdown(false);
                           }
@@ -1226,6 +1216,7 @@ export default function EditCrossingPage() {
                         const query = scanGrNo.trim().toLowerCase();
                         const filtered = allPendingBookings.filter((b: any) =>
                           b.status === 'pending' &&
+                          !pendingLrs.some(p => p._id === b._id) &&
                           (!query || String(b.lrNumber || '').toLowerCase().includes(query))
                         ).slice(0, 15);
                         setLrSuggestions(filtered);
@@ -1235,10 +1226,11 @@ export default function EditCrossingPage() {
                         const query = scanGrNo.trim().toLowerCase();
                         const filtered = allPendingBookings.filter((b: any) =>
                           b.status === 'pending' &&
+                          !pendingLrs.some(p => p._id === b._id) &&
                           (!query || String(b.lrNumber || '').toLowerCase().includes(query))
                         ).slice(0, 15);
                         setLrSuggestions(filtered);
-                        setShowLrDropdown(true);
+                        setShowLrDropdown(filtered.length > 0);
                       }}
                       placeholder="Type or Scan LR Number..." 
                       className="h-9 text-sm border-[#64748b59] focus-visible:ring-brand-primary/50 rounded-[8px] font-medium"
@@ -1252,6 +1244,10 @@ export default function EditCrossingPage() {
                         if (e.key === 'Enter') {
                           e.preventDefault();
                           handleScanLr();
+                        } else if (e.key === 'Tab' && !e.shiftKey) {
+                          e.preventDefault();
+                          const truckInput = document.getElementById('challan-truck-input') as HTMLInputElement;
+                          if (truckInput) truckInput.focus();
                         }
                       }}
                       className="h-9 px-4 bg-brand-primary hover:bg-brand-primary-dark text-white rounded-[8px] font-bold text-xs shadow-xs shrink-0 cursor-pointer"
@@ -1260,27 +1256,33 @@ export default function EditCrossingPage() {
                     </Button>
                   </div>
                   {/* LR Autocomplete Dropdown */}
-                  {showLrDropdown && lrSuggestions.length > 0 && (
-                    <div className="absolute z-50 left-0 right-16 mt-1 bg-white border border-[#64748b59] rounded-[8px] shadow-lg max-h-48 overflow-y-auto">
-                      {lrSuggestions.map((suggestion: any, index: number) => (
+                  <PortalDropdown open={showLrDropdown && lrSuggestions.length > 0} anchorRef={lrAnchorRef} maxHeight={240} className="min-w-[340px]">
+                    {lrSuggestions.map((suggestion: any, index: number) => {
+                      const isHighlighted = index === lrHighlightIndex;
+                      return (
                         <div
                           key={suggestion._id}
-                          onMouseDown={() => handleSelectLrSuggestion(suggestion)}
-                          className={`px-3 py-2 cursor-pointer text-sm border-b border-gray-50 last:border-b-0 ${
-                            index === lrHighlightIndex ? 'bg-brand-primary/10 text-brand-primary' : 'hover:bg-gray-50'
+                          onMouseDown={(e) => {
+                            e.preventDefault();
+                            handleSelectLrSuggestion(suggestion);
+                          }}
+                          className={`flex flex-col px-2.5 py-2 rounded-lg cursor-pointer transition-colors ${
+                            isHighlighted ? 'bg-brand-primary/[0.08] text-brand-primary' : 'hover:bg-slate-100/80 text-slate-800'
                           }`}
                         >
-                          <span className="font-bold">{suggestion.lrNumber}</span>
-                          <span className="text-gray-400 ml-2 text-xs">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[13px] font-semibold tabular-nums">LR-{suggestion.lrNumber}</span>
+                            <span className="inline-flex items-center rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
+                              {getBranchLabel(suggestion.destinationBranch) || 'N/A'}
+                            </span>
+                          </div>
+                          <span className="text-[11px] text-slate-500 truncate mt-0.5">
                             {suggestion.consignor?.name || 'N/A'} → {suggestion.consignee?.name || 'N/A'}
                           </span>
-                          <span className="text-gray-400 ml-2 text-xs">
-                            ({getBranchLabel(suggestion.destinationBranch) || 'N/A'})
-                          </span>
                         </div>
-                      ))}
-                    </div>
-                  )}
+                      );
+                    })}
+                  </PortalDropdown>
                 </div>
                 {renderError('loadedLrs')}
               </div>
@@ -1288,19 +1290,19 @@ export default function EditCrossingPage() {
               {/* Scanned Preview Info Fields (Clean 6-part Grid) */}
               <div className="sm:col-span-7 md:col-span-8 grid grid-cols-2 sm:grid-cols-6 gap-2.5">
                 <div className="space-y-1 sm:col-span-2">
-                  <Label className="text-xs font-bold text-slate-800">Consignor</Label>
+                  <Label className="text-xs font-semibold text-slate-800">Consignor</Label>
                   <Input readOnly disabled tabIndex={-1} value={scannedLr?.consignorName || ''} placeholder="-" className="h-9 text-xs sm:text-sm bg-slate-100/70 text-slate-500 cursor-not-allowed select-none rounded-[8px] font-medium" />
                 </div>
                 <div className="space-y-1 sm:col-span-2">
-                  <Label className="text-xs font-bold text-slate-800">Consignee</Label>
+                  <Label className="text-xs font-semibold text-slate-800">Consignee</Label>
                   <Input readOnly disabled tabIndex={-1} value={scannedLr?.consigneeName || ''} placeholder="-" className="h-9 text-xs sm:text-sm bg-slate-100/70 text-slate-500 cursor-not-allowed select-none rounded-[8px] font-medium" />
                 </div>
                 <div className="space-y-1 sm:col-span-1">
-                  <Label className="text-xs font-bold text-slate-800">Pkg</Label>
+                  <Label className="text-xs font-semibold text-slate-800">Pkg</Label>
                   <Input readOnly disabled tabIndex={-1} value={scannedLr?.pkg || ''} placeholder="0" className="h-9 text-xs sm:text-sm bg-slate-100/70 text-slate-500 cursor-not-allowed select-none rounded-[8px] font-medium text-center" />
                 </div>
                 <div className="space-y-1 sm:col-span-1">
-                  <Label className="text-xs font-bold text-slate-800">Weight</Label>
+                  <Label className="text-xs font-semibold text-slate-800">Weight</Label>
                   <Input readOnly disabled tabIndex={-1} value={scannedLr?.weight ? `${scannedLr.weight} kg` : ''} placeholder="0 kg" className="h-9 text-xs sm:text-sm bg-slate-100/70 text-slate-500 cursor-not-allowed select-none rounded-[8px] font-medium text-center" />
                 </div>
               </div>
@@ -1310,10 +1312,10 @@ export default function EditCrossingPage() {
             {/* Loaded LRs Table List */}
             {pendingLrs.length > 0 && (
               <>
-              <div className="overflow-x-auto border border-gray-100 rounded-lg overflow-hidden mt-2 bg-white min-h-[240px]">
+              <div className="overflow-x-auto border border-slate-300/90 rounded-lg overflow-hidden mt-2 bg-white">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-gray-50 text-slate-700 font-semibold uppercase tracking-wider font-bold">
-                    <tr>
+                  <thead className="bg-brand-primary/[0.06] border-b border-brand-primary/20 booking-table-header font-semibold uppercase tracking-wider text-slate-600">
+                    <tr className="divide-x divide-slate-200/80">
                       <th className="p-3 w-12 text-center">Sr.</th>
                       <th className="p-3 w-10 text-center">
                         <input 
@@ -1352,7 +1354,7 @@ export default function EditCrossingPage() {
                       return (
                         <tr 
                            key={item._id} 
-                           className={`hover:bg-gray-50/50 transition-colors relative hover:z-50 ${!isChecked ? 'opacity-50 line-through text-gray-400 bg-gray-50/30' : ''}`}
+                           className={`hover:bg-gray-50/50 transition-colors relative hover:z-50 divide-x divide-slate-100 ${!isChecked ? 'opacity-50 line-through text-gray-400 bg-gray-50/30' : ''}`}
                         >
                           <td className="p-3 text-center text-gray-500 font-bold">{index + 1}</td>
                           <td className="p-3 w-10 text-center">
@@ -1466,8 +1468,8 @@ export default function EditCrossingPage() {
                       );
                     })}
                   </tbody>
-                  <tfoot className="bg-brand-primary/5 text-gray-700 font-bold border-t-2 border-brand-primary/20">
-                    <tr>
+                  <tfoot className="bg-brand-primary/5 text-gray-700 font-bold border-t border-brand-primary/20">
+                    <tr className="divide-x divide-slate-200/80">
                       <td colSpan={2} className="p-3"></td>
                       <td className="p-3 text-left uppercase text-xs">Total LRs: <span className="text-brand-primary text-sm">{loadedLrs.length}</span></td>
                       <td colSpan={2} className="p-3"></td>
@@ -1487,9 +1489,9 @@ export default function EditCrossingPage() {
 
             {/* Section 3: Vehicle, Driver & Route Details */}
             <div className="pt-2">
-              <div className="flex items-center gap-2 pb-2 mb-3.5 border-b border-slate-100">
-                <span className="w-1.5 h-3.5 bg-brand-primary rounded-full inline-block"></span>
-                <span className="text-[11px] font-bold text-slate-700 tracking-wider uppercase">
+              <div className="flex items-center gap-2 pb-1 mb-2 border-b border-slate-100">
+                <span className="w-1 h-2.5 bg-brand-primary/70 rounded-full inline-block"></span>
+                <span className="booking-section-title font-semibold text-slate-400 uppercase tracking-[0.08em]">
                   3. Vehicle, Driver & Route Details
                 </span>
               </div>
@@ -1498,9 +1500,9 @@ export default function EditCrossingPage() {
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                 {/* Truck No */}
                 <div className="space-y-1">
-                  <Label className="text-xs font-bold text-slate-800">Truck No</Label>
+                  <Label className="text-xs font-semibold text-slate-800">Truck No</Label>
                   <div className="relative">
-                    <div className="flex gap-1.5 relative">
+                    <div ref={truckAnchorRef} className="flex gap-1.5 relative">
                       {/* Ghost text for Tab auto-complete suggestion */}
                       {truckNoSearch && truckSuggestions.length > 0 && truckSuggestions[0].label.toLowerCase().startsWith(truckNoSearch.toLowerCase()) && (
                         <div className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-sm text-slate-300 select-none font-medium z-0 uppercase pl-[1px]">
@@ -1509,6 +1511,7 @@ export default function EditCrossingPage() {
                         </div>
                       )}
                       <Input
+                        id="challan-truck-input"
                         name="truckNo"
                         value={truckNoSearch}
                         onChange={(e) => {
@@ -1572,7 +1575,7 @@ export default function EditCrossingPage() {
                         onFocus={() => setShowTruckDropdown(true)}
                         onBlur={() => setTimeout(() => setShowTruckDropdown(false), 200)}
                         placeholder="Select Truck from Master..."
-                        className="h-9 text-sm font-medium text-slate-800 rounded-[8px] border-[#64748b59] focus-visible:ring-brand-primary/20 uppercase w-full relative z-10 bg-transparent"
+                        className="h-9 text-sm font-medium text-slate-800 rounded-[8px] border-[#64748b59] uppercase placeholder:normal-case w-full relative z-10 bg-transparent"
                         autoComplete="off"
                       />
                       <Button
@@ -1585,47 +1588,46 @@ export default function EditCrossingPage() {
                         <Plus className="w-3.5 h-3.5" />
                       </Button>
                     </div>
-                    {showTruckDropdown && truckSuggestions.length > 0 && (
-                      <div className="absolute z-50 mt-1 w-full bg-white rounded-lg border border-gray-200 p-1 shadow-lg max-h-56 overflow-y-auto">
-                        {truckSuggestions.map((truck, idx) => (
-                          <div
-                            key={truck.value}
-                            onMouseDown={() => {
-                              setTruckNoSearch(truck.label);
-                              setFormData(prev => ({
-                                ...prev,
-                                truckNo: truck.value,
-                                driverName: truck.assignedDriverId || prev.driverName
-                              }));
-                              if (truck.driverName) setDriverSearch(truck.driverName);
-                              setShowTruckDropdown(false);
-                            }}
-                            className={`px-3 py-2 text-xs font-bold rounded-lg cursor-pointer transition-colors ${
-                              idx === truckHighlightIndex
-                                ? 'bg-brand-primary/10 text-brand-primary'
-                                : 'hover:bg-gray-50 text-gray-800'
-                            }`}
-                          >
-                            <div className="flex justify-between items-center">
-                              <span>{truck.label}</span>
-                              {truck.driverName && (
-                                <span className="text-[11px] font-normal text-slate-400">
-                                  Driver: {truck.driverName}
-                                </span>
-                              )}
-                            </div>
+                    <PortalDropdown open={showTruckDropdown && truckSuggestions.length > 0} anchorRef={truckAnchorRef} maxHeight={224}>
+                      {truckSuggestions.map((truck, idx) => (
+                        <div
+                          key={truck.value}
+                          onMouseDown={(e) => {
+                            e.preventDefault();
+                            setTruckNoSearch(truck.label);
+                            setFormData(prev => ({
+                              ...prev,
+                              truckNo: truck.value,
+                              driverName: truck.assignedDriverId || prev.driverName
+                            }));
+                            if (truck.driverName) setDriverSearch(truck.driverName);
+                            setShowTruckDropdown(false);
+                          }}
+                          className={`px-2.5 py-2 text-[13px] rounded-lg cursor-pointer transition-colors ${
+                            idx === truckHighlightIndex
+                              ? 'bg-brand-primary/[0.08] text-brand-primary font-semibold'
+                              : 'hover:bg-slate-100/80 text-slate-800 font-medium'
+                          }`}
+                        >
+                          <div className="flex justify-between items-center gap-2">
+                            <span className="font-semibold">{truck.label}</span>
+                            {truck.driverName && (
+                              <span className="text-[11px] font-normal text-slate-500 truncate">
+                                Driver: {truck.driverName}
+                              </span>
+                            )}
                           </div>
-                        ))}
-                      </div>
-                    )}
+                        </div>
+                      ))}
+                    </PortalDropdown>
                   </div>
                 </div>
 
                 {/* Driver Name */}
                 <div className="space-y-1">
-                  <Label className="text-xs font-bold text-slate-800">Driver Name</Label>
+                  <Label className="text-xs font-semibold text-slate-800">Driver Name</Label>
                   <div className="relative">
-                    <div className="flex gap-1.5 relative">
+                    <div ref={driverAnchorRef} className="flex gap-1.5 relative">
                       {/* Ghost text for Tab auto-complete suggestion */}
                       {driverSearch && driverSuggestions.length > 0 && driverSuggestions[0].label.toLowerCase().startsWith(driverSearch.toLowerCase()) && (
                         <div className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-sm text-slate-300 select-none font-medium z-0 pl-[1px]">
@@ -1695,35 +1697,34 @@ export default function EditCrossingPage() {
                         <Plus className="w-3.5 h-3.5" />
                       </Button>
                     </div>
-                    {showDriverDropdown && driverSuggestions.length > 0 && (
-                      <div className="absolute z-50 mt-1 w-full bg-white rounded-lg border border-gray-200 p-1 shadow-lg max-h-56 overflow-y-auto">
-                        {driverSuggestions.map((driver, idx) => (
-                          <div
-                            key={driver.value}
-                            onMouseDown={() => {
-                              setDriverSearch(driver.label);
-                              setFormData(prev => ({ ...prev, driverName: driver.value }));
-                              setShowDriverDropdown(false);
-                            }}
-                            className={`px-3 py-2 text-xs font-bold rounded-lg cursor-pointer transition-colors ${
-                              idx === driverHighlightIndex
-                                ? 'bg-brand-primary/10 text-brand-primary'
-                                : 'hover:bg-gray-50 text-gray-800'
-                            }`}
-                          >
-                            <span className="font-semibold">{driver.label}</span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
+                    <PortalDropdown open={showDriverDropdown && driverSuggestions.length > 0} anchorRef={driverAnchorRef} maxHeight={224}>
+                      {driverSuggestions.map((driver, idx) => (
+                        <div
+                          key={driver.value}
+                          onMouseDown={(e) => {
+                            e.preventDefault();
+                            setDriverSearch(driver.label);
+                            setFormData(prev => ({ ...prev, driverName: driver.value }));
+                            setShowDriverDropdown(false);
+                          }}
+                          className={`px-2.5 py-2 text-[13px] rounded-lg cursor-pointer transition-colors ${
+                            idx === driverHighlightIndex
+                              ? 'bg-brand-primary/[0.08] text-brand-primary font-semibold'
+                              : 'hover:bg-slate-100/80 text-slate-800 font-medium'
+                          }`}
+                        >
+                          <span className="truncate">{driver.label}</span>
+                        </div>
+                      ))}
+                    </PortalDropdown>
                   </div>
                 </div>
 
                 {/* Agent */}
                 <div className="space-y-1">
-                  <Label className="text-xs font-bold text-slate-800">Agent</Label>
+                  <Label className="text-xs font-semibold text-slate-800">Agent</Label>
                   <div className="relative">
-                    <div className="flex gap-1.5 relative">
+                    <div ref={agentAnchorRef} className="flex gap-1.5 relative">
                       {formData.agent && agentSuggestions.length > 0 && agentSuggestions[0].value.toLowerCase().startsWith(formData.agent.toLowerCase()) && (
                         <div className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-sm text-slate-300 select-none font-medium z-0 pl-[1px]">
                           <span className="opacity-0">{agentSuggestions[0].value.slice(0, formData.agent.length)}</span>
@@ -1776,25 +1777,25 @@ export default function EditCrossingPage() {
                     </div>
                     {renderError('agent')}
                     
-                    {showAgentDropdown && agentSuggestions.length > 0 && (
-                      <div className="absolute z-50 mt-1 w-full bg-white rounded-lg border border-gray-200 p-1.5 shadow-lg max-h-56 overflow-y-auto">
-                        {agentSuggestions.map((suggestion, index) => (
-                          <div
-                            key={index}
-                            onMouseDown={() => {
-                              setFormData(prev => ({ ...prev, agent: suggestion.value }));
-                              setShowAgentDropdown(false);
-                            }}
-                            className={`flex flex-col px-3 py-2 text-xs font-bold rounded-lg cursor-pointer transition-colors ${index === agentHighlightIndex
-                              ? 'bg-brand-primary/10 text-brand-primary'
-                              : 'hover:bg-gray-50 text-gray-800'
-                              }`}
-                          >
-                            {suggestion.value}
-                          </div>
-                        ))}
-                      </div>
-                    )}
+                    <PortalDropdown open={showAgentDropdown && agentSuggestions.length > 0} anchorRef={agentAnchorRef} maxHeight={224}>
+                      {agentSuggestions.map((suggestion, index) => (
+                        <div
+                          key={index}
+                          onMouseDown={(e) => {
+                            e.preventDefault();
+                            setFormData(prev => ({ ...prev, agent: suggestion.value }));
+                            setShowAgentDropdown(false);
+                          }}
+                          className={`px-2.5 py-2 text-[13px] rounded-lg cursor-pointer transition-colors ${
+                            index === agentHighlightIndex
+                              ? 'bg-brand-primary/[0.08] text-brand-primary font-semibold'
+                              : 'hover:bg-slate-100/80 text-slate-800 font-medium'
+                          }`}
+                        >
+                          <span className="truncate">{suggestion.value}</span>
+                        </div>
+                      ))}
+                    </PortalDropdown>
                   </div>
                 </div>
               </div>
@@ -1802,7 +1803,7 @@ export default function EditCrossingPage() {
               {/* Row 2: Route (Memo Destination Branch) & Remarks */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 pt-3">
                 <div className="space-y-1">
-                  <Label className="text-xs font-bold text-slate-800">Memo Destination Branch</Label>
+                  <Label className="text-xs font-semibold text-slate-800">Memo Destination Branch</Label>
                   <div className="relative">
                     <BranchAutocomplete
                       name="memoDestinationBranch"
@@ -1818,7 +1819,7 @@ export default function EditCrossingPage() {
 
                 {/* Remarks */}
                 <div className="space-y-1 sm:col-span-2">
-                  <Label className="text-xs font-bold text-slate-800">Remark / Additional Notes</Label>
+                  <Label className="text-xs font-semibold text-slate-800">Remark / Additional Notes</Label>
                   <Input 
                     name="remark" 
                     value={formData.remark} 
@@ -1829,31 +1830,32 @@ export default function EditCrossingPage() {
                 </div>
               </div>
             </div>
-          {/* Closing Unified Single Sheet Card Container */}
-        </div>
 
-        {/* Action Buttons - Synced with LR Style */}
-        <div className="flex items-center justify-end gap-2 pt-1">
-          <Button 
-            type="button" 
-            onClick={handleReset}
-            variant="outline"
-            className="h-9 px-4 rounded-[8px] border border-gray-300 hover:bg-gray-50 text-xs font-semibold text-slate-700 shadow-xs transition-colors"
-          >
-            Reset
-          </Button>
-          <Button 
-            type="submit" 
-            disabled={isLoading} 
-            className="h-9 px-5 rounded-[8px] bg-brand-primary hover:bg-brand-primary-dark text-white text-xs font-bold shadow-md transition-all flex items-center gap-1.5"
-          >
-            {isLoading ? 'Updating...' : (
-              <>
-                Update Crossing Memo
-                <kbd className="hidden sm:inline-block ml-1 px-1.5 py-0.5 text-[10px] font-mono bg-white/20 rounded text-white">↵ Enter</kbd>
-              </>
-            )}
-          </Button>
+            {/* Action Buttons inside Unified Card */}
+            <div className="pt-2.5 border-t border-slate-100 flex items-center justify-end gap-2">
+              <Button 
+                type="button" 
+                onClick={handleReset}
+                variant="outline"
+                className="h-9 px-4 rounded-[8px] border border-slate-300 hover:bg-slate-50 text-xs font-semibold text-slate-700 shadow-none transition-colors"
+              >
+                Reset
+              </Button>
+              <Button 
+                type="submit" 
+                disabled={isLoading} 
+                className="h-9 px-5 rounded-[8px] bg-brand-primary hover:bg-brand-primary-dark text-white text-xs font-semibold shadow-none transition-all flex items-center gap-1.5"
+              >
+                {isLoading ? 'Updating...' : (
+                  <>
+                    Update Crossing Memo
+                    <kbd className="hidden sm:inline-block ml-1 px-1.5 py-0.5 text-[10px] font-mono bg-white/20 rounded text-white">↵ Enter</kbd>
+                  </>
+                )}
+              </Button>
+            </div>
+          </div>
+          {/* Closing Unified Single Sheet Card Container */}
         </div>
 
       </form>

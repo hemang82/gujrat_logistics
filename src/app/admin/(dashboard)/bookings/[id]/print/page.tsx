@@ -13,219 +13,337 @@ import QRCodeDisplay from '@/components/admin/QRCodeDisplay';
 import Link from 'next/link';
 import { formatDate } from '@/lib/dateUtils';
 import { getWhatsAppShareLink } from '@/lib/whatsappShare';
+import { normalizePrintSettings, getBookingFieldValueMap } from '@/lib/printTemplate';
 
-const LRCopy = ({ booking, copyType, trackingUrl, logisticName, companyLogo }: { booking: any, copyType: string, trackingUrl: string, logisticName: string, companyLogo?: string }) => {
+type CopyTheme = {
+  border: string;
+  gridBorder: string;
+  divideColor: string;
+  tint: string;
+  badge: string;
+  accentText: string;
+};
+
+const COPY_THEMES: Record<'green' | 'pink' | 'blue', CopyTheme> = {
+  green: {
+    border: 'border-emerald-700/70',
+    gridBorder: 'border-emerald-700/40',
+    divideColor: 'divide-emerald-700/40',
+    tint: 'bg-emerald-50/55',
+    badge: 'bg-emerald-700 text-white',
+    accentText: 'text-emerald-800',
+  },
+  pink: {
+    border: 'border-rose-700/70',
+    gridBorder: 'border-rose-700/40',
+    divideColor: 'divide-rose-700/40',
+    tint: 'bg-rose-50/55',
+    badge: 'bg-rose-700 text-white',
+    accentText: 'text-rose-800',
+  },
+  blue: {
+    border: 'border-sky-700/70',
+    gridBorder: 'border-sky-700/40',
+    divideColor: 'divide-sky-700/40',
+    tint: 'bg-sky-50/55',
+    badge: 'bg-sky-700 text-white',
+    accentText: 'text-sky-800',
+  },
+};
+
+const LRCopy = ({
+  booking,
+  copyType,
+  themeKey,
+  trackingUrl,
+  logisticName,
+  companyLogo,
+  companyPhone,
+  companyAddress,
+  companyPan,
+  companyGst,
+}: {
+  booking: any;
+  copyType: string;
+  themeKey: 'green' | 'pink' | 'blue';
+  trackingUrl: string;
+  logisticName: string;
+  companyLogo?: string;
+  companyPhone?: string;
+  companyAddress?: string;
+  companyPan?: string;
+  companyGst?: string;
+}) => {
+  const theme = COPY_THEMES[themeKey];
+  const otherCharges =
+    (parseFloat(booking.charges?.pf || 0) || 0) +
+    (parseFloat(booking.charges?.hamali || 0) || 0) +
+    (parseFloat(booking.charges?.ddCharge || 0) || 0) +
+    (parseFloat(booking.charges?.biltyCharge ?? 10) || 0);
+
+  const totalPkgs = booking.items?.length > 0
+    ? booking.items.reduce((sum: number, item: any) => sum + (Number(item.packages) || 0), 0)
+    : (Number(booking.material?.quantity) || 0);
+
+  const totalWeight = booking.items?.length > 0
+    ? booking.items.reduce((sum: number, item: any) => sum + (Number(item.weight) || 0), 0)
+    : (Number(booking.material?.weight) || 0);
+
+  const gstPayableBy = Number(booking.charges?.gstAmount) > 0
+    ? (booking.paymentCondition === 'paid' ? 'Consignor' : 'Consignee')
+    : 'N/A';
+
   return (
-    <div className="w-full flex flex-col h-[14.2cm] p-2 bg-white relative overflow-hidden">
-      
-      {/* Top Header - Company & LR Details */}
-      <div className="flex justify-between items-center border-b-2 border-brand-primary pb-2 mb-2">
-        {/* Left: Logo & Company Name */}
-        <div className="flex items-center gap-3">
+    <div className={`w-full flex flex-col h-[9.2cm] border ${theme.border} bg-white relative overflow-hidden break-inside-avoid`}>
+      {/* Band 1: Header (Logo + Company Name/Address/Phone + Copy Badge + LR No/Date + QR) */}
+      <div className={`flex justify-between items-center border-b ${theme.border} ${theme.tint} px-2 py-1 gap-2`}>
+        {/* Left: Logo & Company Info */}
+        <div className="flex items-center gap-2 min-w-0 flex-1">
           {companyLogo ? (
-            <div className="w-12 h-12 rounded-xl overflow-hidden shrink-0 border border-gray-200 flex items-center justify-center bg-white">
+            <div className="w-9 h-9 rounded-md overflow-hidden shrink-0 border border-slate-300 flex items-center justify-center bg-white p-0.5">
               <img src={companyLogo} alt={logisticName} className="w-full h-full object-contain" />
             </div>
           ) : (
-            <div className="w-12 h-12 bg-brand-primary rounded-xl flex items-center justify-center shrink-0 print:border print:border-brand-primary">
-              <Truck className="w-7 h-7 text-white print:text-brand-primary" />
+            <div className={`w-9 h-9 rounded-md flex items-center justify-center shrink-0 ${theme.badge}`}>
+              <Truck className="w-5 h-5 text-white" />
             </div>
           )}
-          <div>
-            <h1 className="text-xl font-bold text-brand-text-primary uppercase tracking-wide m-0 leading-tight">{logisticName}</h1>
-            <p className="text-[10px] text-gray-500 font-medium m-0">Fast, Safe & Reliable Transport Services</p>
-            <p className="text-[10px] text-gray-400 m-0">H.O: Ahmedabad, Gujarat, India</p>
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5">
+              <h1 className={`text-[15px] font-extrabold uppercase tracking-wide m-0 leading-none truncate ${theme.accentText}`}>
+                {logisticName}
+              </h1>
+              <span className={`px-1.5 py-0.5 rounded text-[8px] font-bold uppercase tracking-wider leading-none shrink-0 ${theme.badge}`}>
+                {copyType}
+              </span>
+            </div>
+            {companyAddress && (
+              <p className="text-[8.5px] text-slate-700 font-medium m-0 mt-0.5 leading-tight truncate">
+                {companyAddress}
+              </p>
+            )}
+            <p className="text-[8.5px] text-slate-700 font-semibold m-0 leading-tight truncate">
+              {companyPhone ? `Mo.: ${companyPhone}` : 'Transport Contractors & Fleet Owners'}
+              {booking.paymentCondition ? ` • ${booking.paymentCondition.replace('_', ' ').toUpperCase()}` : ''}
+            </p>
           </div>
         </div>
 
-        {/* Center: LR No & Date (Enclosed in a styled Card/Box) */}
-        <div className="flex flex-col items-center justify-center self-center text-center">
-          <div className="border border-brand-primary rounded-lg px-4 py-2 bg-gray-50/30 flex flex-col gap-1.5 min-w-[130px]">
-            <div className="flex items-center justify-between gap-3 font-bold">
-              <span className="text-[9px] text-slate-700 font-semibold uppercase font-semibold">LR No :</span>
-              <span className="text-brand-primary text-sm font-black">{booking.lrNumber}</span>
+        {/* Right: LR No / Date + QR Code */}
+        <div className="flex items-center gap-1.5 shrink-0">
+          <div className={`border ${theme.border} bg-white rounded px-2 py-0.5 min-w-[118px]`}>
+            <div className="flex items-center justify-between gap-2 leading-tight">
+              <span className="text-[8.5px] text-slate-500 font-semibold uppercase">LR No:</span>
+              <span className={`text-[14px] font-black leading-none tabular-nums ${theme.accentText}`}>{booking.lrNumber}</span>
             </div>
-            <div className="flex items-center justify-between gap-3 font-bold border-t border-gray-200 pt-1">
-              <span className="text-[9px] text-slate-700 font-semibold uppercase font-semibold">Date :</span>
-              <span className="text-xs text-gray-800 font-extrabold">{formatDate(booking.bookingDate)}</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Right: QR Code & Consignment Note (QR Code at the very rightmost) */}
-        <div className="flex gap-4 items-center">
-          <div className="text-right flex flex-col items-end">
-            <div className="border border-brand-primary rounded px-3 py-1.5">
-              <h2 className="text-xs font-bold text-brand-primary uppercase m-0 leading-tight">CONSIGNMENT NOTE</h2>
-              <p className="text-[9px] text-gray-500 font-bold m-0 uppercase tracking-widest text-center">({copyType})</p>
+            <div className="flex items-center justify-between gap-2 border-t border-slate-200 pt-0.5 mt-0.5 leading-tight">
+              <span className="text-[8.5px] text-slate-500 font-semibold uppercase">Date:</span>
+              <span className="text-[9.5px] text-slate-800 font-bold tabular-nums">{formatDate(booking.bookingDate)}</span>
             </div>
           </div>
-          <div className="flex flex-col items-center">
-            <QRCodeDisplay value={trackingUrl} size={50} />
-            <span className="text-[7px] text-gray-500 font-bold mt-0.5 tracking-wider uppercase">Scan to Track</span>
+          <div className="flex flex-col items-center shrink-0">
+            <QRCodeDisplay value={trackingUrl} size={46} />
           </div>
         </div>
       </div>
 
-      {/* Main Content Grid */}
-      <div className="flex-1 border-x border-t border-gray-400 text-[11px] leading-tight flex flex-col">
-        
-        {/* Row 1: Branches */}
-        <div className="flex border-b border-gray-400">
-          <div className="flex-1 p-1 border-r border-gray-400">
-            <span className="font-semibold text-slate-700 uppercase mr-2">From:</span>
-            <span className="font-bold text-gray-900 text-xs">{booking.bookingBranch?.name || booking.branch?.name} ({booking.bookingBranch?.code || booking.branch?.code})</span>
+      {/* Band 2: 2-Column From/Consignor & To/Consignee (Phone then GST below Phone) */}
+      <div className={`grid grid-cols-2 border-b ${theme.border} text-[9.5px] leading-tight`}>
+        {/* Left: From + Consignor + Ph + GST */}
+        <div className={`border-r ${theme.gridBorder} divide-y ${theme.divideColor} min-w-0`}>
+          <div className={`px-1.5 py-0.5 ${theme.tint} truncate`}>
+            <span className="font-bold text-slate-600 uppercase mr-1 text-[8.5px]">From :</span>
+            <span className="font-bold text-slate-900">
+              {booking.bookingBranch?.name || booking.branch?.name} ({booking.bookingBranch?.code || booking.branch?.code})
+            </span>
           </div>
-          <div className="flex-1 p-1 border-r border-gray-400">
-            <span className="font-semibold text-slate-700 uppercase mr-2">To:</span>
-            <span className="font-bold text-gray-900 text-xs">{booking.destinationBranch?.name} ({booking.destinationBranch?.code})</span>
+          <div className="px-1.5 py-0.5 truncate">
+            <span className="font-bold text-slate-600 uppercase mr-1 text-[8.5px]">Consignor :</span>
+            <span className="font-bold text-slate-900">{booking.consignor.name}</span>
           </div>
-          <div className="w-[100px] p-1 text-center bg-gray-50">
-            <span className="font-semibold text-slate-700 uppercase block text-[9px] mb-0.5">Pay Basis</span>
-            <span className="font-bold text-brand-primary uppercase text-xs">{booking.paymentCondition?.replace('_', ' ')}</span>
-          </div>
-        </div>
-
-        {/* Row 2: Consignor & Consignee */}
-        <div className="flex border-b border-gray-400 flex-1">
-          {/* Consignor */}
-          <div className="flex-1 p-1.5 border-r border-gray-400">
-            <p className="font-semibold text-slate-700 border-b border-gray-200 pb-1 mb-1 uppercase text-[10px]">Consignor (Sender)</p>
-            <p className="font-bold text-gray-900 text-xs">{booking.consignor.name}</p>
-            {booking.consignor.address && !/^[0-9a-fA-F]{24}$/.test(booking.consignor.address) && <p className="text-gray-600 line-clamp-2">{booking.consignor.address}</p>}
-            <p className="text-gray-600">Ph: {booking.consignor.phone}</p>
-            {booking.consignor.gstNumber && <p className="text-gray-600">GST: <span className="font-semibold">{booking.consignor.gstNumber}</span></p>}
-          </div>
-          {/* Consignee */}
-          <div className="flex-1 p-1.5">
-            <p className="font-semibold text-slate-700 border-b border-gray-200 pb-1 mb-1 uppercase text-[10px]">Consignee (Receiver)</p>
-            <p className="font-bold text-gray-900 text-xs">{booking.consignee.name}</p>
-            {booking.consignee.address && !/^[0-9a-fA-F]{24}$/.test(booking.consignee.address) && <p className="text-gray-600 line-clamp-2">{booking.consignee.address}</p>}
-            <p className="text-gray-600">Ph: {booking.consignee.phone}</p>
-            {booking.consignee.gstNumber && <p className="text-gray-600">GST: <span className="font-semibold">{booking.consignee.gstNumber}</span></p>}
+          <div className="px-1.5 py-0.5 flex items-center justify-between gap-2">
+            <span className="text-slate-700 tabular-nums truncate">
+              <b className="text-slate-600 text-[8.5px] uppercase">Ph:</b> {booking.consignor.phone || 'N/A'}
+            </span>
+            <span className="text-slate-700 truncate">
+              <b className="text-slate-600 text-[8.5px] uppercase">GST No:</b> <span className="font-semibold">{booking.consignor.gstNumber || 'N/A'}</span>
+            </span>
           </div>
         </div>
 
-        {/* Row 3: Items Table & Amount Grid */}
-        <div className="flex flex-1 min-h-0">
-          {/* Left side: Items */}
-          <div className="flex-[3] border-r border-gray-400 flex flex-col min-h-0">
-            <div className="overflow-hidden flex-1">
-              <table className="w-full text-left border-collapse">
+        {/* Right: To + Consignee + Ph + GST */}
+        <div className={`divide-y ${theme.divideColor} min-w-0`}>
+          <div className={`px-1.5 py-0.5 ${theme.tint} truncate`}>
+            <span className="font-bold text-slate-600 uppercase mr-1 text-[8.5px]">To :</span>
+            <span className="font-bold text-slate-900">
+              {booking.destinationBranch?.name} ({booking.destinationBranch?.code})
+            </span>
+          </div>
+          <div className="px-1.5 py-0.5 truncate">
+            <span className="font-bold text-slate-600 uppercase mr-1 text-[8.5px]">Consignee :</span>
+            <span className="font-bold text-slate-900">{booking.consignee.name}</span>
+          </div>
+          <div className="px-1.5 py-0.5 flex items-center justify-between gap-2">
+            <span className="text-slate-700 tabular-nums truncate">
+              <b className="text-slate-600 text-[8.5px] uppercase">Ph:</b> {booking.consignee.phone || 'N/A'}
+            </span>
+            <span className="text-slate-700 truncate">
+              <b className="text-slate-600 text-[8.5px] uppercase">GST No:</b> <span className="font-semibold">{booking.consignee.gstNumber || 'N/A'}</span>
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* Band 3: 4-Column Bilty Grid (Pkgs | Description + Watermark + Delivery At | Invoice/Wt/GST/Del | Charges + G.Total | OWNER'S RISK) */}
+      <div className={`flex flex-1 min-h-0 border-b ${theme.border}`}>
+        {/* Col 1 & 2: Pkgs + Description Table + EWB + Delivery At */}
+        <div className={`flex-[2.2] border-r ${theme.gridBorder} flex flex-col min-h-0`}>
+          <div className="flex-1 overflow-hidden relative min-h-0">
+            {/* Subtle Center Watermark */}
+            {companyLogo && (
+              <div className="absolute inset-0 flex items-center justify-center pointer-events-none opacity-[0.07]">
+                <img src={companyLogo} alt="" className="w-16 h-16 object-contain grayscale" />
+              </div>
+            )}
+            <table className="w-full text-left border-collapse relative z-10">
               <thead>
-                <tr className="bg-gray-100 border-b border-gray-400">
-                  <th className="p-0.5 font-semibold text-slate-700 text-[8px] uppercase border-r border-gray-400 text-center">Pkgs</th>
-                  <th className="p-0.5 font-semibold text-slate-700 text-[8px] uppercase border-r border-gray-400 text-center">Packaging</th>
-                  <th className="p-0.5 font-semibold text-slate-700 text-[8px] uppercase border-r border-gray-400">Description</th>
-                  <th className="p-0.5 font-semibold text-slate-700 text-[8px] uppercase border-r border-gray-400 text-right">Weight</th>
-                  <th className="p-0.5 font-semibold text-slate-700 text-[8px] uppercase border-r border-gray-400 text-center">N / W</th>
-                  <th className="p-0.5 font-semibold text-slate-700 text-[8px] uppercase border-r border-gray-400 text-right">Rate</th>
-                  <th className="p-0.5 font-semibold text-slate-700 text-[8px] uppercase text-right">Amount</th>
+                <tr className={`${theme.tint} border-b ${theme.gridBorder} text-[8.5px] font-bold text-slate-700 uppercase`}>
+                  <th className={`py-0.5 px-1 border-r ${theme.gridBorder} text-center w-10`}>Pkgs</th>
+                  <th className={`py-0.5 px-1 border-r ${theme.gridBorder} text-center w-14`}>Pkg</th>
+                  <th className={`py-0.5 px-1 border-r ${theme.gridBorder}`}>Description <span className="font-normal normal-case text-[7.5px]">(Said to Contain)</span></th>
+                  <th className={`py-0.5 px-1 border-r ${theme.gridBorder} text-right w-12`}>Rate</th>
+                  <th className="py-0.5 px-1 text-right w-16">Amount</th>
                 </tr>
               </thead>
-              <tbody className="text-[8px]">
+              <tbody className="text-[9px]">
                 {booking.items?.length > 0 ? (
-                  booking.items.map((item: any, i: number) => (
-                    <tr key={i} className="border-b border-gray-200 last:border-b-0 leading-tight">
-                      <td className="p-0.5 border-r border-gray-400 font-semibold text-center">{item.packages || 0}</td>
-                      <td className="p-0.5 border-r border-gray-400 text-center">{item.packaging || '-'}</td>
-                      <td className="p-0.5 border-r border-gray-400 uppercase">{item.description || booking.material?.itemName || '-'}</td>
-                      <td className="p-0.5 border-r border-gray-400 text-right font-semibold">{item.weight || 0} kg</td>
-                      <td className="p-0.5 border-r border-gray-400 text-center">{item.nw || 'N'}</td>
-                      <td className="p-0.5 border-r border-gray-400 text-right">₹{item.rate || 0}</td>
-                      <td className="p-0.5 text-right font-semibold">₹{item.amount || 0}</td>
+                  booking.items.slice(0, 4).map((item: any, i: number) => (
+                    <tr key={i} className={`border-b ${theme.gridBorder} last:border-b-0 leading-tight`}>
+                      <td className={`py-0.5 px-1 border-r ${theme.gridBorder} font-bold text-center tabular-nums`}>{item.packages || 0}</td>
+                      <td className={`py-0.5 px-1 border-r ${theme.gridBorder} text-center truncate`}>{item.packaging || '-'}</td>
+                      <td className={`py-0.5 px-1 border-r ${theme.gridBorder} uppercase font-semibold text-slate-900 truncate max-w-[145px]`}>{item.description || booking.material?.itemName || '-'}</td>
+                      <td className={`py-0.5 px-1 border-r ${theme.gridBorder} text-right tabular-nums`}>₹{item.rate || 0}</td>
+                      <td className="py-0.5 px-1 text-right font-semibold tabular-nums">₹{item.amount || 0}</td>
                     </tr>
                   ))
                 ) : (
                   <tr className="leading-tight">
-                    <td className="p-0.5 border-r border-gray-400 font-semibold text-center">{booking.material?.quantity || 0}</td>
-                    <td className="p-0.5 border-r border-gray-400 text-center">{booking.material?.packagingType || '-'}</td>
-                    <td className="p-0.5 border-r border-gray-400 uppercase">{booking.material?.itemName || '-'}</td>
-                    <td className="p-0.5 border-r border-gray-400 text-right font-semibold">{booking.material?.weight || 0} kg</td>
-                    <td className="p-0.5 border-r border-gray-400 text-center">N</td>
-                    <td className="p-0.5 border-r border-gray-400 text-right">₹0</td>
-                    <td className="p-0.5 text-right font-semibold">₹0</td>
+                    <td className={`py-0.5 px-1 border-r ${theme.gridBorder} font-bold text-center tabular-nums`}>{booking.material?.quantity || 0}</td>
+                    <td className={`py-0.5 px-1 border-r ${theme.gridBorder} text-center`}>{booking.material?.packagingType || '-'}</td>
+                    <td className={`py-0.5 px-1 border-r ${theme.gridBorder} uppercase font-semibold text-slate-900`}>{booking.material?.itemName || '-'}</td>
+                    <td className={`py-0.5 px-1 border-r ${theme.gridBorder} text-right tabular-nums`}>₹0</td>
+                    <td className="py-0.5 px-1 text-right font-semibold tabular-nums">₹0</td>
                   </tr>
                 )}
               </tbody>
             </table>
-            </div>
-            
-            {/* Invoice & Eway Bill & Vehicle Info */}
-            <div className="mt-auto p-1 border-t border-gray-400 bg-gray-50/50 flex flex-wrap gap-x-3 gap-y-0.5 text-[9.5px]">
-               <div><span className="font-semibold text-slate-700 mr-1">Invoice:</span> <span className="font-bold">{booking.invoiceNo || 'N/A'}</span></div>
-               <div><span className="font-semibold text-slate-700 mr-1">E-Way Bill:</span> <span className="font-bold">{booking.ewayBillNo || 'N/A'}</span></div>
-               <div><span className="font-semibold text-slate-700 mr-1">Value:</span> <span className="font-bold">₹{booking.value || '0.00'}</span></div>
-               <div><span className="font-semibold text-slate-700 mr-1">Del. Type:</span> <span className="font-bold">{booking.deliveryType || 'Godown Delivery'}</span></div>
-               {booking.pvtMarka && <div><span className="font-semibold text-slate-700 mr-1">Marka:</span> <span className="font-bold">{booking.pvtMarka}</span></div>}
-               <div><span className="font-semibold text-slate-700 mr-1">Truck No:</span> <span className="font-bold uppercase text-brand-primary">{booking.vehicle?.vehicleNumber || 'N/A'}</span></div>
-               {booking.driver?.name && <div><span className="font-semibold text-slate-700 mr-1">Driver:</span> <span className="font-bold">{booking.driver.name}</span></div>}
-               {booking.challanNumber && <div><span className="font-semibold text-slate-700 mr-1">Challan:</span> <span className="font-bold">CH-{booking.challanNumber}</span></div>}
-            </div>
           </div>
-
-          {/* Right side: Charges */}
-          <div className="flex-[1.5] flex flex-col justify-between text-[12px] leading-snug">
-            <div className="divide-y divide-gray-200">
-              <div className="flex justify-between py-0.5 px-1.5">
-                <span className="text-gray-600">Freight:</span>
-                <span className="font-bold text-slate-800">₹{parseFloat(booking.charges?.freightAmount || 0).toFixed(2)}</span>
-              </div>
-              <div className="flex justify-between py-0.5 px-1.5">
-                <span className="text-gray-600">PF Charges:</span>
-                <span className="font-bold text-slate-800">₹{parseFloat(booking.charges?.pf || 0).toFixed(2)}</span>
-              </div>
-              <div className="flex justify-between py-0.5 px-1.5">
-                <span className="text-gray-600">Labour (Hamali):</span>
-                <span className="font-bold text-slate-800">₹{parseFloat(booking.charges?.hamali || 0).toFixed(2)}</span>
-              </div>
-              <div className="flex justify-between py-0.5 px-1.5">
-                <span className="text-gray-600">DD Charge:</span>
-                <span className="font-bold text-slate-800">₹{parseFloat(booking.charges?.ddCharge || 0).toFixed(2)}</span>
-              </div>
-              <div className="flex justify-between py-0.5 px-1.5">
-                <span className="text-gray-600">Bilty Charge:</span>
-                <span className="font-bold text-slate-800">₹{parseFloat(booking.charges?.biltyCharge ?? 10).toFixed(2)}</span>
-              </div>
-              {Number(booking.charges?.gstAmount) > 0 && (
-                <div className="flex justify-between py-0.5 px-1.5">
-                  <span className="text-gray-600">GST ({booking.charges?.gstRate || 0}%):</span>
-                  <span className="font-bold text-slate-800">₹{parseFloat(booking.charges?.gstAmount || 0).toFixed(2)}</span>
-                </div>
-              )}
+          {booking.ewayBillNo && (
+            <div className={`px-1.5 py-0.5 border-t ${theme.gridBorder} bg-slate-50/70 text-[8.5px] text-slate-700 truncate`}>
+              <b className="text-slate-600 uppercase">EWB:</b> <span className="font-semibold tabular-nums">{booking.ewayBillNo}</span>
             </div>
-            <div className="mt-auto flex justify-between items-center border-t-2 border-gray-400 p-1 bg-gray-100">
-              <span className="font-bold text-[12px] uppercase text-slate-800">Total:</span>
-              <span className="font-extrabold text-[13px] text-right text-brand-primary">₹{parseFloat(booking.charges?.totalAmount || 0).toFixed(2)}</span>
-            </div>
+          )}
+          <div className={`border-t ${theme.gridBorder} flex items-center text-[9px] ${theme.tint}`}>
+            <span className={`px-1.5 py-0.5 font-bold text-slate-700 uppercase border-r ${theme.gridBorder} shrink-0`}>Delivery At</span>
+            <span className="px-1.5 py-0.5 font-bold text-slate-900 bg-white flex-1 truncate">
+              {booking.destinationBranch?.name || booking.deliveryLocation || 'N/A'}
+            </span>
           </div>
         </div>
-        
+
+        {/* Col 3: Party Invoice No | Goods Value | Weight | GST Payable By | Delivery Type */}
+        <div className={`flex-[1.1] border-r ${theme.gridBorder} flex flex-col divide-y ${theme.divideColor} text-[9px] leading-tight`}>
+          <div className="flex items-center">
+            <span className={`${theme.tint} px-1.5 py-0.5 font-bold text-slate-700 w-[72px] border-r ${theme.gridBorder} shrink-0 text-[8px] leading-none`}>Invoice No</span>
+            <span className="px-1.5 py-0.5 font-bold text-slate-900 truncate">{booking.invoiceNo || 'N/A'}</span>
+          </div>
+          <div className="flex items-center">
+            <span className={`${theme.tint} px-1.5 py-0.5 font-bold text-slate-700 w-[72px] border-r ${theme.gridBorder} shrink-0 text-[8px] leading-none`}>Goods Val</span>
+            <span className="px-1.5 py-0.5 font-bold text-slate-900 tabular-nums truncate">₹{booking.value || '0.00'}</span>
+          </div>
+          <div className="flex items-center">
+            <span className={`${theme.tint} px-1.5 py-0.5 font-bold text-slate-700 w-[72px] border-r ${theme.gridBorder} shrink-0 text-[8px] leading-none`}>Weight</span>
+            <span className="px-1.5 py-0.5 font-bold text-slate-900 tabular-nums truncate">{totalWeight} Kg</span>
+          </div>
+          <div className="flex items-center">
+            <span className={`${theme.tint} px-1.5 py-0.5 font-bold text-slate-700 w-[72px] border-r ${theme.gridBorder} shrink-0 text-[8px] leading-none`}>GST Payable</span>
+            <span className="px-1.5 py-0.5 font-semibold text-slate-800 truncate">{gstPayableBy}</span>
+          </div>
+          <div className="flex items-center flex-1">
+            <span className={`${theme.tint} px-1.5 py-0.5 font-bold text-slate-700 w-[72px] border-r ${theme.gridBorder} shrink-0 text-[8px] leading-none h-full flex items-center`}>Del. Type</span>
+            <span className="px-1.5 py-0.5 font-semibold text-slate-800 truncate">{booking.deliveryType || 'Godown'}</span>
+          </div>
+        </div>
+
+        {/* Col 4: Charges + G. Total */}
+        <div className="flex-[1.05] flex flex-col justify-between text-[9px] leading-tight">
+          <div className={`divide-y ${theme.divideColor}`}>
+            <div className="flex justify-between py-0.5 px-1.5">
+              <span className="text-slate-600 font-medium">Freight:</span>
+              <span className="font-bold text-slate-900 tabular-nums">₹{parseFloat(booking.charges?.freightAmount || 0).toFixed(2)}</span>
+            </div>
+            <div className="flex justify-between py-0.5 px-1.5">
+              <span className="text-slate-600 font-medium">Other / Bilty:</span>
+              <span className="font-bold text-slate-900 tabular-nums">₹{otherCharges.toFixed(2)}</span>
+            </div>
+            <div className="flex justify-between py-0.5 px-1.5">
+              <span className="text-slate-600 font-medium">GST ({booking.charges?.gstRate || 0}%):</span>
+              <span className="font-bold text-slate-900 tabular-nums">₹{parseFloat(booking.charges?.gstAmount || 0).toFixed(2)}</span>
+            </div>
+          </div>
+          <div className={`mt-auto flex justify-between items-center border-t ${theme.gridBorder} px-1.5 py-1 ${theme.tint}`}>
+            <span className="font-extrabold text-[9.5px] uppercase text-slate-800">G. Total:</span>
+            <span className={`font-black text-[14px] leading-none tabular-nums ${theme.accentText}`}>
+              ₹{parseFloat(booking.charges?.totalAmount || 0).toFixed(2)}
+            </span>
+          </div>
+        </div>
+
+        {/* Col 5: OWNER'S RISK */}
+        <div
+          className={`w-4 border-l ${theme.gridBorder} ${theme.tint} flex items-center justify-center text-[7px] font-extrabold uppercase tracking-widest ${theme.accentText} select-none shrink-0`}
+          style={{ writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}
+        >
+          OWNER&apos;S RISK
+        </div>
       </div>
 
-      {/* Footer - Terms & Signatures */}
-      <div className="border-x border-b border-gray-400 p-2 flex justify-between items-end bg-gray-50/30">
-        <div className="text-[8px] text-gray-500 leading-tight flex-1">
-          <p className="font-semibold text-slate-700 uppercase mb-0.5">Terms & Conditions:</p>
-          <ul className="list-disc pl-3 m-0">
-            <li>Subject to Ahmedabad Jurisdiction only.</li>
-            <li>Carrier is not responsible for leakage or breakage.</li>
-            <li>Demurrage will be charged after 48 hours of arrival.</li>
-          </ul>
+      {/* Band 4: Footer (T&C E.&O.E. | Consignee Signature with Rubber Stamp | PAN/GST & For Company) */}
+      <div className={`px-2 py-1 flex justify-between items-end ${theme.tint} text-[8px] text-slate-600 leading-tight gap-2`}>
+        <div className="max-w-[44%]">
+          <p className="m-0 font-medium">
+            Not responsible for leakage, breakage, damage or shortage. Subject to Jurisdiction only. <b className="text-slate-700">E.&amp;O.E.</b>
+          </p>
         </div>
-        
-        <div className="flex gap-12 text-[10px] font-semibold text-slate-700 uppercase text-center pr-4 pb-1">
-          <div className="border-t border-gray-400 pt-1 w-24">Receiver Sign</div>
-          <div className="border-t border-gray-400 pt-1 w-24">Driver Sign</div>
-          <div className="border-t border-gray-400 pt-1 w-32">For, {logisticName || 'Trust Logistic'}</div>
+        <div className="text-center shrink-0">
+          <div className="border-t border-slate-400 pt-0.5 px-2 text-[8px] font-bold text-slate-700">
+            Consignee Signature with Rubber Stamp
+          </div>
+        </div>
+        <div className="text-right shrink-0">
+          {(companyPan || companyGst) && (
+            <p className={`m-0 text-[7.5px] font-bold leading-none mb-0.5 ${theme.accentText}`}>
+              {companyPan ? `PAN: ${companyPan}` : ''}{companyPan && companyGst ? ' • ' : ''}{companyGst ? `GST: ${companyGst}` : ''}
+            </p>
+          )}
+          <p className="m-0 text-[8.5px] font-extrabold text-slate-800 uppercase">
+            For, {logisticName}
+          </p>
         </div>
       </div>
     </div>
   );
 };
 
-export default async function LRPrintPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function LRPrintPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams?: Promise<{ mode?: string; print?: string }>;
+}) {
   const { id } = await params;
+  const resolvedSearch = searchParams ? await searchParams : {};
   const session = await getServerSession(authOptions);
   if (!session) {
     redirect('/admin/login');
@@ -240,12 +358,12 @@ export default async function LRPrintPage({ params }: { params: Promise<{ id: st
 
   await connectToDatabase();
   const booking = await Booking.findById(id)
-    .populate('branch', 'name code')
-    .populate('bookingBranch', 'name code')
-    .populate('destinationBranch', 'name code')
+    .populate('branch', 'name code address city state pincode phone')
+    .populate('bookingBranch', 'name code address city state pincode phone')
+    .populate('destinationBranch', 'name code address city state pincode phone')
     .populate('vehicle', 'vehicleNumber vehicleType')
     .populate('driver', 'name phone')
-    .populate('logisticId', 'name companyLogo')
+    .populate('logisticId', 'name phone companyLogo gstNumber panNumber printSettings')
     .lean() as any;
 
   if (!booking) {
@@ -273,11 +391,33 @@ export default async function LRPrintPage({ params }: { params: Promise<{ id: st
   }
 
   const logisticName = booking.logisticId?.name || sessionLogisticName;
+  const companyPhone = booking.logisticId?.phone || booking.bookingBranch?.phone || booking.branch?.phone || '';
+  const activeBranch = booking.bookingBranch || booking.branch;
+  const companyAddress = [
+    activeBranch?.address,
+    activeBranch?.city,
+    activeBranch?.state,
+    activeBranch?.pincode,
+  ]
+    .filter(Boolean)
+    .join(', ');
+  const companyPan = booking.logisticId?.panNumber || '';
+  const companyGst = booking.logisticId?.gstNumber || '';
 
   const trackingUrl = `${appUrl}/track?lr=${booking.lrNumber}`;
+  const printSettings = normalizePrintSettings(booking.logisticId?.printSettings);
+  const customEnabled = printSettings.enableCustomPrint;
+  const activeMode: 'digital' | 'preprinted' = customEnabled
+    ? resolvedSearch?.mode === 'digital'
+      ? 'digital'
+      : resolvedSearch?.mode === 'preprinted'
+      ? 'preprinted'
+      : printSettings.defaultMode
+    : 'digital';
+  const fieldValueMap = activeMode === 'preprinted' ? getBookingFieldValueMap(booking) : {};
 
   return (
-    <div className="w-full mx-auto print:p-0 print:m-0 print:max-w-none bg-gray-100 print:bg-white min-h-screen py-8">
+    <div className="w-full mx-auto print:p-0 print:m-0 print:max-w-none bg-gray-100 print:bg-white min-h-screen print:min-h-0 py-8">
       {/* CSS style block for clean print styling (Removes headers/footers & forces A4 single page height) */}
       <style dangerouslySetInnerHTML={{ __html: `
         @media print {
@@ -285,49 +425,137 @@ export default async function LRPrintPage({ params }: { params: Promise<{ id: st
             size: A4 portrait;
             margin: 0 !important;
           }
-          body {
+          html, body {
             margin: 0 !important;
+            padding: 0 !important;
+            width: 210mm !important;
+            height: 297mm !important;
+            max-height: 297mm !important;
+            overflow: hidden !important;
             background: white !important;
             -webkit-print-color-adjust: exact !important;
             print-color-adjust: exact !important;
-          }
-          html, body {
-            height: 29.7cm;
-            overflow: hidden;
           }
         }
       `}} />
       
       {/* Top Actions - Hidden in Print */}
-      <div className="flex items-center justify-center gap-4 print:hidden mb-6 max-w-[21cm] mx-auto">
+      <div className="flex flex-wrap items-center justify-center gap-3 print:hidden mb-6 max-w-[21cm] mx-auto px-2">
         <Link 
           href="/admin/bookings" 
-          className="flex items-center gap-2 px-6 py-2.5 bg-white border border-gray-200 text-gray-700 hover:bg-gray-50 hover:text-brand-primary font-bold rounded-xl shadow-sm transition-all"
+          className="flex items-center gap-2 px-5 py-2 bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 hover:text-brand-primary font-semibold text-sm rounded-xl transition-all"
         >
           <ArrowLeft className="w-4 h-4" /> Back to Bookings
         </Link>
+
+        {customEnabled && (
+          <div className="inline-flex items-center bg-white border border-slate-300 rounded-xl p-1 gap-1">
+            <Link
+              href={`/admin/bookings/${id}/print?mode=digital`}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                activeMode === 'digital'
+                  ? 'bg-brand-primary text-white'
+                  : 'text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              Digital Print
+            </Link>
+            <Link
+              href={`/admin/bookings/${id}/print?mode=preprinted`}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                activeMode === 'preprinted'
+                  ? 'bg-brand-primary text-white'
+                  : 'text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              Pre-Printed Paper
+            </Link>
+          </div>
+        )}
+
         <PrintButton />
       </div>
 
-      {/* A4 Paper Format for Print */}
-      <div 
-        className="bg-white mx-auto shadow-lg border border-gray-300 print:shadow-none print:m-0 print:w-full print:border-none relative" 
-        style={{ width: '21cm', height: '29.7cm', overflow: 'hidden', padding: '0.2cm', WebkitPrintColorAdjust: 'exact', printColorAdjust: 'exact', boxSizing: 'border-box' }}
-      >
-        
-        {/* Consignor Copy (Top Half) */}
-        <LRCopy booking={booking} copyType="Consignor Copy" trackingUrl={trackingUrl} logisticName={logisticName} companyLogo={booking.logisticId?.companyLogo} />
+      {activeMode === 'preprinted' ? (
+        /* Custom Pre-Printed Stationery Overlay (210mm x 297mm A4) */
+        <div
+          className="bg-white mx-auto shadow-lg border border-slate-300 print:shadow-none print:m-0 print:border-none relative overflow-hidden"
+          style={{ width: '210mm', height: '297mm', boxSizing: 'border-box' }}
+        >
+          {printSettings.stationeryImage && (
+            <img
+              src={printSettings.stationeryImage}
+              alt="Pre-Printed Paper Guide"
+              className="absolute inset-0 w-full h-full object-fill opacity-50 pointer-events-none print:hidden"
+            />
+          )}
 
-        {/* Cut Line */}
-        <div className="flex items-center justify-center m-0 p-0 text-gray-300 overflow-hidden opacity-50 h-[0.5cm]">
-          <Scissors className="w-3 h-3 mr-2 shrink-0" />
-          <div className="h-[1px] w-full border-t border-dashed border-gray-400 flex-1"></div>
+          {[0, printSettings.slip2OffsetY, printSettings.slip3OffsetY].map((offsetY, slipIdx) =>
+            printSettings.fields
+              .filter((f) => f.visible !== false)
+              .map((field) => {
+                if (field.key === 'qrCode') {
+                  return (
+                    <div
+                      key={`slip-${slipIdx}-qr`}
+                      style={{
+                        left: `${field.x}%`,
+                        top: `${Math.min(98.5, field.y + offsetY)}%`,
+                      }}
+                      className="absolute"
+                    >
+                      <QRCodeDisplay value={trackingUrl} size={field.fontSize || 44} />
+                    </div>
+                  );
+                }
+                const val = fieldValueMap[field.key];
+                if (!val) return null;
+                return (
+                  <div
+                    key={`slip-${slipIdx}-${field.key}`}
+                    style={{
+                      left: `${field.x}%`,
+                      top: `${Math.min(98.5, field.y + offsetY)}%`,
+                      fontSize: `${field.fontSize || 10}px`,
+                    }}
+                    className={`absolute whitespace-nowrap leading-none text-black ${
+                      field.bold !== false ? 'font-bold' : 'font-medium'
+                    }`}
+                  >
+                    {val}
+                  </div>
+                );
+              })
+          )}
         </div>
+      ) : (
+        /* A4 Paper Format for Print (3-in-1 Portrait Digital) */
+        <div 
+          className="bg-white mx-auto shadow-lg border border-gray-300 print:shadow-none print:m-0 print:w-full print:border-none relative" 
+          style={{ width: '21cm', padding: '0.2cm', WebkitPrintColorAdjust: 'exact', printColorAdjust: 'exact', boxSizing: 'border-box' }}
+        >
+          {/* Slip 1: Consignee Copy (Green) */}
+          <LRCopy booking={booking} copyType="Consignee Copy" themeKey="green" trackingUrl={trackingUrl} logisticName={logisticName} companyLogo={booking.logisticId?.companyLogo} companyPhone={companyPhone} companyAddress={companyAddress} companyPan={companyPan} companyGst={companyGst} />
 
-        {/* Driver / Office Copy (Bottom Half) */}
-        <LRCopy booking={booking} copyType="Driver / Office Copy" trackingUrl={trackingUrl} logisticName={logisticName} companyLogo={booking.logisticId?.companyLogo} />
+          {/* Cut Line 1 */}
+          <div className="flex items-center justify-center m-0 p-0 text-slate-400 overflow-hidden h-[0.3cm]">
+            <Scissors className="w-2.5 h-2.5 mr-1.5 shrink-0" />
+            <div className="h-[1px] w-full border-t border-dashed border-slate-400 flex-1"></div>
+          </div>
 
-      </div>
+          {/* Slip 2: Consignor / Office Copy (Pink) */}
+          <LRCopy booking={booking} copyType="Consignor Copy" themeKey="pink" trackingUrl={trackingUrl} logisticName={logisticName} companyLogo={booking.logisticId?.companyLogo} companyPhone={companyPhone} companyAddress={companyAddress} companyPan={companyPan} companyGst={companyGst} />
+
+          {/* Cut Line 2 */}
+          <div className="flex items-center justify-center m-0 p-0 text-slate-400 overflow-hidden h-[0.3cm]">
+            <Scissors className="w-2.5 h-2.5 mr-1.5 shrink-0" />
+            <div className="h-[1px] w-full border-t border-dashed border-slate-400 flex-1"></div>
+          </div>
+
+          {/* Slip 3: Driver / Accounts Copy (Blue) */}
+          <LRCopy booking={booking} copyType="Driver / Office Copy" themeKey="blue" trackingUrl={trackingUrl} logisticName={logisticName} companyLogo={booking.logisticId?.companyLogo} companyPhone={companyPhone} companyAddress={companyAddress} companyPan={companyPan} companyGst={companyGst} />
+        </div>
+      )}
     </div>
   );
 }

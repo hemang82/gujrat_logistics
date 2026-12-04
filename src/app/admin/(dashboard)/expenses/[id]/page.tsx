@@ -43,34 +43,34 @@ export default async function ViewExpensePage({ params }: { params: Promise<{ id
   };
 
   return (
-    <div className="space-y-6 pb-10">
-      <div className="flex items-center gap-4">
-        <Link href="/admin/expenses">
-          <Button variant="outline" size="icon" className="h-10 w-10 rounded-xl bg-white shadow-sm border-gray-200 hover:bg-gray-50 text-gray-600">
-            <ArrowLeft className="w-5 h-5" />
-          </Button>
-        </Link>
-        <div>
-          <h1 className="text-2xl font-bold text-brand-text-primary">Expense Details</h1>
-          <p className="text-brand-text-secondary text-sm mt-0.5">View full details of this logged expense.</p>
-        </div>
-        <div className="ml-auto">
-          <Link href={`/admin/expenses/${id}/edit`}>
-            <Button className="bg-brand-primary hover:bg-brand-primary-dark text-white rounded-xl shadow-md flex items-center gap-2 h-10 px-5">
-              <Edit className="w-4 h-4" />
-              Edit Expense
+    <div className="space-y-5 pb-8 w-full">
+      <div className="flex items-center justify-between bg-white px-5 py-2.5 rounded-xl border border-slate-300/90 gap-3">
+        <div className="flex items-center gap-3">
+          <Link href="/admin/expenses">
+            <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg bg-white border-slate-300/80 hover:bg-slate-50 text-slate-600">
+              <ArrowLeft className="w-4 h-4" />
             </Button>
           </Link>
+          <div>
+            <h1 className="text-sm sm:text-base font-semibold text-slate-800 tracking-tight leading-tight">Expense Details</h1>
+            <p className="text-[11px] text-slate-500 mt-0.5">View full details of this logged expense</p>
+          </div>
         </div>
+        <Link href={`/admin/expenses/${id}/edit`}>
+          <Button className="bg-brand-primary hover:bg-brand-primary-dark text-white rounded-lg shadow-none flex items-center gap-1.5 h-8 px-3.5 text-xs font-semibold">
+            <Edit className="w-3.5 h-3.5" />
+            Edit Expense
+          </Button>
+        </Link>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 space-y-6">
-          <Card className="border-none shadow-sm rounded-2xl bg-white overflow-hidden">
-            <CardHeader className="bg-gray-50 border-b border-gray-100 py-4 px-6">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        <div className="lg:col-span-2 space-y-5">
+          <Card className="border border-slate-300/90 shadow-none rounded-xl bg-white overflow-hidden py-0 gap-0">
+            <CardHeader className="bg-slate-50/80 border-b border-slate-200 py-2.5 px-5">
               <div className="flex justify-between items-center">
-                <CardTitle className="text-lg text-brand-text-primary flex items-center gap-2">
-                  <Wallet className="w-5 h-5 text-brand-primary" />
+                <CardTitle className="text-xs font-semibold text-slate-700 uppercase tracking-wider flex items-center gap-2">
+                  <Wallet className="w-4 h-4 text-brand-primary" />
                   Primary Info
                 </CardTitle>
                 <span className={`px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider border ${getExpenseColor(expense.expenseType)}`}>
@@ -106,8 +106,8 @@ export default async function ViewExpensePage({ params }: { params: Promise<{ id
         </div>
 
         <div className="space-y-6">
-          <Card className="border-none shadow-sm rounded-2xl bg-white overflow-hidden">
-            <CardHeader className="bg-gray-50 border-b border-gray-100 py-4 px-6">
+          <Card className="border border-slate-300/90 shadow-none rounded-xl bg-white overflow-hidden">
+            <CardHeader className="bg-slate-50/60 border-b border-slate-200/80 py-4 px-6">
               <CardTitle className="text-lg text-brand-text-primary flex items-center gap-2">
                 <Truck className="w-5 h-5 text-brand-primary" />
                 Linked Entities

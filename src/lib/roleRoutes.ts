@@ -70,13 +70,13 @@ export function getDashboardUrl(role?: string | null): string {
 export function buildRolePath(path: string, role?: string | null): string {
   if (!path) return getDashboardUrl(role);
   
-  // Strip existing known prefixes (/admin, /logistic, /branch)
+  // Strip existing known prefixes (/admin, /logistic, /branch) — exact segment match only
   let cleanPath = path;
-  if (cleanPath.startsWith('/admin')) {
+  if (cleanPath === '/admin' || cleanPath.startsWith('/admin/')) {
     cleanPath = cleanPath.slice('/admin'.length);
-  } else if (cleanPath.startsWith('/logistic')) {
+  } else if (cleanPath === '/logistic' || cleanPath.startsWith('/logistic/')) {
     cleanPath = cleanPath.slice('/logistic'.length);
-  } else if (cleanPath.startsWith('/branch')) {
+  } else if (cleanPath === '/branch' || cleanPath.startsWith('/branch/')) {
     cleanPath = cleanPath.slice('/branch'.length);
   }
 

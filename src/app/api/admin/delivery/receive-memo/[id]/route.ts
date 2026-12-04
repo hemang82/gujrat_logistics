@@ -33,12 +33,18 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
       return NextResponse.json({ error: 'Challan not found' }, { status: 404 });
     }
 
-    if (challan.status !== 'in_transit' && challan.status !== 'pending') {
-      return NextResponse.json({ error: 'Only in-transit or pending challans can be received' }, { status: 400 });
+    if (challan.status !== 'in_transit') {
+      return NextResponse.json(
+        { error: 'Lorry Hire is pending. Only In-Transit challans can be received.' },
+        { status: 400 }
+      );
     }
 
     // 1. Update Challan status to 'delivered' (means reached destination)
     challan.status = 'delivered';
+    challan.receiveMethod = 'manual';
+    challan.receivedAt = new Date();
+    challan.receivedByName = (session.user as any).name || 'Office Staff';
     await challan.save();
 
     // 2. Update all associated Bookings to 'out_for_delivery' (means ready at branch)

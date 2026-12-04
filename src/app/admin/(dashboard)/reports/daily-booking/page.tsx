@@ -187,7 +187,7 @@ export default function DailyBookingRegisterPage() {
         <div>
           <div className="flex items-center gap-2">
             <span className="w-1.5 h-4 bg-brand-primary rounded-full inline-block"></span>
-            <h1 className="text-base sm:text-lg font-extrabold text-gray-800 tracking-tight">
+            <h1 className="text-base sm:text-lg font-semibold text-gray-800 tracking-tight">
               Daily Booking Register
             </h1>
           </div>
@@ -202,7 +202,7 @@ export default function DailyBookingRegisterPage() {
             onClick={() => window.print()}
             disabled={isLoading || data.length === 0}
             variant="outline"
-            className="h-9 w-full sm:w-auto px-3.5 rounded-lg text-xs font-semibold shadow-2xs border-gray-200 text-gray-700 bg-white hover:bg-gray-50 flex items-center justify-center gap-1.5 transition-all"
+            className="h-9 w-full sm:w-auto px-3.5 rounded-lg text-xs font-semibold shadow-none border-slate-300/80 text-gray-700 bg-white hover:bg-gray-50 flex items-center justify-center gap-1.5 transition-all"
             title="Direct Browser Print"
           >
             <Printer className="w-4 h-4 text-blue-600" />
@@ -213,7 +213,7 @@ export default function DailyBookingRegisterPage() {
             onClick={handleExportPDF}
             disabled={isExporting || isLoading}
             variant="outline"
-            className="h-9 w-full sm:w-auto px-3.5 rounded-lg text-xs font-semibold shadow-2xs border-gray-200 text-gray-700 bg-white hover:bg-gray-50 flex items-center justify-center gap-1.5 transition-all"
+            className="h-9 w-full sm:w-auto px-3.5 rounded-lg text-xs font-semibold shadow-none border-slate-300/80 text-gray-700 bg-white hover:bg-gray-50 flex items-center justify-center gap-1.5 transition-all"
           >
             <Download className="w-4 h-4 text-rose-500" />
             PDF
@@ -223,7 +223,7 @@ export default function DailyBookingRegisterPage() {
             onClick={handleExportExcel}
             disabled={isExporting || isLoading}
             variant="outline"
-            className="h-9 w-full sm:w-auto px-3.5 rounded-lg text-xs font-semibold shadow-2xs border-gray-200 text-gray-700 bg-white hover:bg-gray-50 flex items-center justify-center gap-1.5 transition-all"
+            className="h-9 w-full sm:w-auto px-3.5 rounded-lg text-xs font-semibold shadow-none border-slate-300/80 text-gray-700 bg-white hover:bg-gray-50 flex items-center justify-center gap-1.5 transition-all"
           >
             <Download className="w-4 h-4 text-emerald-600" />
             Excel
@@ -233,7 +233,7 @@ export default function DailyBookingRegisterPage() {
             onClick={fetchReport}
             disabled={isLoading}
             variant="outline"
-            className="h-9 w-9 p-0 rounded-lg text-gray-600 hover:text-brand-primary border-gray-200 shadow-2xs shrink-0 flex items-center justify-center"
+            className="h-9 w-9 p-0 rounded-lg text-gray-600 hover:text-brand-primary border-slate-300/80 shadow-none shrink-0 flex items-center justify-center"
             title="Refresh Report"
           >
             <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin text-brand-primary' : ''}`} />
@@ -244,13 +244,13 @@ export default function DailyBookingRegisterPage() {
       {/* KPI Summary Cards Bar - 4 High Impact Metrics */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {/* Total Bookings */}
-        <div className="bg-white border border-gray-100 rounded-xl p-3.5 shadow-xs flex items-center gap-3">
+        <div className="bg-white border border-slate-300/90 rounded-xl p-3.5 shadow-none flex items-center gap-3">
           <div className="w-10 h-10 rounded-lg bg-teal-50 border border-teal-100 flex items-center justify-center text-brand-primary shrink-0">
             <Package className="w-5 h-5" />
           </div>
           <div className="min-w-0">
             <p className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider">Total LRs</p>
-            <p className="text-lg font-black text-slate-800 leading-tight">
+            <p className="text-lg font-semibold tabular-nums text-slate-800 leading-tight">
               {kpis.totalBookings || 0}
               <span className="text-xs font-medium text-gray-400 ml-1.5 font-sans">
                 ({kpis.totalPackages || 0} pkgs)
@@ -260,13 +260,13 @@ export default function DailyBookingRegisterPage() {
         </div>
 
         {/* Total Weight */}
-        <div className="bg-white border border-gray-100 rounded-xl p-3.5 shadow-xs flex items-center gap-3">
+        <div className="bg-white border border-slate-300/90 rounded-xl p-3.5 shadow-none flex items-center gap-3">
           <div className="w-10 h-10 rounded-lg bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600 shrink-0">
             <Scale className="w-5 h-5" />
           </div>
           <div className="min-w-0">
             <p className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider">Total Weight</p>
-            <p className="text-lg font-black text-slate-800 leading-tight">
+            <p className="text-lg font-semibold tabular-nums text-slate-800 leading-tight">
               {(kpis.totalWeight || 0).toLocaleString('en-IN')}
               <span className="text-xs font-semibold text-gray-400 ml-1">kg</span>
             </p>
@@ -274,20 +274,20 @@ export default function DailyBookingRegisterPage() {
         </div>
 
         {/* Grand Total Revenue */}
-        <div className="bg-white border border-gray-100 rounded-xl p-3.5 shadow-xs flex items-center gap-3">
+        <div className="bg-white border border-slate-300/90 rounded-xl p-3.5 shadow-none flex items-center gap-3">
           <div className="w-10 h-10 rounded-lg bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-700 shrink-0">
             <IndianRupee className="w-5 h-5" />
           </div>
           <div className="min-w-0">
             <p className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider">Total Freight</p>
-            <p className="text-lg font-black text-emerald-700 leading-tight">
+            <p className="text-lg font-semibold tabular-nums text-emerald-700 leading-tight">
               ₹{(kpis.grandTotal || 0).toLocaleString('en-IN')}
             </p>
           </div>
         </div>
 
         {/* Payment Condition Breakdown */}
-        <div className="bg-white border border-gray-100 rounded-xl p-3 shadow-xs flex flex-col justify-center">
+        <div className="bg-white border border-slate-300/90 rounded-xl p-3 shadow-none flex flex-col justify-center">
           <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">Payment Breakdown</p>
           <div className="flex items-center justify-between text-xs font-bold">
             <span className="text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded text-[10px]">
@@ -304,7 +304,7 @@ export default function DailyBookingRegisterPage() {
       </div>
 
       {/* Main Filter & Table Card Container */}
-      <Card className="border-none shadow-xs rounded-xl bg-white overflow-visible">
+      <Card className="border border-slate-300/90 shadow-none rounded-xl bg-white overflow-visible py-0 gap-0">
         {/* Filter Controls Header */}
         <div className="border-b border-gray-100 px-4 py-3">
           <form onSubmit={handleSearchSubmit} className="space-y-3">
@@ -315,7 +315,7 @@ export default function DailyBookingRegisterPage() {
                   <Filter className="w-4 h-4" />
                 </div>
                 <div>
-                  <h2 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
+                  <h2 className="text-xs font-semibold text-slate-700 uppercase tracking-wider">
                     Daily Booking Filters
                   </h2>
                   <p className="text-[11px] text-gray-500">
@@ -345,7 +345,7 @@ export default function DailyBookingRegisterPage() {
                   value={startDate}
                   onChange={(val) => setStartDate(val || '')}
                   placeholder="From Date"
-                  className="!rounded-lg !h-9 bg-white !border-gray-200 text-xs px-3 shadow-2xs"
+                  className="!rounded-lg !h-9 bg-white !border-slate-300/80 text-xs px-3 shadow-none"
                 />
               </div>
 
@@ -355,7 +355,7 @@ export default function DailyBookingRegisterPage() {
                   value={endDate}
                   onChange={(val) => setEndDate(val || '')}
                   placeholder="To Date"
-                  className="!rounded-lg !h-9 bg-white !border-gray-200 text-xs px-3 shadow-2xs"
+                  className="!rounded-lg !h-9 bg-white !border-slate-300/80 text-xs px-3 shadow-none"
                 />
               </div>
 
@@ -371,7 +371,7 @@ export default function DailyBookingRegisterPage() {
                       ...branches.map(b => ({ label: `${b.name} (${b.code || ''})`, value: b._id }))
                     ]}
                     placeholder="All Branches"
-                    className="!rounded-lg !h-9 text-xs shadow-2xs border-gray-200"
+                    className="!rounded-lg !h-9 text-xs shadow-none border-slate-300/80"
                   />
                 </div>
               )}
@@ -388,7 +388,7 @@ export default function DailyBookingRegisterPage() {
                     { label: 'To Pay', value: 'to_pay' },
                     { label: 'TBB (Credit)', value: 'tbb' }
                   ]}
-                  className="!rounded-lg !h-9 bg-white !border-gray-200 text-xs px-3 shadow-2xs w-full"
+                  className="!rounded-lg !h-9 bg-white !border-slate-300/80 text-xs px-3 shadow-none w-full"
                   contentClassName="min-w-[180px]"
                 />
               </div>
@@ -400,7 +400,7 @@ export default function DailyBookingRegisterPage() {
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="LR No, Consignor, Consignee..."
-                  className="pl-8.5 pr-8 h-9 bg-white rounded-lg border border-gray-200 focus-visible:ring-2 focus-visible:ring-brand-primary/20 text-xs w-full shadow-2xs"
+                  className="pl-8.5 pr-8 h-9 bg-white rounded-lg border border-slate-300/80 focus-visible:ring-2 focus-visible:ring-brand-primary/20 text-xs w-full shadow-none"
                 />
                 {search && (
                   <button
@@ -417,7 +417,7 @@ export default function DailyBookingRegisterPage() {
               {/* Search Submit */}
               <Button
                 type="submit"
-                className="h-9 px-4 rounded-lg bg-brand-primary hover:bg-brand-primary-dark text-white text-xs font-semibold shadow-2xs transition-all flex items-center gap-1.5"
+                className="h-9 px-4 rounded-lg bg-brand-primary hover:bg-brand-primary-dark text-white text-xs font-semibold shadow-none transition-all flex items-center gap-1.5"
               >
                 <Search className="w-3.5 h-3.5" />
                 Filter
@@ -448,7 +448,7 @@ export default function DailyBookingRegisterPage() {
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
-                <tr className="bg-slate-50/80 text-slate-700 font-bold border-b border-slate-200/90 whitespace-nowrap uppercase tracking-wider text-[11px]">
+                <tr className="bg-brand-primary/[0.06] text-slate-800 font-semibold border-b border-brand-primary/20 divide-x divide-brand-primary/15 whitespace-nowrap uppercase tracking-wider text-[11px]">
                   <th className="py-2.5 px-3 text-center w-12 border-r border-slate-200/90">#</th>
                   <th className="py-2.5 px-3 border-r border-slate-200/90">LR Number</th>
                   <th className="py-2.5 px-3 border-r border-slate-200/90">Date</th>
@@ -462,16 +462,9 @@ export default function DailyBookingRegisterPage() {
                   <th className="py-2.5 px-3 text-center">Status</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-slate-200/80 text-[13px]">
                 {isLoading ? (
-                  <tr>
-                    <td colSpan={11} className="py-12 text-center text-gray-500">
-                      <div className="flex flex-col items-center justify-center gap-2">
-                        <Loader2 className="w-6 h-6 animate-spin text-brand-primary" />
-                        <span className="text-xs font-medium">Loading Daily Booking Records...</span>
-                      </div>
-                    </td>
-                  </tr>
+                  Array.from({ length: 7 }).map((_, sIdx) => (<tr key={sIdx} className="odd:bg-white even:bg-slate-50/40 divide-x divide-slate-200/60">{Array.from({ length: 11 }).map((__, cIdx) => (<td key={cIdx} className="py-2.5 px-3"><div className="h-3.5 w-full bg-slate-200/80 rounded animate-pulse" /></td>))}</tr>))
                 ) : data.length === 0 ? (
                   <tr>
                     <td colSpan={11} className="py-12 text-center text-gray-400">
@@ -484,7 +477,7 @@ export default function DailyBookingRegisterPage() {
                   </tr>
                 ) : (
                   data.map((b, idx) => (
-                    <tr key={b._id} className="hover:bg-slate-50/60 transition-colors whitespace-nowrap">
+                    <tr key={b._id} className="odd:bg-white even:bg-slate-50/40 hover:bg-emerald-50/40 transition-colors divide-x divide-slate-200/60 whitespace-nowrap">
                       <td className="py-2 px-3 text-center text-gray-400 font-medium border-r border-slate-100">
                         {idx + 1}
                       </td>
@@ -524,7 +517,7 @@ export default function DailyBookingRegisterPage() {
                           {b.paymentCondition.replace('_', ' ')}
                         </span>
                       </td>
-                      <td className="py-2 px-3 text-right font-black text-slate-900 border-r border-slate-100">
+                      <td className="py-2 px-3 text-right font-semibold tabular-nums text-slate-900 border-r border-slate-100">
                         ₹{b.totalAmount.toLocaleString('en-IN')}
                       </td>
                       <td className="py-2 px-3 text-center">
@@ -543,19 +536,19 @@ export default function DailyBookingRegisterPage() {
                 )}
               </tbody>
               {data.length > 0 && (
-                <tfoot className="bg-slate-100/80 font-black text-slate-900 border-t-2 border-slate-300">
+                <tfoot className="bg-slate-100/80 font-semibold tabular-nums text-slate-900 border-t-2 border-slate-300">
                   <tr>
                     <td colSpan={6} className="py-2.5 px-3 text-right uppercase tracking-wider border-r border-slate-200 text-xs">
                       Grand Totals ({data.length} LRs):
                     </td>
-                    <td className="py-2.5 px-3 text-center border-r border-slate-200 font-black text-brand-primary">
+                    <td className="py-2.5 px-3 text-center border-r border-slate-200 font-semibold tabular-nums text-brand-primary">
                       {kpis.totalPackages}
                     </td>
-                    <td className="py-2.5 px-3 text-right border-r border-slate-200 font-black text-brand-primary">
+                    <td className="py-2.5 px-3 text-right border-r border-slate-200 font-semibold tabular-nums text-brand-primary">
                       {(kpis.totalWeight || 0).toLocaleString('en-IN')} kg
                     </td>
                     <td className="py-2.5 px-3 border-r border-slate-200"></td>
-                    <td className="py-2.5 px-3 text-right font-black text-emerald-800 text-sm border-r border-slate-200">
+                    <td className="py-2.5 px-3 text-right font-semibold tabular-nums text-emerald-800 text-sm border-r border-slate-200">
                       ₹{(kpis.grandTotal || 0).toLocaleString('en-IN')}
                     </td>
                     <td></td>

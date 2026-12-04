@@ -102,7 +102,7 @@ function AdminLogin() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 flex">
+    <div className="min-h-screen bg-gray-50 flex font-inter">
       {/* Left Column: Branding / Visual (Hidden on Mobile) */}
       <div className="hidden lg:flex w-1/2 relative flex-col justify-between p-12 overflow-hidden bg-brand-bg">
         {/* Premium Background Gradients */}

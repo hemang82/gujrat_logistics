@@ -56,50 +56,58 @@ export default async function DriversPage({ searchParams }: { searchParams: Prom
   };
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <h1 className="text-2xl md:text-3xl font-bold text-brand-text-primary">Drivers Directory</h1>
-          <p className="text-brand-text-secondary mt-1">Manage all your drivers, helpers, and their licenses.</p>
-        </div>
-        <Link href="/admin/fleet/drivers/new" className="w-full sm:w-auto">
-          <Button className="w-full sm:w-auto bg-brand-secondary hover:bg-brand-secondary/90 text-white h-12 px-6 rounded-xl font-semibold shadow-md flex items-center justify-center gap-2 transition-all">
-            <Plus className="w-5 h-5" /> Add New Driver
-          </Button>
-        </Link>
-      </div>
-
-      <Card className="border-none shadow-sm rounded-2xl bg-white overflow-hidden">
-        <CardHeader className="border-b border-gray-100 p-4 md:p-6 bg-gray-50/30">
-          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-            <CardTitle className="text-lg md:text-xl font-bold text-brand-text-primary">Registered Drivers</CardTitle>
-            <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
-              <StatusFilter
-                paramName="status"
-                placeholder="All Status"
-                options={[
-                  { value: 'available', label: 'Available' },
-                  { value: 'on-trip', label: 'On Trip' },
-                  { value: 'on-leave', label: 'On Leave' },
-                  { value: 'inactive', label: 'Inactive' },
-                ]}
-              />
-              <form className="relative w-full sm:w-72">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-                <input
-                  type="text"
-                  name="search"
-                  defaultValue={search}
-                  placeholder="Search name, phone, or license..."
-                  className="w-full pl-9 pr-4 h-10 border border-gray-200 rounded-xl focus:outline-none focus:ring-1 focus:ring-brand-secondary focus:border-brand-secondary text-sm shadow-sm transition-all bg-white"
-                />
-              </form>
-            </div>
+    <div className="w-full pb-6">
+      <Card className="border border-slate-300/90 shadow-none rounded-xl bg-white overflow-visible py-0 gap-0">
+        {/* Line 1: Unified Title & Primary Action */}
+        <div className="flex flex-row justify-between items-center px-5 py-2.5 border-b border-slate-200 bg-white rounded-t-xl gap-3">
+          <div className="min-w-0">
+            <h1 className="text-sm sm:text-base font-semibold text-slate-800 tracking-tight leading-tight flex items-center gap-2">
+              <Contact className="w-4 h-4 text-brand-primary shrink-0" />
+              <span>Drivers Directory</span>
+            </h1>
+            <p className="text-[11px] text-slate-500 font-normal leading-tight mt-0.5 truncate">
+              Manage all your drivers, helpers, and their licenses
+            </p>
           </div>
-        </CardHeader>
+          <Link href="/admin/fleet/drivers/new" className="shrink-0">
+            <Button className="bg-brand-primary hover:bg-brand-primary-dark text-white h-9 px-3.5 rounded-lg text-xs font-semibold shadow-none flex items-center gap-1.5 transition-all">
+              <Plus className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Add New Driver</span>
+              <span className="sm:hidden">Add</span>
+            </Button>
+          </Link>
+        </div>
+
+        {/* Line 2: Slim Filter Strip */}
+        <div className="border-b border-slate-200 px-5 py-2 bg-slate-50/70 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
+          <span className="text-xs font-medium text-slate-500 hidden sm:inline-block tabular-nums">
+            Showing <span className="font-semibold text-slate-700">{drivers.length}</span> Drivers
+          </span>
+          <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto items-stretch sm:items-center">
+            <StatusFilter
+              paramName="status"
+              placeholder="All Status"
+              options={[
+                { value: 'available', label: 'Available' },
+                { value: 'on-trip', label: 'On Trip' },
+                { value: 'on-leave', label: 'On Leave' },
+                { value: 'inactive', label: 'Inactive' },
+              ]}
+            />
+            <form className="relative w-full sm:w-64">
+              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
+              <input
+                type="text"
+                name="search"
+                defaultValue={search}
+                placeholder="Search name, phone, or license..."
+                className="w-full pl-8 pr-3 h-8 border border-slate-300/80 rounded-[6px] focus:outline-none focus:ring-1 focus:ring-brand-primary focus:border-brand-primary text-xs bg-white"
+              />
+            </form>
+          </div>
+        </div>
         
-        <CardContent className="p-0">
+        <CardContent className="p-0 rounded-b-xl overflow-hidden">
           
           {drivers.length === 0 ? (
             <div className="p-12 text-center text-gray-500">
@@ -115,24 +123,24 @@ export default async function DriversPage({ searchParams }: { searchParams: Prom
               <div className="hidden md:block overflow-x-auto">
                 <table className="w-full text-left border-collapse min-w-[800px]">
                   <thead>
-                    <tr className="bg-gray-50/80 text-gray-500 text-xs uppercase tracking-wider border-b border-gray-100">
-                      <th className="font-bold px-4 py-3 w-20 text-center">Sr.</th>
-                      <th className="font-bold px-4 py-3 w-[30%]">Driver Details</th>
-                      <th className="font-bold px-4 py-3 w-[25%]">License & KYC</th>
+                    <tr className="bg-brand-primary/[0.06] text-slate-800 text-[11px] font-semibold uppercase tracking-wider border-b border-brand-primary/20 divide-x divide-brand-primary/15 whitespace-nowrap">
+                      <th className="py-2.5 px-3.5 w-16 text-center">Sr.</th>
+                      <th className="py-2.5 px-3.5 w-[30%]">Driver Details</th>
+                      <th className="py-2.5 px-3.5 w-[25%]">License & KYC</th>
                       {(session?.user as any)?.role === 'logistic' && (
-                        <th className="font-bold px-4 py-3 w-[15%]">Branch</th>
+                        <th className="py-2.5 px-3.5 w-[15%]">Branch</th>
                       )}
-                      <th className="font-bold px-4 py-3 w-[15%]">Current Status</th>
-                      <th className="font-bold px-4 py-3 w-[20%]">Assigned Vehicle</th>
-                      <th className="font-bold px-4 py-3 w-[10%] text-right">Actions</th>
+                      <th className="py-2.5 px-3.5 w-[15%]">Current Status</th>
+                      <th className="py-2.5 px-3.5 w-[20%]">Assigned Vehicle</th>
+                      <th className="py-2.5 px-3.5 w-[10%] text-right">Actions</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-gray-50">
+                  <tbody className="divide-y divide-slate-200/80 text-[13px]">
                     {drivers.map((d: any, index: number) => {
                       const isLicenseExpiring = d.licenseExpiry && new Date(d.licenseExpiry) < new Date(Date.now() + 30*24*60*60*1000);
                       return (
-                        <tr key={d._id.toString()} className="hover:bg-brand-secondary/5 transition-colors">
-                          <td className="px-4 py-3.5 text-center font-semibold text-slate-700">{index + 1}</td>
+                        <tr key={d._id.toString()} className="odd:bg-white even:bg-slate-50/40 hover:bg-emerald-50/40 transition-colors divide-x divide-slate-200/60">
+                          <td className="py-2.5 px-3.5 text-center font-medium text-xs text-slate-600 tabular-nums">{index + 1}</td>
                           <td className="px-4 py-3.5 align-middle">
                             <div className="flex items-center gap-3">
                               <div className="w-9 h-9 rounded-full bg-brand-secondary/10 flex items-center justify-center text-brand-secondary font-bold shrink-0">

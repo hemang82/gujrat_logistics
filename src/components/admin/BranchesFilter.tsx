@@ -59,15 +59,15 @@ export default function BranchesFilter() {
   ];
 
   return (
-    <div className="flex flex-col sm:flex-row gap-3 items-center w-full lg:w-auto">
+    <div className="flex flex-col sm:flex-row gap-2 items-center w-full lg:w-auto">
       {/* Search Filter */}
-      <div className="relative w-full sm:w-64">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4" />
+      <div className="relative w-full sm:w-56">
+        <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 w-3.5 h-3.5" />
         <Input 
           value={searchValue}
           onChange={(e) => setSearchValue(e.target.value)}
           placeholder="Search by Code or Name..." 
-          className="pl-9 pr-9 h-10 bg-white rounded-xl border-gray-200 shadow-sm focus-visible:ring-1 focus-visible:ring-brand-primary/50 text-sm"
+          className="pl-8 pr-8 h-8 bg-white rounded-[6px] border-slate-300/80 shadow-none focus-visible:ring-1 focus-visible:ring-brand-primary text-xs"
           onKeyDown={(e) => {
             if (e.key === 'Enter') {
               handleUpdate('search', searchValue);
@@ -77,32 +77,32 @@ export default function BranchesFilter() {
         {searchValue && (
           <button 
             onClick={handleClearSearch}
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
           >
-            <X className="w-4 h-4" />
+            <X className="w-3.5 h-3.5" />
           </button>
         )}
       </div>
 
       {/* State Filter */}
-      <div className="w-full sm:w-44">
+      <div className="w-full sm:w-40">
         <ThemeSelect
           name="state"
           value={currentState}
           onChange={(e) => handleUpdate('state', e.target.value)}
           options={states}
-          className="flex h-10 w-full rounded-xl border border-gray-200 px-3 text-sm focus-visible:outline-none"
+          className="flex h-8 w-full rounded-[6px] border border-slate-300/80 bg-white px-2.5 text-xs focus-visible:outline-none"
         />
       </div>
 
       {/* Login Filter */}
-      <div className="w-full sm:w-44">
+      <div className="w-full sm:w-36">
         <ThemeSelect
           name="hasLogin"
           value={currentHasLogin}
           onChange={(e) => handleUpdate('hasLogin', e.target.value)}
           options={loginStatuses}
-          className="flex h-10 w-full rounded-xl border border-gray-200 px-3 text-sm focus-visible:outline-none"
+          className="flex h-8 w-full rounded-[6px] border border-slate-300/80 bg-white px-2.5 text-xs focus-visible:outline-none"
         />
       </div>
 
@@ -111,12 +111,11 @@ export default function BranchesFilter() {
           variant="ghost" 
           onClick={() => {
             setSearchValue('');
-            const params = new URLSearchParams();
             router.push(pathname);
           }}
-          className="h-10 text-xs text-gray-500 hover:text-gray-700"
+          className="h-8 px-2.5 text-xs text-slate-500 hover:text-slate-700"
         >
-          Reset Filters
+          Reset
         </Button>
       )}
     </div>

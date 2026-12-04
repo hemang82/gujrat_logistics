@@ -169,12 +169,12 @@ export function SearchSelect({
                   <div
                     key={opt.value}
                     onClick={() => handleSelect(opt.value)}
-                    className={`flex items-center justify-between px-3 py-2 text-xs font-bold rounded-lg cursor-pointer transition-colors ${
+                    className={`flex items-center justify-between px-3 py-2 text-xs font-bold rounded-lg cursor-pointer transition-colors border ${
                       isSelected
-                        ? 'bg-brand-primary/10 text-brand-primary'
+                        ? 'border-brand-primary/50 bg-brand-primary/10 text-brand-primary'
                         : isHighlighted
-                          ? 'bg-brand-primary/5 text-brand-primary ring-1 ring-brand-primary/30'
-                          : 'text-gray-700 hover:bg-gray-50'
+                          ? 'border-brand-primary/30 bg-brand-primary/5 text-brand-primary'
+                          : 'border-transparent text-gray-700 hover:bg-gray-50'
                     }`}
                   >
                     <span className="truncate">{opt.label}</span>

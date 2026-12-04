@@ -1,14 +1,25 @@
-import type { Metadata } from "next";
-import { Plus_Jakarta_Sans } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { Plus_Jakarta_Sans, Inter } from "next/font/google";
 import "./globals.css";
 import { Toaster } from "@/components/ui/sonner";
 import { Analytics } from "@vercel/analytics/react";
 import Script from "next/script";
 import NextTopLoader from "nextjs-toploader";
+import { PwaRegister } from "@/components/PwaRegister";
+
+export const viewport: Viewport = {
+  themeColor: "#0F766E",
+};
 
 const plusJakartaSans = Plus_Jakarta_Sans({
   subsets: ["latin"],
-  variable: "--font-sans",
+  variable: "--font-plus-jakarta",
+  display: "swap",
+});
+
+const inter = Inter({
+  subsets: ["latin"],
+  variable: "--font-inter",
   display: "swap",
 });
 
@@ -44,6 +55,11 @@ export const metadata: Metadata = {
     title: 'Trust Logistic | Transport Management Software in India',
     description:
       'Transport management software built for Indian transporters, fleet owners and transport brokers.',
+  },
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'default',
+    title: 'Trust Logistic',
   },
   icons: {
     icon: [
@@ -82,7 +98,7 @@ export default function RootLayout({
           }}
         />
       </head>
-      <body className={`min-h-full flex flex-col font-sans ${plusJakartaSans.variable} ${plusJakartaSans.className}`}>
+      <body className={`min-h-full flex flex-col font-sans ${plusJakartaSans.variable} ${inter.variable}`}>
         <NextTopLoader
           color="#0F766E"
           initialPosition={0.15}
@@ -95,7 +111,8 @@ export default function RootLayout({
           shadow="0 0 10px #0F766E, 0 0 5px #0F766E"
         />
         {children}
-        <Toaster position="top-center" richColors />
+        <Toaster position="top-center" richColors closeButton />
+        <PwaRegister />
         <Analytics />
       </body>
     </html>

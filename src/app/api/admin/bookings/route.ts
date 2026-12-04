@@ -90,7 +90,8 @@ export async function GET(req: Request) {
       .populate('branch', 'name code')
       .populate('bookingBranch', 'name code')
       .populate('destinationBranch', 'name code')
-      .sort({ createdAt: -1 });
+      .sort({ createdAt: -1 })
+      .lean();
     
     return NextResponse.json(bookings);
   } catch (error: any) {

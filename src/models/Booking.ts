@@ -138,6 +138,11 @@ const BookingSchema = new Schema<IBooking>(
   { timestamps: true }
 );
 
+BookingSchema.index({ logisticId: 1, isDeleted: 1, createdAt: -1 });
+BookingSchema.index({ logisticId: 1, isDeleted: 1, status: 1, createdAt: 1 });
+BookingSchema.index({ logisticId: 1, isDeleted: 1, status: 1, paymentCondition: 1, isPaid: 1, deliveryDate: -1 });
+BookingSchema.index({ logisticId: 1, lrNumber: 1 });
+
 const Booking: Model<IBooking> = mongoose.models.Booking || mongoose.model<IBooking>('Booking', BookingSchema);
 export default Booking;
 

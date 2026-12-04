@@ -141,24 +141,24 @@ export default function CEWBDetailsPage() {
 
       </div>
 
-      <div className="flex items-center justify-between print:hidden">
+      <div className="flex items-center justify-between bg-white px-5 py-2.5 rounded-xl border border-slate-300/90 print:hidden">
 
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-3">
           <Link href="/admin/ewaybills/consolidated">
-            <Button variant="outline" size="icon" className="h-9 w-9">
+            <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg border-slate-300/80 shadow-none">
               <ArrowLeft className="w-4 h-4" />
             </Button>
           </Link>
           <div>
-            <h1 className="text-2xl font-bold text-gray-900 tracking-tight">Consolidated E-Way Bills Details</h1>
-            <p className="text-sm text-gray-500 font-mono mt-1">CEWB No: {bill.cEwbNo}</p>
+            <h1 className="text-sm sm:text-base font-semibold text-slate-800 tracking-tight">Consolidated E-Way Bill Details</h1>
+            <p className="text-[11px] text-slate-500 font-mono mt-0.5">CEWB No: {bill.cEwbNo}</p>
           </div>
         </div>
 
-        <div className="flex gap-3 mt-4 sm:mt-0">
+        <div className="flex gap-2 mt-4 sm:mt-0">
           {/* Show QR code on screen too in a small button or just placed nicely */}
           <div
-            className="hidden sm:flex flex-col items-center justify-center p-1.5 bg-white border rounded-md shadow-sm mr-2 group relative cursor-pointer hover:border-brand-primary transition-colors"
+            className="hidden sm:flex flex-col items-center justify-center p-1 bg-white border border-slate-200 rounded-md mr-1 group relative cursor-pointer hover:border-brand-primary transition-colors"
             onClick={() => setShowQRModal(true)}
           >
             <QRCode value={bill.printUrl ? `${window.location.origin}/api/proxy-pdf?url=https://${bill.printUrl}` : bill.cEwbNo} size={48} level="L" />

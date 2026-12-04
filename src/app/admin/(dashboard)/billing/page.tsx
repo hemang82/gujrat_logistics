@@ -59,11 +59,11 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   const clients = await Client.find({ ...baseQuery, isDeleted: false }).sort({ name: 1 }).lean();
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+    <div className="w-full pb-6 space-y-5">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center bg-white px-5 py-2.5 rounded-xl border border-slate-300/90 gap-3">
         <div>
-          <h1 className="text-3xl font-bold text-brand-text-primary">Billing & Invoices</h1>
-          <p className="text-brand-text-secondary mt-1">Generate master invoices and track client payments.</p>
+          <h1 className="text-sm sm:text-base font-semibold text-slate-800 tracking-tight leading-tight">Billing &amp; Invoices</h1>
+          <p className="text-[11px] text-slate-500 mt-0.5">Generate master invoices and track client payments</p>
         </div>
       </div>
 

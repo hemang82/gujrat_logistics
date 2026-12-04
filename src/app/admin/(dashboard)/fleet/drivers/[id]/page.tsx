@@ -45,25 +45,25 @@ export default async function ViewDriverPage({ params }: { params: Promise<{ id:
   const isLicenseExpiring = driver.licenseExpiry && new Date(driver.licenseExpiry) < new Date(Date.now() + 30*24*60*60*1000);
 
   return (
-    <div className="space-y-6 w-full">
+    <div className="space-y-5 w-full pb-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div className="flex items-center gap-4">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center bg-white px-5 py-2.5 rounded-xl border border-slate-300/90 gap-3">
+        <div className="flex items-center gap-3">
           <Link href="/admin/fleet/drivers">
-            <Button variant="outline" size="icon" className="h-10 w-10 rounded-xl border-gray-200 hover:bg-gray-50">
-              <ArrowLeft className="h-5 w-5 text-gray-600" />
+            <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg border-slate-300/80 hover:bg-slate-50">
+              <ArrowLeft className="h-4 w-4 text-slate-600" />
             </Button>
           </Link>
           <div>
-            <h1 className="text-2xl md:text-3xl font-bold text-brand-text-primary flex items-center gap-3">
+            <h1 className="text-sm sm:text-base font-semibold text-slate-800 tracking-tight leading-tight">
               Driver Details
             </h1>
-            <p className="text-brand-text-secondary mt-1">View complete profile and documents.</p>
+            <p className="text-[11px] text-slate-500 mt-0.5">View complete profile and documents</p>
           </div>
         </div>
-        <div className="flex gap-3 w-full sm:w-auto">
+        <div className="flex gap-2 w-full sm:w-auto">
           <Link href={`/admin/fleet/drivers/${id}/edit`} className="w-full sm:w-auto">
-            <Button className="w-full sm:w-auto bg-brand-secondary hover:bg-brand-secondary/90 text-white h-11 px-6 rounded-xl font-semibold shadow-md transition-all">
+            <Button className="w-full sm:w-auto bg-brand-primary hover:bg-brand-primary-dark text-white h-8 px-3.5 rounded-lg text-xs font-semibold shadow-none transition-all">
               Edit Driver Profile
             </Button>
           </Link>
@@ -74,11 +74,11 @@ export default async function ViewDriverPage({ params }: { params: Promise<{ id:
         driverId={id} 
         transactions={JSON.parse(JSON.stringify(transactions))} 
         profileContent={
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
         
         {/* Left Column: Main Profile */}
-        <div className="lg:col-span-1 space-y-6">
-          <Card className="border-none shadow-sm rounded-2xl bg-white overflow-hidden">
+        <div className="lg:col-span-1 space-y-5">
+          <Card className="border border-slate-300/90 shadow-none rounded-xl bg-white overflow-hidden py-0 gap-0">
             <div className="h-24 bg-gradient-to-r from-brand-secondary/80 to-brand-secondary"></div>
             <CardContent className="px-6 pb-6 relative pt-0">
               <div className="absolute -top-12 left-6 p-1 bg-white rounded-2xl shadow-sm">
@@ -141,8 +141,8 @@ export default async function ViewDriverPage({ params }: { params: Promise<{ id:
 
         {/* Right Column: Documents and Vehicle */}
         <div className="lg:col-span-2 space-y-6">
-          <Card className="border-none shadow-sm rounded-2xl bg-white">
-            <CardHeader className="border-b border-gray-50/80 bg-gray-50/30">
+          <Card className="border border-slate-300/90 shadow-none rounded-xl bg-white">
+            <CardHeader className="border-b border-slate-200/80 bg-slate-50/60">
               <CardTitle className="text-lg font-bold text-brand-text-primary flex items-center gap-2">
                 <IdCard className="w-5 h-5 text-brand-secondary" /> License & Identity
               </CardTitle>
@@ -184,8 +184,8 @@ export default async function ViewDriverPage({ params }: { params: Promise<{ id:
             </CardContent>
           </Card>
 
-          <Card className="border-none shadow-sm rounded-2xl bg-white">
-            <CardHeader className="border-b border-gray-50/80 bg-gray-50/30">
+          <Card className="border border-slate-300/90 shadow-none rounded-xl bg-white">
+            <CardHeader className="border-b border-slate-200/80 bg-slate-50/60">
               <CardTitle className="text-lg font-bold text-brand-text-primary flex items-center gap-2">
                 <CarFront className="w-5 h-5 text-brand-primary" /> Assigned Vehicle
               </CardTitle>

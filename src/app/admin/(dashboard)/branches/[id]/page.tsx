@@ -33,7 +33,27 @@ export default function ViewBranchPage() {
   }, [id]);
 
   if (isLoading) {
-    return <div className="p-8 text-center text-gray-500">Loading branch details...</div>;
+    return (
+      <div className="w-full pb-8 space-y-4">
+        <div className="flex items-center justify-between bg-white px-5 py-3 rounded-xl border border-slate-300/90">
+          <div className="flex items-center gap-3">
+            <div className="h-8 w-8 bg-slate-200 rounded-lg animate-pulse" />
+            <div className="space-y-1.5">
+              <div className="h-4.5 w-48 bg-slate-200 rounded animate-pulse" />
+              <div className="h-3 w-36 bg-slate-100 rounded animate-pulse" />
+            </div>
+          </div>
+          <div className="h-8 w-28 bg-brand-primary/20 rounded-lg animate-pulse" />
+        </div>
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+          <div className="h-72 bg-white border border-slate-300/90 rounded-xl animate-pulse" />
+          <div className="lg:col-span-2 space-y-5">
+            <div className="h-36 bg-white border border-slate-300/90 rounded-xl animate-pulse" />
+            <div className="h-32 bg-white border border-slate-300/90 rounded-xl animate-pulse" />
+          </div>
+        </div>
+      </div>
+    );
   }
 
   if (!branch) {
@@ -48,29 +68,29 @@ export default function ViewBranchPage() {
   return (
     <div className="w-full pb-8 space-y-5">
       {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between bg-white p-4 rounded-xl shadow-sm border border-slate-100 gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between bg-white px-5 py-2.5 rounded-xl shadow-none border border-slate-300/90 gap-3">
         <div className="flex items-center gap-3">
           <Button
             type="button"
             onClick={() => router.push('/admin/branches')}
             variant="outline"
-            className="h-9 w-9 p-0 rounded-lg shrink-0 text-slate-600 hover:text-brand-primary hover:bg-brand-primary/10 transition-colors"
+            className="h-8 w-8 p-0 rounded-lg border-slate-300/80 shrink-0 text-slate-600 hover:text-brand-primary hover:bg-brand-primary/10 transition-colors"
             title="Go Back"
           >
             <ArrowLeft className="w-4 h-4" />
           </Button>
-          <div className="w-10 h-10 rounded-xl bg-brand-primary/10 text-brand-primary flex items-center justify-center font-bold">
-            <Building2 className="w-5 h-5" />
+          <div className="w-9 h-9 rounded-lg bg-brand-primary/10 text-brand-primary flex items-center justify-center font-bold">
+            <Building2 className="w-4 h-4" />
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="text-lg md:text-xl font-bold text-slate-900">{branch.name}</h1>
-              <span className="text-xs bg-brand-primary/10 text-brand-primary px-2 py-0.5 rounded-md font-mono font-bold uppercase tracking-wider">
+              <h1 className="text-sm sm:text-base font-semibold text-slate-800">{branch.name}</h1>
+              <span className="text-[11px] bg-brand-primary/10 text-brand-primary px-2 py-0.5 rounded-md font-mono font-semibold uppercase tracking-wider">
                 {branch.code}
               </span>
             </div>
-            <p className="text-xs text-slate-500 mt-0.5">
-              {branch.city ? `${branch.city}, ` : ''}{branch.state} — Branch Details & Configuration
+            <p className="text-[11px] text-slate-500 mt-0.5">
+              {branch.city ? `${branch.city}, ` : ''}{branch.state} — Branch Details &amp; Configuration
             </p>
           </div>
         </div>
@@ -78,18 +98,18 @@ export default function ViewBranchPage() {
           <Link href={`/admin/branches/${id}/edit`}>
             <Button 
               type="button" 
-              className="h-9 px-4 rounded-lg bg-brand-primary hover:bg-brand-primary-dark text-white text-sm font-semibold flex items-center gap-2 shadow-sm"
+              className="h-8 px-3.5 rounded-lg bg-brand-primary hover:bg-brand-primary-dark text-white text-xs font-semibold flex items-center gap-1.5 shadow-none"
             >
-              <Edit2 className="w-4 h-4" /> Edit Branch
+              <Edit2 className="w-3.5 h-3.5" /> Edit Branch
             </Button>
           </Link>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
         {/* Left Side: Basic & Location Info */}
-        <Card className="border border-slate-100 shadow-sm rounded-xl overflow-hidden lg:col-span-1 bg-white">
-          <CardHeader className="bg-slate-50 border-b border-slate-100 py-3 px-4">
+        <Card className="border border-slate-300/90 shadow-none rounded-xl overflow-hidden lg:col-span-1 bg-white py-0 gap-0">
+          <CardHeader className="bg-slate-50/80 border-b border-slate-200 py-2.5 px-4">
             <CardTitle className="text-xs font-semibold text-slate-700 uppercase tracking-wide flex items-center justify-between">
               <span>Basic & Location Info</span>
             </CardTitle>
@@ -150,9 +170,9 @@ export default function ViewBranchPage() {
         </Card>
 
         {/* Right Side: Operational & Financial Configuration */}
-        <div className="lg:col-span-2 space-y-6">
-          <Card className="border border-slate-100 shadow-sm rounded-xl overflow-hidden bg-white">
-            <CardHeader className="bg-slate-50 border-b border-slate-100 py-3 px-4">
+        <div className="lg:col-span-2 space-y-5">
+          <Card className="border border-slate-300/90 shadow-none rounded-xl overflow-hidden bg-white py-0 gap-0">
+            <CardHeader className="bg-slate-50/80 border-b border-slate-200 py-2.5 px-4">
               <CardTitle className="text-xs font-semibold text-slate-700 uppercase tracking-wide">
                 Operational Configuration
               </CardTitle>
@@ -198,8 +218,8 @@ export default function ViewBranchPage() {
             </CardContent>
           </Card>
 
-          <Card className="border border-slate-100 shadow-sm rounded-xl overflow-hidden bg-white">
-            <CardHeader className="bg-slate-50 border-b border-slate-100 py-3 px-4">
+          <Card className="border border-slate-300/90 shadow-none rounded-xl overflow-hidden bg-white py-0 gap-0">
+            <CardHeader className="bg-slate-50/80 border-b border-slate-200 py-2.5 px-4">
               <CardTitle className="text-xs font-semibold text-slate-700 uppercase tracking-wide">
                 Financial Rates & Commissions
               </CardTitle>

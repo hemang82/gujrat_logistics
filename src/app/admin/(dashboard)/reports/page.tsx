@@ -110,22 +110,22 @@ export default function ReportsHubPage() {
   return (
     <div className="w-full pb-8 space-y-5">
       {/* Top Header Card */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center bg-white px-5 py-4 rounded-xl shadow-xs border border-gray-100 gap-3">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center bg-white px-5 py-2.5 rounded-xl shadow-none border border-slate-300/90 gap-3">
         <div>
           <div className="flex items-center gap-2">
-            <span className="w-1.5 h-5 bg-brand-primary rounded-full inline-block"></span>
-            <h1 className="text-lg sm:text-xl font-extrabold text-gray-800 tracking-tight">
-              Reports & Business Intelligence Hub
+            <span className="w-1 h-4 bg-brand-primary rounded-full inline-block"></span>
+            <h1 className="text-sm sm:text-base font-semibold text-slate-800 tracking-tight">
+              Reports &amp; Business Intelligence Hub
             </h1>
           </div>
-          <p className="text-xs text-gray-500 pl-3.5 mt-0.5">
+          <p className="text-[11px] text-slate-500 pl-3 mt-0.5">
             Centralized analytics, financial audit registers, and operational dispatch ledgers
           </p>
         </div>
 
-        <div className="flex items-center gap-2 text-xs font-semibold text-gray-500 bg-gray-50 px-3 py-1.5 rounded-lg border border-gray-200">
+        <div className="flex items-center gap-2 text-xs font-medium text-slate-500 bg-slate-50 px-3 py-1 rounded-lg border border-slate-200">
           <span>Active Role:</span>
-          <span className="font-bold text-brand-primary uppercase">{user?.role || 'User'}</span>
+          <span className="font-semibold text-brand-primary uppercase">{user?.role || 'User'}</span>
         </div>
       </div>
 
@@ -136,14 +136,14 @@ export default function ReportsHubPage() {
             key={item.href}
             href={item.href}
             prefetch={true}
-            className="group bg-white rounded-xl p-4 border border-gray-100 shadow-xs hover:shadow-md hover:border-brand-primary/40 transition-all flex flex-col justify-between"
+            className="group bg-white rounded-xl p-4 border border-slate-300/90 shadow-none hover:border-brand-primary transition-all flex flex-col justify-between"
           >
             <div>
               <div className="flex items-center justify-between mb-3">
                 <div className={`w-11 h-11 rounded-lg ${item.colorBg} ${item.colorBorder} border flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform`}>
                   {item.icon}
                 </div>
-                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider ${item.badgeColor}`}>
+                <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-md ${item.badgeColor}`}>
                   {item.badge}
                 </span>
               </div>

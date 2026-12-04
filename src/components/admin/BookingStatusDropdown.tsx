@@ -10,39 +10,26 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { getStatusConfig, StatusBadge, STATUS_STYLE_MAP } from '@/components/admin/StatusBadge';
 
-const STATUS_CONFIG: Record<string, { label: string; badgeClass: string; dotClass: string }> = {
-  pending: {
-    label: 'Pending',
-    badgeClass: 'bg-yellow-50 text-yellow-700 border-yellow-200/90 hover:bg-yellow-100/70',
-    dotClass: 'bg-yellow-500'
-  },
-  in_transit: {
-    label: 'In Transit',
-    badgeClass: 'bg-blue-50 text-brand-info border-blue-200/90 hover:bg-blue-100/70',
-    dotClass: 'bg-brand-info'
-  },
-  out_for_delivery: {
-    label: 'Out for Delivery',
-    badgeClass: 'bg-purple-50 text-purple-700 border-purple-200/90 hover:bg-purple-100/70',
-    dotClass: 'bg-purple-500'
-  },
-  delivered: {
-    label: 'Delivered',
-    badgeClass: 'bg-green-50 text-brand-success border-green-200/90 hover:bg-green-100/70',
-    dotClass: 'bg-brand-success'
-  },
-  cancelled: {
-    label: 'Cancelled',
-    badgeClass: 'bg-red-50 text-red-600 border-red-200/90 hover:bg-red-100/70',
-    dotClass: 'bg-red-500'
-  }
-};
+const BOOKING_STATUS_KEYS = ['pending', 'in_transit', 'out_for_delivery', 'delivered', 'cancelled'];
 
-export default function BookingStatusDropdown({ bookingId, currentStatus }: { bookingId: string, currentStatus: string }) {
+export default function BookingStatusDropdown({
+  bookingId,
+  currentStatus,
+  disabled = false,
+}: {
+  bookingId: string;
+  currentStatus: string;
+  disabled?: boolean;
+}) {
   const router = useRouter();
   const [status, setStatus] = useState(currentStatus || 'pending');
   const [isLoading, setIsLoading] = useState(false);
+
+  if (disabled) {
+    return <StatusBadge status={status} />;
+  }
 
   const handleStatusChange = async (newStatus: string) => {
     setStatus(newStatus);
@@ -67,11 +54,7 @@ export default function BookingStatusDropdown({ bookingId, currentStatus }: { bo
     }
   };
 
-  const currentConfig = STATUS_CONFIG[status] || {
-    label: status,
-    badgeClass: 'bg-gray-50 text-gray-700 border-gray-200',
-    dotClass: 'bg-gray-400'
-  };
+  const currentConfig = getStatusConfig(status);
 
   return (
     <Select
@@ -85,26 +68,29 @@ export default function BookingStatusDropdown({ bookingId, currentStatus }: { bo
     >
       <SelectTrigger
         size="sm"
-        className={`h-7 px-3 rounded-full text-xs font-bold capitalize border cursor-pointer shadow-2xs min-w-[140px] max-w-[160px] justify-between gap-2 transition-all ${
+        className={`!h-6 px-2.5 rounded-md text-[11px] font-medium tracking-tight border cursor-pointer shadow-none w-auto justify-between gap-1.5 hover:brightness-[0.97] transition-all ${
           currentConfig.badgeClass
         } ${isLoading ? 'opacity-50 pointer-events-none' : ''}`}
       >
-        <div className="flex items-center gap-2 truncate">
-          <span className={`w-2 h-2 rounded-full shrink-0 my-auto ${currentConfig.dotClass}`} />
-          <span className="font-bold text-xs leading-none">{currentConfig.label}</span>
+        <div className="flex items-center gap-1.5 whitespace-nowrap">
+          <span className={`w-1.5 h-1.5 rounded-full shrink-0 my-auto ${currentConfig.dotClass}`} />
+          <span className="font-medium text-[11px] leading-none">{currentConfig.label}</span>
         </div>
       </SelectTrigger>
-      <SelectContent className="min-w-[170px] p-1.5 bg-white border border-slate-200/90 shadow-2xl rounded-xl ring-1 ring-black/5 z-[9999] space-y-0.5">
-        {Object.entries(STATUS_CONFIG).map(([key, config]) => (
-          <SelectItem
-            key={key}
-            value={key}
-            className="flex items-center gap-2.5 pl-2.5 pr-8 py-2 text-xs font-semibold rounded-lg cursor-pointer hover:bg-slate-50 transition-colors"
-          >
-            <span className={`w-2 h-2 rounded-full shrink-0 my-auto ${config.dotClass}`} />
-            <span className="text-slate-800 font-semibold leading-none">{config.label}</span>
-          </SelectItem>
-        ))}
+      <SelectContent className="min-w-[165px] p-1 bg-white border border-slate-200/90 shadow-lg rounded-lg z-[9999] space-y-0.5">
+        {BOOKING_STATUS_KEYS.map((key) => {
+          const config = STATUS_STYLE_MAP[key];
+          return (
+            <SelectItem
+              key={key}
+              value={key}
+              className="flex items-center gap-2 pl-2.5 pr-8 py-1.5 text-xs font-medium rounded-md cursor-pointer hover:bg-slate-50 transition-colors"
+            >
+              <span className={`w-1.5 h-1.5 rounded-full shrink-0 my-auto ${config.dotClass}`} />
+              <span className="text-slate-700 font-medium leading-none">{config.label}</span>
+            </SelectItem>
+          );
+        })}
       </SelectContent>
     </Select>
   );

@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { Card } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
 import { format } from 'date-fns';
 import { Clock, CheckCircle2, XCircle, RefreshCcw, Database, Building2 } from 'lucide-react';
 
@@ -108,55 +109,60 @@ export default function ApiLogsPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900 tracking-tight">API Usage Logs</h1>
-          <p className="text-sm text-gray-500 mt-1">Monitor E-Way bill API fetches and system token requests.</p>
+    <div className="space-y-4 pb-8">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border border-slate-300/90 bg-white px-5 py-2.5 rounded-xl">
+        <div className="flex items-center gap-3">
+          <div className="h-8 w-8 rounded-lg bg-brand-primary/10 flex items-center justify-center shrink-0">
+            <Database className="w-4 h-4 text-brand-primary" />
+          </div>
+          <div>
+            <h1 className="text-lg font-bold text-slate-900 tracking-tight leading-tight">API Usage Logs</h1>
+            <p className="text-xs text-slate-500">Monitor E-Way bill API fetches and system token requests.</p>
+          </div>
         </div>
       </div>
 
-      <Card className="p-4 bg-white border-gray-200">
-        <form onSubmit={handleSearch} className="flex flex-col md:flex-row gap-4 items-end">
+      <Card className="p-3.5 bg-white border border-slate-300/90 shadow-none rounded-xl">
+        <form onSubmit={handleSearch} className="flex flex-col md:flex-row gap-3 items-end">
           <div className="flex-1 w-full">
-            <label className="block text-xs font-medium text-gray-700 mb-1">Search User or Bill No.</label>
+            <label className="block text-xs font-medium text-slate-700 mb-1">Search User or Bill No.</label>
             <input 
               type="text" 
               placeholder="Search..." 
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary outline-none"
+              className="w-full h-8 px-3 border border-slate-300/90 rounded-[6px] text-xs focus:ring-1 focus:ring-brand-primary/40 focus:border-brand-primary outline-none"
             />
           </div>
-          <div className="w-full md:w-48">
-            <label className="block text-xs font-medium text-gray-700 mb-1">From Date</label>
+          <div className="w-full md:w-44">
+            <label className="block text-xs font-medium text-slate-700 mb-1">From Date</label>
             <DatePicker 
               value={startDate}
               onChange={(d) => setStartDate(d)}
               placeholder="Select start date"
-              className="w-full font-normal font-sans text-gray-700"
+              className="w-full h-8 font-normal font-sans text-slate-700"
             />
           </div>
-          <div className="w-full md:w-48">
-            <label className="block text-xs font-medium text-gray-700 mb-1">To Date</label>
+          <div className="w-full md:w-44">
+            <label className="block text-xs font-medium text-slate-700 mb-1">To Date</label>
             <DatePicker 
               value={endDate}
               onChange={(d) => setEndDate(d)}
               placeholder="Select end date"
-              className="w-full font-normal font-sans text-gray-700"
+              className="w-full h-8 font-normal font-sans text-slate-700"
             />
           </div>
           <button 
             type="submit"
             disabled={loading}
-            className="flex-shrink-0 px-4 py-2 bg-brand-primary text-white rounded-md text-sm font-medium hover:bg-brand-primary/90 transition-colors disabled:opacity-50"
+            className="flex-shrink-0 h-8 px-3.5 bg-brand-primary text-white rounded-[6px] text-xs font-medium hover:bg-brand-primary/90 transition-colors disabled:opacity-50"
           >
             Apply Filters
           </button>
           <button 
             type="button"
             onClick={() => { setSearch(''); setStartDate(''); setEndDate(''); setPage(1); }}
-            className="flex-shrink-0 px-4 py-2 bg-gray-100 text-gray-700 rounded-md text-sm font-medium hover:bg-gray-200 transition-colors"
+            className="flex-shrink-0 h-8 px-3.5 bg-slate-100 text-slate-700 rounded-[6px] text-xs font-medium hover:bg-slate-200 transition-colors"
           >
             Clear
           </button>
@@ -164,38 +170,45 @@ export default function ApiLogsPage() {
       </Card>
 
       {error ? (
-        <Card className="p-6 bg-red-50 border-red-100">
+        <Card className="p-6 bg-red-50 border-red-200 shadow-none rounded-xl">
           <p className="text-red-600 text-sm font-medium">{error}</p>
         </Card>
       ) : (
-        <Card className="overflow-hidden border-gray-200 shadow-sm flex flex-col">
+        <Card className="overflow-hidden border border-slate-300/90 shadow-none rounded-xl flex flex-col bg-white">
           <div className="overflow-x-auto">
             <table className="w-full text-sm text-left">
-              <thead className="bg-gray-50/50 border-b border-gray-100 text-slate-700 font-semibold uppercase font-semibold">
-                <tr>
-                  <th className="px-6 py-4">Date & Time</th>
-                  <th className="px-6 py-4">User / System</th>
-                  <th className="px-6 py-4">API Type</th>
-                  <th className="px-6 py-4">Searched Data</th>
-                  <th className="px-6 py-4">Status</th>
+              <thead className="bg-brand-primary/[0.06] border-b border-slate-300/80 text-slate-700 text-xs font-semibold uppercase tracking-wider">
+                <tr className="divide-x divide-slate-300/60">
+                  <th className="px-4 py-3">Date & Time</th>
+                  <th className="px-4 py-3">User / System</th>
+                  <th className="px-4 py-3">API Type</th>
+                  <th className="px-4 py-3">Searched Data</th>
+                  <th className="px-4 py-3">Status</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-100">
+              <tbody className="divide-y divide-slate-200/80">
                 {loading ? (
-                  <tr>
-                    <td colSpan={5} className="px-6 py-12 text-center text-gray-500">
-                      Loading API logs...
-                    </td>
-                  </tr>
+                  Array.from({ length: 6 }).map((_, idx) => (
+                    <tr key={idx} className="divide-x divide-slate-200/70">
+                      <td className="px-4 py-3.5"><Skeleton className="h-4 w-36" /></td>
+                      <td className="px-4 py-3.5 space-y-1.5">
+                        <Skeleton className="h-4 w-32" />
+                        <Skeleton className="h-3 w-24" />
+                      </td>
+                      <td className="px-4 py-3.5"><Skeleton className="h-5 w-24 rounded-md" /></td>
+                      <td className="px-4 py-3.5"><Skeleton className="h-4 w-32" /></td>
+                      <td className="px-4 py-3.5"><Skeleton className="h-5 w-20 rounded-full" /></td>
+                    </tr>
+                  ))
                 ) : logs.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="px-6 py-12 text-center text-gray-500">
+                    <td colSpan={5} className="px-6 py-12 text-center text-slate-500">
                       No API logs found for the selected filters.
                     </td>
                   </tr>
                 ) : (
                   logs.map((log) => (
-                    <tr key={log._id} className="hover:bg-gray-50/50 transition-colors">
+                    <tr key={log._id} className="hover:bg-slate-50/80 transition-colors divide-x divide-slate-200/70">
                       <td className="px-6 py-4 whitespace-nowrap">
                         <div className="flex items-center gap-2 text-gray-900">
                           <Clock className="w-4 h-4 text-gray-400" />

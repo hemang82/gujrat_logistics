@@ -81,8 +81,11 @@ export default async function AdminLayout({
     redirect(redirectUrl);
   }
 
+  // Ensure user object is a plain JavaScript object without null prototype or class instances
+  const plainUser = session?.user ? JSON.parse(JSON.stringify(session.user)) : null;
+
   return (
-    <AdminLayoutWrapper user={session?.user}>
+    <AdminLayoutWrapper user={plainUser}>
       {children}
     </AdminLayoutWrapper>
   );

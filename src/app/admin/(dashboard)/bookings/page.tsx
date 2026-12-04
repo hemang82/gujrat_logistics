@@ -18,6 +18,7 @@ import Branch from '@/models/Branch';
 import User from '@/models/User';
 import Challan from '@/models/Challan';
 import { formatDate } from '@/lib/dateUtils';
+import { formatCurrency } from '@/lib/currencyUtils';
 
 export const dynamic = 'force-dynamic';
 
@@ -189,109 +190,131 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
   const canCreate = !isLogisticAdmin && canAddBooking;
 
   return (
-    <div className="w-full pb-8 space-y-4">
-      {/* Top Title Bar - Slim & Optimized, Synced with Challans */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center bg-white px-4 py-2.5 rounded-xl shadow-xs border border-gray-100 gap-3">
-        <div>
-          <h1 className="text-base sm:text-lg font-extrabold text-gray-800 tracking-tight">Bookings & LR</h1>
-          <p className="text-[11px] text-gray-500">Manage Lorry Receipts (LR) and track parcels</p>
-        </div>
-        <div className="flex items-center gap-2 w-full sm:w-auto print:hidden">
-          <ExportBookings search={search} date={dateStr} branch={filterBranch} />
+    <div className="w-full pb-6">
+      <Card className="border border-slate-300/90 shadow-none rounded-xl bg-white overflow-visible py-0 gap-0">
+        {/* Line 1: Unified Title & Primary Actions */}
+        <div className="flex flex-row justify-between items-center px-5 py-2.5 border-b border-slate-200 bg-white rounded-t-xl gap-3">
+          <div className="min-w-0">
+            <h1 className="text-sm sm:text-base font-semibold text-slate-800 tracking-tight leading-tight truncate">Bookings & LR</h1>
+            <p className="text-[11px] text-slate-500 font-normal leading-tight mt-0.5 truncate">Manage Lorry Receipts &amp; track parcels</p>
+          </div>
+          <div className="flex items-center gap-2 shrink-0 print:hidden">
+            <ExportBookings search={search} date={dateStr} branch={filterBranch} />
 
-          {canCreate && (
-            <div className="flex items-center gap-2 w-full sm:w-auto">
-              <Link href="/admin/bookings/new" className="w-full sm:w-auto">
-                <Button className="bg-brand-primary hover:bg-brand-primary-dark text-white h-9 px-4 rounded-lg text-xs font-bold shadow-2xs flex items-center justify-center gap-1.5 transition-all">
-                  <Plus className="w-4 h-4" />
-                  Create LR
-                </Button>
-              </Link>
-              <Link href="/admin/bookings/new?type=manual" className="w-full sm:w-auto">
-                <Button variant="outline" className="bg-brand-primary/5 hover:bg-brand-primary/10 text-brand-primary border border-brand-primary/20 h-9 px-3.5 rounded-lg text-xs font-bold shadow-2xs flex items-center justify-center gap-1.5 transition-all">
-                  <Plus className="w-4 h-4" />
-                  Manual
-                </Button>
-              </Link>
-            </div>
-          )}
+            {canCreate && (
+              <>
+                <Link href="/admin/bookings/new">
+                  <Button className="bg-brand-primary hover:bg-brand-primary-dark text-white h-9 px-3.5 rounded-lg text-xs font-semibold shadow-none flex items-center justify-center gap-1.5 transition-all">
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Create LR</span>
+                  </Button>
+                </Link>
+                <Link href="/admin/bookings/new?type=manual">
+                  <Button variant="outline" className="bg-brand-primary/5 hover:bg-brand-primary/10 text-brand-primary border border-brand-primary/20 h-9 px-3 rounded-lg text-xs font-semibold shadow-none flex items-center justify-center gap-1 transition-all">
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Manual</span>
+                  </Button>
+                </Link>
+              </>
+            )}
+          </div>
         </div>
-      </div>
 
-      <Card className="border-none shadow-xs rounded-xl bg-white overflow-visible">
-        <div className="border-b border-gray-100 px-4 py-2.5">
-          <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-2.5">
-            <h2 className="text-sm font-bold text-slate-800">Recent Bookings</h2>
+        {/* Line 2: Slim Filter Strip (No redundant 'Recent Bookings' title) */}
+        <div className="border-b border-slate-200 px-5 py-2 bg-slate-50/70">
+          <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-2">
+            <span className="text-xs font-medium text-slate-500 hidden lg:inline-block">
+              Showing <span className="font-semibold text-slate-700">{bookings.length}</span> of <span className="font-semibold text-slate-700">{totalBookings}</span> LRs
+            </span>
             <BookingsFilter branches={branches} />
           </div>
         </div>
-        <CardContent className="p-0">
-          {/* Desktop View: Table */}
+        <CardContent className="p-0 rounded-b-xl overflow-hidden">
+          {/* Desktop View: High-Density Balanced Table */}
           <div className="overflow-x-auto hidden md:block">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="bg-gray-50/50 text-gray-500 text-sm border-b border-gray-100 whitespace-nowrap">
-                  <th className="font-semibold p-3 w-20 whitespace-nowrap text-center">Sr.</th>
-                  <th className="font-semibold p-3">LR Number</th>
-                  <th className="font-semibold p-3">Date</th>
-                  <th className="font-semibold p-3">Consignor (Sender)</th>
-                  <th className="font-semibold p-3">Consignee (Receiver)</th>
-                  <th className="font-semibold p-3">Route (Origin ➔ Destination)</th>
-                  <th className="font-semibold p-3 text-center">Status</th>
-                  <th className="font-semibold p-3 text-right pr-8">Amount</th>
-                  <th className="font-semibold p-3 text-center w-48">Actions</th>
+                <tr className="bg-brand-primary/[0.06] text-slate-800 text-[11px] font-semibold uppercase tracking-wider border-b border-brand-primary/20 divide-x divide-brand-primary/15 whitespace-nowrap">
+                  <th className="py-2.5 px-3.5 w-14 text-center">Sr.</th>
+                  <th className="py-2.5 px-3.5">LR Number</th>
+                  <th className="py-2.5 px-3.5">Date</th>
+                  <th className="py-2.5 px-3.5">Consignor (Sender)</th>
+                  <th className="py-2.5 px-3.5">Consignee (Receiver)</th>
+                  <th className="py-2.5 px-3.5">Route</th>
+                  <th className="py-2.5 px-3.5 text-right pr-5">Amount</th>
+                  <th className="py-2.5 px-3.5 text-center">Status</th>
+                  <th className="py-2.5 px-3.5 text-left w-40">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-50">
+              <tbody className="divide-y divide-slate-200/80 text-[13px]">
                 {bookings.length === 0 ? (
                   <tr>
-                    <td colSpan={9} className="p-8 text-center text-gray-500">
+                    <td colSpan={9} className="p-8 text-center text-slate-500">
                       <div className="flex flex-col items-center justify-center">
-                        <FileText className="w-12 h-12 text-gray-300 mb-3" />
+                        <FileText className="w-12 h-12 text-slate-300 mb-3" />
                         {isLogisticAdmin && !filterBranch ? (
-                          <p>Please select a Booking Branch to view LRs.</p>
+                          <p className="font-medium">Please select a Booking Branch to view LRs.</p>
                         ) : (
-                          <p>No bookings found. Create a new LR to get started.</p>
+                          <p className="font-medium">No bookings found. Create a new LR to get started.</p>
                         )}
                       </div>
                     </td>
                   </tr>
                 ) : (
                   bookings.map((booking: any, index: number) => (
-                    <tr key={booking._id.toString()} className="hover:bg-gray-50/50 transition-colors whitespace-nowrap">
-                      <td className="p-3 text-sm text-gray-500 font-medium text-center">
+                    <tr key={booking._id.toString()} className="odd:bg-white even:bg-slate-50/40 hover:bg-emerald-50/40 transition-colors divide-x divide-slate-200/60 whitespace-nowrap">
+                      <td className="py-2.5 px-3.5 text-xs text-slate-600 font-medium text-center tabular-nums">
                         {(page - 1) * limit + index + 1}
                       </td>
-                      <td className="p-3 font-bold text-brand-primary">LR-{booking.lrNumber}</td>
-                      <td className="p-3 text-sm text-gray-600">
+                      <td className="py-2.5 px-3.5">
+                        <Link 
+                          href={`/admin/bookings/${booking._id}`}
+                          className="font-semibold text-brand-primary hover:text-emerald-800 hover:underline inline-block"
+                          title="View LR Details"
+                        >
+                          LR-{booking.lrNumber}
+                        </Link>
+                      </td>
+                      <td className="py-2.5 px-3.5 text-slate-700 font-medium tabular-nums">
                         {formatDate(booking.bookingDate)}
                       </td>
-                      <td className="p-3 text-sm font-medium text-brand-text-primary max-w-[200px] truncate" title={booking.consignor?.name}>
-                        {booking.consignor?.name || <span className="text-gray-300 font-normal">N/A</span>}
+                      <td className="py-2.5 px-3.5 font-medium text-slate-900 max-w-[190px] truncate" title={booking.consignor?.name}>
+                        {booking.consignor?.name || <span className="text-slate-400 font-normal">N/A</span>}
                       </td>
-                      <td className="p-3 text-sm font-medium text-gray-700 max-w-[200px] truncate" title={booking.consignee?.name}>
-                        {booking.consignee?.name || <span className="text-gray-300 font-normal">N/A</span>}
+                      <td className="py-2.5 px-3.5 font-medium text-slate-800 max-w-[190px] truncate" title={booking.consignee?.name}>
+                        {booking.consignee?.name || <span className="text-slate-400 font-normal">N/A</span>}
                       </td>
-                      <td className="p-3 text-sm text-gray-600">
-                        {booking.bookingBranch?.name || booking.branch?.name || <span className="text-gray-300 font-normal">N/A</span>}
-                        <span className="mx-2 text-gray-400">➔</span>
-                        {booking.destinationBranch?.name || booking.deliveryLocation || <span className="text-gray-300 font-normal">N/A</span>}
+                      <td className="py-2.5 px-3.5 text-slate-700 font-medium capitalize">
+                        {booking.bookingBranch?.name || booking.branch?.name || <span className="text-slate-400 font-normal">N/A</span>}
+                        <span className="mx-1.5 text-slate-400">➔</span>
+                        {booking.destinationBranch?.name || booking.deliveryLocation || <span className="text-slate-400 font-normal">N/A</span>}
                       </td>
-                      <td className="p-3">
+                      <td className="py-2.5 px-3.5 text-[13px] font-semibold text-slate-900 text-right pr-5 tabular-nums">
+                        {formatCurrency(booking.charges?.totalAmount)}
+                      </td>
+                      <td className="py-2 px-3.5">
                         <div className="flex justify-center">
-                          <BookingStatusDropdown bookingId={booking._id.toString()} currentStatus={booking.status || 'pending'} />
+                          <BookingStatusDropdown
+                            bookingId={booking._id.toString()}
+                            currentStatus={booking.status || 'pending'}
+                            disabled={
+                              !canEditBooking ||
+                              assignedBookingIds.has(booking._id.toString()) ||
+                              booking.status === 'delivered' ||
+                              booking.status === 'cancelled'
+                            }
+                          />
                         </div>
                       </td>
-                      <td className="p-3 text-sm font-bold text-brand-text-primary text-right pr-8">
-                        ₹{booking.charges?.totalAmount || 0}
-                      </td>
-                      <td className="p-3 text-center w-48">
-                        <div className="flex justify-center gap-3">
+                      <td className="py-2 px-3.5 text-left w-40">
+                        <div className="flex justify-start gap-1.5">
                           <ListActions
                             id={booking._id.toString()}
                             moduleName="bookings"
                             viewUrl={`/admin/bookings/${booking._id}`}
                             editUrl={`/admin/bookings/${booking._id}/edit`}
+                            duplicateUrl={canAddBooking ? `/admin/bookings/new?duplicateId=${booking._id}` : undefined}
+                            duplicateTitle="Repeat / Duplicate LR"
                             printUrl={`/admin/bookings/${booking._id}/print?print=true`}
                             hideEdit={!canEditBooking || assignedBookingIds.has(booking._id.toString())}
                             hideDelete={!canDeleteBooking || assignedBookingIds.has(booking._id.toString())}
@@ -336,8 +359,8 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
                         {formatDate(booking.bookingDate)}
                       </span>
                     </div>
-                    <div className="font-bold text-brand-primary text-xs bg-brand-primary/5 px-2 py-0.5 rounded-md">
-                      ₹{booking.charges?.totalAmount || 0}
+                    <div className="font-semibold text-brand-primary text-xs bg-brand-primary/5 px-2 py-0.5 rounded-md tabular-nums">
+                      {formatCurrency(booking.charges?.totalAmount)}
                     </div>
                   </div>
 
@@ -377,6 +400,9 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
                         viewUrl={`/admin/bookings/${booking._id}`}
                         editUrl={`/admin/bookings/${booking._id}/edit`}
                         printUrl={`/admin/bookings/${booking._id}/print?print=true`}
+                        duplicateUrl={canAddBooking ? `/admin/bookings/new?duplicateId=${booking._id}` : undefined}
+                        duplicateTitle="Repeat / Duplicate LR"
+                        printInNewTab={false}
                         hideEdit={!canEditBooking || assignedBookingIds.has(booking._id.toString())}
                         hideDelete={!canDeleteBooking || assignedBookingIds.has(booking._id.toString())}
                         whatsappPhone={booking.consignor?.phone}

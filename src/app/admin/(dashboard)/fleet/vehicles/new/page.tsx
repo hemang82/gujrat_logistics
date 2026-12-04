@@ -8,7 +8,7 @@ import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { DatePicker } from '@/components/ui/date-picker';
 import { ThemeSelect } from '@/components/ui/theme-select';
-import { Truck, FileText, UserCircle } from 'lucide-react';
+import { Truck, FileText, UserCircle, ArrowLeft } from 'lucide-react';
 import { toast } from 'sonner';
 import { useUserStore } from '@/store/useUserStore';
 
@@ -180,198 +180,207 @@ export default function NewVehiclePage() {
   const ErrorText = ({ field }: { field: string }) => errors[field] ? <p className="text-red-500 text-xs mt-1 font-medium">{errors[field]}</p> : null;
 
   return (
-    <div className="w-full pb-10">
-      <div className="mb-8 flex justify-between items-center bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
-        <div>
-          <h1 className="text-2xl md:text-3xl font-bold text-brand-text-primary">Add New Vehicle</h1>
-          <p className="text-brand-text-secondary mt-1">Register a new vehicle in the fleet.</p>
+    <div className="w-full pb-8 space-y-4">
+      <div className="flex justify-between items-center bg-white px-5 py-2.5 rounded-xl shadow-none border border-slate-300/90 gap-3">
+        <div className="flex items-center gap-3">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => router.back()}
+            className="h-8 w-8 p-0 rounded-lg border-slate-300/80 shrink-0 text-slate-600 hover:text-brand-primary"
+            title="Back"
+          >
+            <ArrowLeft className="w-4 h-4" />
+          </Button>
+          <div>
+            <h1 className="text-sm sm:text-base font-semibold text-slate-800 tracking-tight leading-tight">Add New Vehicle</h1>
+            <p className="text-[11px] text-slate-500 mt-0.5">Register a new vehicle in the fleet</p>
+          </div>
         </div>
-        <Button variant="outline" onClick={() => router.back()} className="h-12 px-6 rounded-xl border-gray-200 hover:bg-gray-50 font-medium">
-          Cancel
-        </Button>
       </div>
 
-      <form onSubmit={handleSubmit} noValidate className="space-y-6">
-        
-        {/* Core Details */}
-        <Card className="border border-gray-100 shadow-sm rounded-2xl overflow-visible">
-          <CardHeader className="bg-gray-50 border-b border-gray-100 py-4 rounded-t-2xl">
-            <CardTitle className="text-lg text-brand-text-primary flex items-center gap-2">
-              <span className="flex items-center justify-center w-6 h-6 rounded-full bg-brand-primary/10 text-brand-primary text-sm">1</span>
-              Vehicle Core Details
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="p-6">
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {(user?.role === 'logistic' || user?.role === 'superadmin') && (
-                <div className="space-y-2 relative">
-                  <Label className="text-gray-600 font-medium">Assign Branch <span className="text-red-500">*</span></Label>
-                  <div className="relative">
-                    {branchSearch && filteredBranches.length > 0 && filteredBranches[0].name.toLowerCase().startsWith(branchSearch.toLowerCase()) && (
-                      <div className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-sm text-gray-400 select-none font-medium z-0 pl-[1px]">
-                        <span className="opacity-0">{filteredBranches[0].name.slice(0, branchSearch.length)}</span>
-                        <span>{filteredBranches[0].name.slice(branchSearch.length)}</span>
-                      </div>
-                    )}
-                    <Input
-                      value={branchSearch}
-                      onChange={(e) => handleBranchSearchChange(e.target.value)}
-                      onFocus={() => setShowBranchDropdown(true)}
-                      onBlur={() => setTimeout(() => setShowBranchDropdown(false), 250)}
-                      onKeyDown={handleBranchKeyDown}
-                      placeholder="Search Branch..."
-                      className="h-12 text-sm rounded-xl relative z-10 bg-transparent border-gray-200 focus-visible:border-brand-primary focus-visible:ring-brand-primary transition-all shadow-sm"
-                    />
-                    {showBranchDropdown && filteredBranches.length > 0 && (
-                      <div className="absolute z-50 left-0 right-0 mt-1 w-full bg-white rounded-xl border border-gray-200 p-1.5 shadow-lg max-h-56 overflow-y-auto">
-                        {filteredBranches.map((suggestion, index) => (
-                          <div
-                            key={suggestion._id}
-                            onMouseDown={() => {
-                              setFormData(prev => ({ ...prev, branch: suggestion._id }));
-                              setBranchSearch(suggestion.name);
-                              setShowBranchDropdown(false);
-                              setBranchHighlightIndex(-1);
-                            }}
-                            className={`flex flex-col px-3 py-2.5 text-sm font-bold rounded-lg cursor-pointer transition-colors ${index === branchHighlightIndex
-                                ? 'bg-brand-primary/10 text-brand-primary'
-                                : 'hover:bg-gray-50 text-gray-800'
-                              }`}
-                          >
-                            <span className="font-bold">{suggestion.name}</span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
+      <form
+        onSubmit={handleSubmit}
+        noValidate
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            const target = e.target as HTMLElement;
+            if (target.tagName !== 'TEXTAREA' && (target as HTMLButtonElement).type !== 'submit') {
+              e.preventDefault();
+            }
+          }
+        }}
+      >
+        <Card className="border border-slate-300/90 shadow-none rounded-xl overflow-visible bg-white py-0 gap-0">
+          <CardContent className="p-5 space-y-6">
+            {/* Section 1: Core Details */}
+            <div className="space-y-3.5">
+              <div className="flex items-center gap-2 text-xs font-semibold text-slate-700 uppercase tracking-wider pb-2 border-b border-slate-100">
+                <span className="w-1 h-3.5 rounded-full bg-brand-primary inline-block shrink-0" />
+                <span>1. Vehicle Core Details</span>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {(user?.role === 'logistic' || user?.role === 'superadmin') && (
+                  <div className="space-y-1 relative">
+                    <Label className="text-xs font-medium text-slate-600">Assign Branch <span className="text-red-500">*</span></Label>
+                    <div className="relative">
+                      {branchSearch && filteredBranches.length > 0 && filteredBranches[0].name.toLowerCase().startsWith(branchSearch.toLowerCase()) && (
+                        <div className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-sm text-slate-400 select-none font-medium z-0 pl-[1px]">
+                          <span className="opacity-0">{filteredBranches[0].name.slice(0, branchSearch.length)}</span>
+                          <span>{filteredBranches[0].name.slice(branchSearch.length)}</span>
+                        </div>
+                      )}
+                      <Input
+                        value={branchSearch}
+                        onChange={(e) => handleBranchSearchChange(e.target.value)}
+                        onFocus={() => setShowBranchDropdown(true)}
+                        onBlur={() => setTimeout(() => setShowBranchDropdown(false), 250)}
+                        onKeyDown={handleBranchKeyDown}
+                        placeholder="Search Branch..."
+                        className="h-9 text-sm rounded-[6px] relative z-10 bg-transparent border-slate-300/80 focus-visible:border-brand-primary focus-visible:ring-brand-primary shadow-none"
+                      />
+                      {showBranchDropdown && filteredBranches.length > 0 && (
+                        <div className="absolute z-50 left-0 right-0 mt-1 w-full bg-white rounded-lg border border-slate-200 p-1 shadow-lg max-h-56 overflow-y-auto">
+                          {filteredBranches.map((suggestion, index) => (
+                            <div
+                              key={suggestion._id}
+                              onMouseDown={() => {
+                                setFormData(prev => ({ ...prev, branch: suggestion._id }));
+                                setBranchSearch(suggestion.name);
+                                setShowBranchDropdown(false);
+                                setBranchHighlightIndex(-1);
+                              }}
+                              className={`flex flex-col px-3 py-2 text-xs font-semibold rounded-md cursor-pointer transition-colors ${index === branchHighlightIndex
+                                  ? 'bg-brand-primary/10 text-brand-primary'
+                                  : 'hover:bg-slate-50 text-slate-800'
+                                }`}
+                            >
+                              <span>{suggestion.name}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                    <ErrorText field="branch" />
                   </div>
-                  <ErrorText field="branch" />
+                )}
+
+                <div className="space-y-1">
+                  <Label className="text-xs font-medium text-slate-600">Vehicle Number <span className="text-red-500">*</span></Label>
+                  <Input name="vehicleNumber" placeholder="GJ01XX1234" value={formData.vehicleNumber} onChange={handleChange} className={`h-9 bg-white rounded-[6px] text-sm shadow-none uppercase ${errors.vehicleNumber ? 'border-red-500 focus-visible:ring-red-500' : 'border-slate-300/80 focus-visible:border-brand-primary focus-visible:ring-brand-primary'}`} />
+                  <ErrorText field="vehicleNumber" />
                 </div>
-              )}
-
-              <div className="space-y-2">
-                <Label className="text-gray-600 font-medium">Vehicle Number <span className="text-red-500">*</span></Label>
-                <Input name="vehicleNumber" placeholder="GJ01XX1234" value={formData.vehicleNumber} onChange={handleChange} className={`h-12 bg-white rounded-xl focus-visible:ring-1 transition-all shadow-sm uppercase ${errors.vehicleNumber ? 'border-red-500 focus-visible:border-red-500 focus-visible:ring-red-500' : 'border-gray-200 focus-visible:border-brand-primary focus-visible:ring-brand-primary'}`} />
-                <ErrorText field="vehicleNumber" />
-              </div>
-              <div className="space-y-2">
-                <Label className="text-gray-600 font-medium">Vehicle Type <span className="text-red-500">*</span></Label>
-                <ThemeSelect 
-                  name="type" 
-                  value={formData.type} 
-                  onChange={handleChange as any} 
-                  options={[
-                    { value: 'Open', label: 'Open' },
-                    { value: 'Container', label: 'Container' },
-                    { value: 'Trailer', label: 'Trailer' },
-                    { value: 'LCV', label: 'LCV' }
-                  ]}
-                  placeholder="Select Type"
-                  className={`flex w-full h-12 rounded-xl bg-white border px-3 text-sm focus-visible:outline-none focus-visible:ring-1 transition-all shadow-sm ${errors.type ? 'border-red-500 focus-visible:border-red-500 focus-visible:ring-red-500' : 'border-gray-200 focus-visible:border-brand-primary focus-visible:ring-brand-primary'}`}
-                />
-                <ErrorText field="type" />
-              </div>
-              <div className="space-y-2">
-                <Label className="text-gray-600 font-medium">Capacity <span className="text-red-500">*</span></Label>
-                <Input name="capacity" placeholder="e.g. 10 Ton" value={formData.capacity} onChange={handleChange} className={`h-12 bg-white rounded-xl focus-visible:ring-1 transition-all shadow-sm ${errors.capacity ? 'border-red-500 focus-visible:border-red-500 focus-visible:ring-red-500' : 'border-gray-200 focus-visible:border-brand-primary focus-visible:ring-brand-primary'}`} />
-                <ErrorText field="capacity" />
-              </div>
-              <div className="space-y-2">
-                <Label className="text-gray-600 font-medium">Make (Brand)</Label>
-                <Input name="make" placeholder="e.g. Tata, Ashok Leyland" value={formData.make} onChange={handleChange} className="h-12 bg-white rounded-xl focus-visible:ring-1 border-gray-200 focus-visible:border-brand-primary focus-visible:ring-brand-primary transition-all shadow-sm" />
-              </div>
-              <div className="space-y-2">
-                <Label className="text-gray-600 font-medium">Model</Label>
-                <Input name="model" placeholder="e.g. Signa 5530" value={formData.model} onChange={handleChange} className="h-12 bg-white rounded-xl focus-visible:ring-1 border-gray-200 focus-visible:border-brand-primary focus-visible:ring-brand-primary transition-all shadow-sm" />
-              </div>
-              <div className="space-y-2">
-                <Label className="text-gray-600 font-medium">Status <span className="text-red-500">*</span></Label>
-                <ThemeSelect 
-                  name="status" 
-                  value={formData.status} 
-                  onChange={handleChange as any} 
-                  options={[
-                    { value: 'available', label: 'Available' },
-                    { value: 'on-trip', label: 'On Trip' },
-                    { value: 'maintenance', label: 'Under Maintenance' }
-                  ]}
-                  className={`flex w-full h-12 rounded-xl bg-white border px-3 text-sm focus-visible:outline-none focus-visible:ring-1 transition-all shadow-sm ${errors.status ? 'border-red-500 focus-visible:border-red-500 focus-visible:ring-red-500' : 'border-gray-200 focus-visible:border-brand-primary focus-visible:ring-brand-primary'}`}
-                />
-                <ErrorText field="status" />
-              </div>
-              
-
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Documentation Details */}
-        <Card className="border border-gray-100 shadow-sm rounded-2xl overflow-visible">
-          <CardHeader className="bg-gray-50 border-b border-gray-100 py-4 rounded-t-2xl">
-            <CardTitle className="text-lg text-brand-text-primary flex items-center gap-2">
-              <span className="flex items-center justify-center w-6 h-6 rounded-full bg-brand-primary/10 text-brand-primary text-sm">2</span>
-              Compliance & Documents
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="p-6">
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              <div className="space-y-2">
-                <Label className="text-gray-600 font-medium">RC Number</Label>
-                <Input name="rcNumber" placeholder="Please enter RC number" value={formData.rcNumber} onChange={handleChange} className="h-12 bg-white rounded-xl focus-visible:ring-1 border-gray-200 focus-visible:border-brand-primary focus-visible:ring-brand-primary transition-all shadow-sm" />
-              </div>
-              <div className="space-y-2">
-                <Label className="text-gray-600 font-medium">RC Expiry Date</Label>
-                <DatePicker value={formData.rcExpiry} onChange={(date) => handleDateChange('rcExpiry', date)} />
-              </div>
-              <div className="space-y-2">
-                <Label className="text-gray-600 font-medium">Insurance Expiry Date</Label>
-                <DatePicker value={formData.insuranceExpiry} onChange={(date) => handleDateChange('insuranceExpiry', date)} />
-              </div>
-              <div className="space-y-2">
-                <Label className="text-gray-600 font-medium">Fitness Expiry Date</Label>
-                <DatePicker value={formData.fitnessExpiry} onChange={(date) => handleDateChange('fitnessExpiry', date)} />
-              </div>
-              <div className="space-y-2">
-                <Label className="text-gray-600 font-medium">National Permit Expiry</Label>
-                <DatePicker value={formData.nationalPermitExpiry} onChange={(date) => handleDateChange('nationalPermitExpiry', date)} />
+                <div className="space-y-1">
+                  <Label className="text-xs font-medium text-slate-600">Vehicle Type <span className="text-red-500">*</span></Label>
+                  <ThemeSelect 
+                    name="type" 
+                    value={formData.type} 
+                    onChange={handleChange as any} 
+                    options={[
+                      { value: 'Open', label: 'Open' },
+                      { value: 'Container', label: 'Container' },
+                      { value: 'Trailer', label: 'Trailer' },
+                      { value: 'LCV', label: 'LCV' }
+                    ]}
+                    placeholder="Select Type"
+                    className={`flex w-full h-9 rounded-[6px] bg-white border px-3 text-sm focus-visible:outline-none focus-visible:ring-1 shadow-none ${errors.type ? 'border-red-500 focus-visible:ring-red-500' : 'border-slate-300/80 focus-visible:border-brand-primary focus-visible:ring-brand-primary'}`}
+                  />
+                  <ErrorText field="type" />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs font-medium text-slate-600">Capacity <span className="text-red-500">*</span></Label>
+                  <Input name="capacity" placeholder="e.g. 10 Ton" value={formData.capacity} onChange={handleChange} className={`h-9 bg-white rounded-[6px] text-sm shadow-none ${errors.capacity ? 'border-red-500 focus-visible:ring-red-500' : 'border-slate-300/80 focus-visible:border-brand-primary focus-visible:ring-brand-primary'}`} />
+                  <ErrorText field="capacity" />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs font-medium text-slate-600">Make (Brand)</Label>
+                  <Input name="make" placeholder="e.g. Tata, Ashok Leyland" value={formData.make} onChange={handleChange} className="h-9 bg-white rounded-[6px] text-sm border-slate-300/80 focus-visible:border-brand-primary focus-visible:ring-brand-primary shadow-none" />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs font-medium text-slate-600">Model</Label>
+                  <Input name="model" placeholder="e.g. Signa 5530" value={formData.model} onChange={handleChange} className="h-9 bg-white rounded-[6px] text-sm border-slate-300/80 focus-visible:border-brand-primary focus-visible:ring-brand-primary shadow-none" />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs font-medium text-slate-600">Status <span className="text-red-500">*</span></Label>
+                  <ThemeSelect 
+                    name="status" 
+                    value={formData.status} 
+                    onChange={handleChange as any} 
+                    options={[
+                      { value: 'available', label: 'Available' },
+                      { value: 'on-trip', label: 'On Trip' },
+                      { value: 'maintenance', label: 'Under Maintenance' }
+                    ]}
+                    className={`flex w-full h-9 rounded-[6px] bg-white border px-3 text-sm focus-visible:outline-none focus-visible:ring-1 shadow-none ${errors.status ? 'border-red-500 focus-visible:ring-red-500' : 'border-slate-300/80 focus-visible:border-brand-primary focus-visible:ring-brand-primary'}`}
+                  />
+                  <ErrorText field="status" />
+                </div>
               </div>
             </div>
-          </CardContent>
-        </Card>
 
-        {/* Ownership Details */}
-        <Card className="border border-gray-100 shadow-sm rounded-2xl overflow-visible">
-          <CardHeader className="bg-gray-50 border-b border-gray-100 py-4 rounded-t-2xl">
-            <CardTitle className="text-lg text-brand-text-primary flex items-center gap-2">
-              <span className="flex items-center justify-center w-6 h-6 rounded-full bg-brand-primary/10 text-brand-primary text-sm">3</span>
-              Ownership Details (Optional)
-            </CardTitle>
-            <CardDescription className="px-10">If the vehicle is attached or hired, enter owner details.</CardDescription>
-          </CardHeader>
-          <CardContent className="p-6">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div className="space-y-2">
-                <Label className="text-gray-600 font-medium">Owner Name</Label>
-                <Input name="ownerName" placeholder="Owner's full name" value={formData.ownerName} onChange={handleChange} className="h-12 bg-white rounded-xl focus-visible:ring-1 border-gray-200 focus-visible:border-brand-primary focus-visible:ring-brand-primary transition-all shadow-sm" />
+            {/* Section 2: Documentation Details */}
+            <div className="space-y-3.5">
+              <div className="flex items-center gap-2 text-xs font-semibold text-slate-700 uppercase tracking-wider pb-2 border-b border-slate-100">
+                <span className="w-1 h-3.5 rounded-full bg-brand-primary inline-block shrink-0" />
+                <span>2. Compliance &amp; Documents</span>
               </div>
-              <div className="space-y-2">
-                <Label className="text-gray-600 font-medium">Owner Phone</Label>
-                <Input name="ownerPhone" placeholder="10-digit mobile number" value={formData.ownerPhone} onChange={handleChange} className={`h-12 bg-white rounded-xl focus-visible:ring-1 transition-all shadow-sm ${errors.ownerPhone ? 'border-red-500 focus-visible:border-red-500 focus-visible:ring-red-500' : 'border-gray-200 focus-visible:border-brand-primary focus-visible:ring-brand-primary'}`} />
-                <ErrorText field="ownerPhone" />
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div className="space-y-1">
+                  <Label className="text-xs font-medium text-slate-600">RC Number</Label>
+                  <Input name="rcNumber" placeholder="Please enter RC number" value={formData.rcNumber} onChange={handleChange} className="h-9 bg-white rounded-[6px] text-sm border-slate-300/80 focus-visible:border-brand-primary focus-visible:ring-brand-primary shadow-none" />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs font-medium text-slate-600">RC Expiry Date</Label>
+                  <DatePicker value={formData.rcExpiry} onChange={(date) => handleDateChange('rcExpiry', date)} />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs font-medium text-slate-600">Insurance Expiry Date</Label>
+                  <DatePicker value={formData.insuranceExpiry} onChange={(date) => handleDateChange('insuranceExpiry', date)} />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs font-medium text-slate-600">Fitness Expiry Date</Label>
+                  <DatePicker value={formData.fitnessExpiry} onChange={(date) => handleDateChange('fitnessExpiry', date)} />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs font-medium text-slate-600">National Permit Expiry</Label>
+                  <DatePicker value={formData.nationalPermitExpiry} onChange={(date) => handleDateChange('nationalPermitExpiry', date)} />
+                </div>
+              </div>
+            </div>
+
+            {/* Section 3: Ownership Details */}
+            <div className="space-y-3.5">
+              <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+                <div className="flex items-center gap-2 text-xs font-semibold text-slate-700 uppercase tracking-wider">
+                  <span className="w-1 h-3.5 rounded-full bg-brand-primary inline-block shrink-0" />
+                  <span>3. Ownership Details (Optional)</span>
+                </div>
+                <span className="text-[11px] text-slate-400 hidden sm:inline">If the vehicle is attached or hired</span>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-1">
+                  <Label className="text-xs font-medium text-slate-600">Owner Name</Label>
+                  <Input name="ownerName" placeholder="Owner's full name" value={formData.ownerName} onChange={handleChange} className="h-9 bg-white rounded-[6px] text-sm border-slate-300/80 focus-visible:border-brand-primary focus-visible:ring-brand-primary shadow-none" />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs font-medium text-slate-600">Owner Phone</Label>
+                  <Input name="ownerPhone" placeholder="10-digit mobile number" value={formData.ownerPhone} onChange={handleChange} className={`h-9 bg-white rounded-[6px] text-sm shadow-none ${errors.ownerPhone ? 'border-red-500 focus-visible:ring-red-500' : 'border-slate-300/80 focus-visible:border-brand-primary focus-visible:ring-brand-primary'}`} />
+                  <ErrorText field="ownerPhone" />
+                </div>
               </div>
             </div>
           </CardContent>
+
+          {/* Action Buttons */}
+          <div className="flex justify-end gap-2.5 px-5 py-3.5 border-t border-slate-200 bg-slate-50/50 rounded-b-xl">
+            <Button variant="outline" type="button" onClick={() => router.back()} className="h-9 px-4 rounded-lg border-slate-300 text-xs font-medium">
+              Cancel
+            </Button>
+            <Button type="submit" disabled={isLoading} className="h-9 px-5 rounded-lg bg-brand-primary hover:bg-brand-primary-dark text-white shadow-none text-xs font-semibold transition-all">
+              {isLoading ? 'Saving...' : 'Save Vehicle'}
+            </Button>
+          </div>
         </Card>
-
-        {/* Action Buttons */}
-        <div className="flex justify-end gap-4 pt-4 border-t border-gray-100">
-          <Button variant="outline" type="button" onClick={() => router.back()} className="h-14 px-8 rounded-xl border-gray-200 hover:bg-gray-50 text-base font-medium">
-            Cancel
-          </Button>
-          <Button type="submit" disabled={isLoading} className="h-14 px-10 rounded-xl bg-brand-primary hover:bg-brand-primary-dark text-white shadow-lg shadow-brand-primary/20 text-base font-bold transition-all">
-            {isLoading ? 'Saving...' : 'Save Vehicle'}
-          </Button>
-        </div>
-
       </form>
     </div>
   );

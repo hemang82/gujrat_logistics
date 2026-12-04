@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { ChevronDown, MapPin, Check } from 'lucide-react';
 import { Input } from './input';
+import { PortalDropdown } from './portal-dropdown';
 import { cn } from '@/lib/utils';
 
 interface Option {
@@ -35,6 +36,7 @@ export function BranchAutocomplete({
   const [showDropdown, setShowDropdown] = useState(false);
   const [highlightIndex, setHighlightIndex] = useState(-1);
   const containerRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLDivElement>(null);
 
   // Sync initial value label to search input
   useEffect(() => {
@@ -56,7 +58,12 @@ export function BranchAutocomplete({
   // Click outside to close dropdown
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
-      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+      const target = event.target as HTMLElement | null;
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(target) &&
+        !target?.closest?.('[data-portal-dropdown="true"]')
+      ) {
         setShowDropdown(false);
       }
     }
@@ -150,8 +157,8 @@ export function BranchAutocomplete({
   };
 
   return (
-    <div ref={containerRef} className={cn("relative w-full", showDropdown && "z-50")}>
-      <div className="relative">
+    <div ref={containerRef} className="relative w-full">
+      <div ref={triggerRef} className="relative">
         <Input
           name={`${name}_search`}
           value={search}
@@ -162,7 +169,9 @@ export function BranchAutocomplete({
           placeholder={placeholder}
           className={cn(
             "h-9 w-full rounded-[8px] border border-[#64748b59] font-medium text-slate-800 px-3 pr-10 text-sm bg-white focus-visible:outline-none transition-all",
-            error ? 'border-red-500' : 'border-[#64748b59] focus:border-brand-primary focus:ring-4 focus:ring-brand-primary/20 focus:bg-teal-50/20',
+            error
+              ? 'border-red-500 focus:border-red-500 focus:ring-2 focus:ring-red-500/15'
+              : 'border-[#64748b59] focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/15',
             disabled && 'bg-gray-50 cursor-not-allowed opacity-70',
             className
           )}
@@ -180,39 +189,45 @@ export function BranchAutocomplete({
 
         {/* Dropdown Chevron */}
         <div 
-          className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 cursor-pointer"
-          onClick={() => setShowDropdown(!showDropdown)}
+          className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 cursor-pointer"
+          onClick={() => !disabled && setShowDropdown(!showDropdown)}
         >
-          <ChevronDown className="w-4 h-4 opacity-70" />
+          <ChevronDown className={cn("w-4 h-4 opacity-70 transition-transform duration-150", showDropdown && "rotate-180 text-brand-primary opacity-100")} />
         </div>
       </div>
 
-      {showDropdown && filteredOptions.length > 0 && (
-        <div className="absolute z-[9999] mt-1 w-full bg-white rounded-xl border border-brand-primary shadow-2xl p-1.5 max-h-[350px] overflow-y-auto space-y-0.5 animate-in fade-in-50 zoom-in-95 duration-150 ring-1 ring-black/5">
-          {filteredOptions.map((suggestion, index) => (
+      <PortalDropdown open={showDropdown && filteredOptions.length > 0} anchorRef={triggerRef} maxHeight={280}>
+        {filteredOptions.map((suggestion, index) => {
+          const isSelected = value === suggestion.value;
+          const isHighlighted = index === highlightIndex;
+
+          return (
             <div
               key={suggestion.value}
               onMouseDown={(e) => {
                 e.preventDefault(); // Prevent input onBlur
                 handleSelect(suggestion.value, suggestion.label);
               }}
-              className={`flex items-center gap-2 px-2.5 py-1.5 text-sm font-medium rounded-lg cursor-pointer transition-all border-b border-transparent ${
-                index === highlightIndex
-                  ? 'bg-brand-primary/10 text-brand-primary border-brand-primary/10'
-                  : value === suggestion.value ? 'bg-brand-primary/5 text-brand-primary font-bold' : 'hover:bg-gray-50 text-gray-700'
-              } ${index !== filteredOptions.length - 1 ? '!border-b-gray-100 pb-2 mb-0.5' : ''}`}
+              className={cn(
+                "flex items-center gap-2.5 px-2.5 py-2 text-[13px] rounded-lg cursor-pointer transition-colors border",
+                isSelected
+                  ? "border-brand-primary/50 bg-brand-primary/10 text-brand-primary font-semibold"
+                  : isHighlighted
+                  ? "border-brand-primary/25 bg-brand-primary/[0.06] text-brand-primary font-medium"
+                  : "border-transparent text-slate-700 font-medium hover:bg-slate-100/80 hover:text-slate-900"
+              )}
             >
               {suggestion.value !== '' && (
-                <MapPin className={`w-4 h-4 ${index === highlightIndex ? 'text-brand-primary' : 'text-gray-400'}`} />
+                <MapPin className={cn("w-3.5 h-3.5 shrink-0", (isHighlighted || isSelected) ? "text-brand-primary" : "text-slate-400")} />
               )}
-              <span className="flex-1">{suggestion.label}</span>
-              {value === suggestion.value && (
-                <Check className="w-4 h-4 text-brand-primary shrink-0" />
+              <span className="flex-1 truncate">{suggestion.label}</span>
+              {isSelected && (
+                <Check className="w-3.5 h-3.5 text-brand-primary shrink-0 stroke-[2.5]" />
               )}
             </div>
-          ))}
-        </div>
-      )}
+          );
+        })}
+      </PortalDropdown>
     </div>
   );
 }

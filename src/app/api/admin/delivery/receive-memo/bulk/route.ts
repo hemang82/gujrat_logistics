@@ -27,14 +27,18 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'No challans selected' }, { status: 400 });
     }
 
-    // 1. Find all valid challans
+    // 1. Find all valid In-Transit challans (Lorry Hire must be completed first)
     const challans = await Challan.find({
       _id: { $in: challanIds },
-      status: { $in: ['pending', 'in_transit'] }
+      status: 'in_transit',
+      isDeleted: false,
     });
 
     if (challans.length === 0) {
-      return NextResponse.json({ error: 'No valid challans found to receive' }, { status: 400 });
+      return NextResponse.json(
+        { error: 'No In-Transit challans selected. Complete Lorry Hire before receiving.' },
+        { status: 400 }
+      );
     }
 
     const validChallanIds = challans.map(ch => ch._id);
@@ -49,7 +53,14 @@ export async function POST(request: Request) {
     // 2. Update Challans to 'delivered'
     await Challan.updateMany(
       { _id: { $in: validChallanIds } },
-      { $set: { status: 'delivered' } }
+      {
+        $set: {
+          status: 'delivered',
+          receiveMethod: 'manual',
+          receivedAt: new Date(),
+          receivedByName: (session.user as any).name || 'Office Staff',
+        },
+      }
     );
 
     // 3. Update Bookings to 'out_for_delivery'

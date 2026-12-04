@@ -1,20 +1,25 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Search, MapPin, Handshake, Info, CreditCard, Banknote, Clock } from 'lucide-react';
+import { Search, MapPin, Handshake, Info, CreditCard, Banknote, Clock, ChevronLeft, ChevronRight } from 'lucide-react';
 import { toast } from 'sonner';
 import ConfirmDialog from '@/components/admin/ConfirmDialog';
 import { formatDate } from '@/lib/dateUtils';
+import { formatCurrency } from '@/lib/currencyUtils';
+import { fetchLive, getCachedData } from '@/lib/liveCache';
 
 export default function CashCollectionPage() {
   const [bookings, setBookings] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(10);
   const [totalPages, setTotalPages] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
 
   // Confirm Dialog State
   const [confirmDialog, setConfirmDialog] = useState<{
@@ -32,13 +37,21 @@ export default function CashCollectionPage() {
   });
 
   const fetchBookings = async () => {
-    try {
+    const url = `/api/admin/delivery/cash-collection?search=${encodeURIComponent(searchTerm)}&page=${page}&limit=${limit}`;
+    const cached = getCachedData<any>(url);
+    if (cached) {
+      setBookings(cached.bookings || []);
+      setTotalPages(cached.totalPages || 1);
+      setTotalCount(cached.totalCount || 0);
+      setLoading(false);
+    } else {
       setLoading(true);
-      const res = await fetch(`/api/admin/delivery/cash-collection?search=${encodeURIComponent(searchTerm)}&page=${page}&limit=10&_t=${Date.now()}`);
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to fetch');
+    }
+    try {
+      const data = await fetchLive<any>(url);
       setBookings(data.bookings || []);
       setTotalPages(data.totalPages || 1);
+      setTotalCount(data.totalCount || 0);
     } catch (err: any) {
       toast.error(err.message);
     } finally {
@@ -47,11 +60,15 @@ export default function CashCollectionPage() {
   };
 
   useEffect(() => {
+    if (!searchTerm) {
+      fetchBookings();
+      return;
+    }
     const delayDebounceFn = setTimeout(() => {
       fetchBookings();
-    }, 500);
+    }, 350);
     return () => clearTimeout(delayDebounceFn);
-  }, [searchTerm, page]);
+  }, [searchTerm, page, limit]);
 
   const executeCollectCash = async (id: string, lrNumber: string) => {
     try {
@@ -63,7 +80,7 @@ export default function CashCollectionPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
       
-      toast.success(`Cash collected for LR #${lrNumber}!`);
+      toast.success(`Cash collected for LR-${lrNumber}!`);
       fetchBookings();
     } catch (err: any) {
       toast.error(err.message);
@@ -71,56 +88,62 @@ export default function CashCollectionPage() {
   };
 
   const handleCollectCash = (id: string, lrNumber: string, amount: number) => {
-    const formattedAmount = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(amount || 0);
+    const formattedAmount = formatCurrency(amount || 0, { decimals: 0 });
     setConfirmDialog({
       isOpen: true,
       title: 'Collect Cash',
-      description: `Confirm collecting ${formattedAmount} for LR #${lrNumber}?`,
+      description: `Confirm collecting ${formattedAmount} for LR-${lrNumber}?`,
       variant: 'success',
       onConfirm: () => executeCollectCash(id, lrNumber)
     });
   };
 
   return (
-    <div className="space-y-6 pb-8">
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-brand-text-primary flex items-center gap-2">
-            <Banknote className="w-8 h-8 text-orange-600" />
-            Cash Collection
-          </h1>
-          <p className="text-brand-text-secondary mt-1">Collect cash for 'To Pay' LRs that have been delivered.</p>
+    <div className="w-full pb-6">
+      <Card className="border border-slate-300/90 shadow-none rounded-xl bg-white overflow-hidden py-0 gap-0">
+        {/* Line 1: Unified Title */}
+        <div className="flex flex-row justify-between items-center px-5 py-2.5 border-b border-slate-200 bg-white rounded-t-xl gap-3">
+          <div className="min-w-0">
+            <h1 className="text-sm sm:text-base font-semibold text-slate-800 tracking-tight leading-tight flex items-center gap-2">
+              <Banknote className="w-4 h-4 text-orange-600 shrink-0" />
+              <span>Cash Collection</span>
+            </h1>
+            <p className="text-[11px] text-slate-500 font-normal leading-tight mt-0.5 truncate">Collect cash for 'To Pay' LRs that have been delivered</p>
+          </div>
         </div>
-      </div>
 
-      <Card className="border-none shadow-sm rounded-2xl bg-white overflow-hidden">
-        <div className="p-4 border-b border-gray-100 flex flex-col sm:flex-row gap-4 justify-between bg-gray-50/30">
-          <div className="relative w-full sm:max-w-md">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4" />
+        {/* Line 2: Slim Filter Strip */}
+        <div className="border-b border-slate-200 px-5 py-2 bg-slate-50/70 flex flex-col sm:flex-row gap-2 justify-between items-start sm:items-center">
+          <span className="text-xs font-medium text-slate-500 hidden sm:inline-block">
+            Showing <span className="font-semibold text-slate-700">{bookings.length}</span> Pending Collections
+          </span>
+          <div className="relative w-full sm:w-72">
+            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 w-3.5 h-3.5" />
             <Input 
               value={searchTerm}
               onChange={(e) => { setSearchTerm(e.target.value); setPage(1); }}
               placeholder="Search LR No, Consignee Name..."
-              className="pl-9 bg-white border-gray-200 focus-visible:ring-brand-primary h-10"
+              className="pl-8 bg-white border-slate-300/80 focus-visible:ring-brand-primary h-8 text-xs rounded-[6px]"
             />
           </div>
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-sm text-left">
-            <thead className="bg-gray-50/80 text-gray-600 font-semibold border-b border-gray-100">
-              <tr>
-                <th className="px-4 py-3">LR Details</th>
-                <th className="px-4 py-3">Consignee</th>
-                <th className="px-4 py-3">Delivery Date</th>
-                <th className="px-4 py-3">Pending Amount</th>
-                <th className="px-4 py-3 text-right">Action</th>
+          <table className="w-full text-left border-collapse">
+            <thead>
+              <tr className="bg-brand-primary/[0.06] text-slate-800 text-[11px] font-semibold uppercase tracking-wider border-b border-brand-primary/20 divide-x divide-brand-primary/15 whitespace-nowrap">
+                <th className="py-2.5 px-3 w-12 text-center">Sr.</th>
+                <th className="py-2.5 px-3.5">LR Details</th>
+                <th className="py-2.5 px-3.5">Consignee</th>
+                <th className="py-2.5 px-3.5">Delivery Date</th>
+                <th className="py-2.5 px-3.5">Pending Amount</th>
+                <th className="py-2.5 px-3.5 text-right">Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-50">
+            <tbody className="divide-y divide-slate-200/80 text-[13px]">
               {loading ? (
                 <tr>
-                  <td colSpan={5} className="p-12 text-center text-gray-500">
+                  <td colSpan={6} className="p-12 text-center text-slate-500">
                     <div className="flex flex-col items-center gap-3">
                       <div className="w-6 h-6 border-2 border-brand-primary border-t-transparent rounded-full animate-spin"></div>
                       <span>Loading pending collections...</span>
@@ -129,45 +152,50 @@ export default function CashCollectionPage() {
                 </tr>
               ) : bookings.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="p-16 text-center text-gray-500">
-                    <CreditCard className="w-12 h-12 text-gray-300 mx-auto mb-3" />
-                    <p className="text-base font-semibold text-gray-900">No Pending Collections</p>
+                  <td colSpan={6} className="p-16 text-center text-slate-500">
+                    <CreditCard className="w-12 h-12 text-slate-300 mx-auto mb-3" />
+                    <p className="text-base font-semibold text-slate-900">No Pending Collections</p>
                     <p className="text-sm mt-1">All 'To Pay' deliveries have been settled.</p>
                   </td>
                 </tr>
               ) : (
-                bookings.map((bk) => (
-                  <tr key={bk._id} className="hover:bg-gray-50/50 transition-colors whitespace-nowrap">
-                    <td className="px-4 py-3">
-                      <span className="font-bold text-brand-primary bg-brand-primary/5 px-2 py-1 rounded-md border border-brand-primary/10">
-                        #{bk.lrNumber}
-                      </span>
+                bookings.map((bk, idx) => (
+                  <tr key={bk._id} className="odd:bg-white even:bg-slate-50/40 hover:bg-emerald-50/40 transition-colors divide-x divide-slate-200/60 whitespace-nowrap">
+                    <td className="py-2.5 px-3 text-center text-slate-500 font-medium tabular-nums">
+                      {(page - 1) * limit + idx + 1}
                     </td>
-                    <td className="px-4 py-3">
-                      <p className="font-semibold text-gray-800">{bk.consignee?.name || 'N/A'}</p>
+                    <td className="py-2.5 px-3.5">
+                      <Link
+                        href={`/admin/bookings/${bk._id}`}
+                        className="font-semibold text-brand-primary hover:underline"
+                      >
+                        LR-{bk.lrNumber}
+                      </Link>
                     </td>
-                    <td className="px-4 py-3">
-                      <div className="flex flex-col gap-1 whitespace-nowrap">
-                        <span className="font-bold text-slate-800 text-xs">
+                    <td className="py-2.5 px-3.5">
+                      <span className="font-medium text-slate-900">{bk.consignee?.name || 'N/A'}</span>
+                    </td>
+                    <td className="py-2.5 px-3.5">
+                      <div className="flex items-center gap-1.5 whitespace-nowrap tabular-nums">
+                        <span className="font-medium text-slate-700 text-xs">
                           {formatDate(bk.deliveryDate || bk.updatedAt, 'dd/MM/yyyy')}
                         </span>
-                        <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-700 bg-emerald-50/80 border border-emerald-200/70 px-2 py-0.5 rounded-md w-fit">
-                          <Clock className="w-3 h-3 text-emerald-600 shrink-0" />
+                        <span className="text-[11px] font-medium text-emerald-700 bg-emerald-50 border border-emerald-200/70 px-1.5 py-0.5 rounded">
                           {formatDate(bk.deliveryDate || bk.updatedAt, 'hh:mm a')}
                         </span>
                       </div>
                     </td>
-                    <td className="px-4 py-3">
-                      <div className="font-semibold text-lg text-orange-600 bg-orange-50 px-3 py-1 rounded-lg inline-block border border-orange-100 tracking-tight">
-                        {new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(bk.charges?.totalAmount || 0)}
-                      </div>
+                    <td className="py-2.5 px-3.5">
+                      <span className="font-semibold text-orange-600 tabular-nums">
+                        {formatCurrency(bk.charges?.totalAmount || 0, { decimals: 0 })}
+                      </span>
                     </td>
-                    <td className="px-4 py-3 text-right">
+                    <td className="py-2 px-3.5 text-right">
                       <Button 
                         onClick={() => handleCollectCash(bk._id, bk.lrNumber, bk.charges?.totalAmount)}
-                        className="bg-orange-500 hover:bg-orange-600 text-white shadow-sm font-bold h-9 px-4 rounded-lg flex items-center gap-1.5 transition-all"
+                        className="bg-orange-500 hover:bg-orange-600 text-white shadow-none font-semibold h-7.5 px-3 rounded-lg inline-flex items-center gap-1.5 text-xs transition-all"
                       >
-                        <Banknote className="w-4 h-4" />
+                        <Banknote className="w-3.5 h-3.5" />
                         Collect Cash
                       </Button>
                     </td>
@@ -178,15 +206,48 @@ export default function CashCollectionPage() {
           </table>
         </div>
 
-        {totalPages > 1 && (
-          <div className="flex justify-between items-center p-4 border-t border-gray-100">
-            <span className="text-xs text-gray-500">Page {page} of {totalPages}</span>
-            <div className="flex gap-2">
-              <Button onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1} variant="outline" size="sm">Prev</Button>
-              <Button onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page === totalPages} variant="outline" size="sm">Next</Button>
+        {/* Pagination Controls */}
+        {totalPages > 1 || totalCount > 10 ? (
+          <div className="flex flex-col sm:flex-row justify-between items-center p-4 border-t border-gray-100 bg-white gap-4">
+            <div className="flex items-center gap-3">
+              <span className="text-xs text-gray-500 font-medium">
+                Showing page {page} of {totalPages} ({totalCount} total)
+              </span>
+              <div className="flex items-center gap-1.5 border-l border-gray-200 pl-3">
+                <span className="text-xs text-gray-500 font-medium">Rows:</span>
+                <select 
+                  value={limit}
+                  onChange={(e) => { setLimit(Number(e.target.value)); setPage(1); }}
+                  className="h-8 rounded-md border-gray-200 text-xs px-2 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-brand-primary"
+                >
+                  <option value={10}>10</option>
+                  <option value={20}>20</option>
+                  <option value={50}>50</option>
+                  <option value={100}>100</option>
+                </select>
+              </div>
+            </div>
+            
+            <div className="flex gap-1.5">
+              <Button 
+                onClick={() => setPage(p => Math.max(1, p - 1))} 
+                disabled={page === 1}
+                variant="outline" 
+                className="h-9 px-3 rounded-[8px] border border-[#64748b59]"
+              >
+                <ChevronLeft className="w-4 h-4 mr-0.5" /> Previous
+              </Button>
+              <Button 
+                onClick={() => setPage(p => Math.min(totalPages, p + 1))} 
+                disabled={page === totalPages || totalPages === 0}
+                variant="outline" 
+                className="h-9 px-3 rounded-[8px] border border-[#64748b59]"
+              >
+                Next <ChevronRight className="w-4 h-4 ml-0.5" />
+              </Button>
             </div>
           </div>
-        )}
+        ) : null}
       </Card>
 
       <ConfirmDialog 

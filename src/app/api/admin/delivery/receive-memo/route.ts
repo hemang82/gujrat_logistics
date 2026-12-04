@@ -24,10 +24,15 @@ export async function GET(request: Request) {
       isDeleted: false, 
       status: { $in: ['pending', 'in_transit'] } 
     };
-    if ((session.user as any).role === 'logistic') {
+    const userRole = (session.user as any).role;
+    if (userRole === 'logistic') {
       query.logisticId = (session.user as any).id;
     } else if ((session.user as any).logisticId) {
       query.logisticId = (session.user as any).logisticId;
+      // Incoming-only isolation: branch users only see memos destined for their own branch
+      if ((userRole === 'branch' || userRole === 'branch_user') && (session.user as any).branch) {
+        query.memoDestinationBranch = (session.user as any).branch;
+      }
     }
 
     if (search) {

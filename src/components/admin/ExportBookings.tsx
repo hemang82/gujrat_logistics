@@ -2,10 +2,9 @@
 
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { Download, Printer } from 'lucide-react';
+import { Download, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { exportToStyledExcel, exportToStyledPDF } from '@/lib/exportUtils';
-import { format } from 'date-fns';
+import { exportToStyledExcel } from '@/lib/exportUtils';
 
 export default function ExportBookings({ search = '', date = '', branch = '' }: { search?: string, date?: string, branch?: string }) {
   const [isExporting, setIsExporting] = useState(false);
@@ -72,41 +71,21 @@ export default function ExportBookings({ search = '', date = '', branch = '' }: 
     setIsExporting(false);
   };
 
-  const handleExportPDF = async () => {
-    setIsExporting(true);
-    const data = await fetchExportData();
-    if (data) {
-      exportToStyledPDF(
-        `Bookings Report - ${date || format(new Date(), 'dd/MM/yyyy')}`, 
-        'Bookings_Export', 
-        data.headers, 
-        data.rows
-      );
-    }
-    setIsExporting(false);
-  };
-
   return (
-    <>
-      <Button 
-        onClick={handleExportPDF}
-        disabled={isExporting}
-        variant="outline" 
-        className="h-9 w-full sm:w-auto px-3.5 rounded-lg text-xs font-semibold shadow-2xs border-gray-200 text-gray-700 bg-white hover:bg-gray-50 flex items-center justify-center gap-1.5"
-      >
-        <Printer className="w-4 h-4 text-red-500" />
-        PDF
-      </Button>
-      
-      <Button 
-        onClick={handleExportExcel}
-        disabled={isExporting}
-        variant="outline" 
-        className="h-9 w-full sm:w-auto px-3.5 rounded-lg text-xs font-semibold shadow-2xs border-gray-200 text-gray-700 bg-white hover:bg-gray-50 flex items-center justify-center gap-1.5"
-      >
-        <Download className="w-4 h-4 text-green-600" />
-        Excel
-      </Button>
-    </>
+    <Button
+      onClick={handleExportExcel}
+      disabled={isExporting}
+      variant="outline"
+      size="icon"
+      title="Download Excel"
+      aria-label="Download Excel"
+      className="h-9 w-9 shrink-0 rounded-lg shadow-none border border-slate-200 text-brand-primary bg-white hover:bg-brand-primary/10 hover:border-brand-primary/30 hover:text-brand-primary transition-colors cursor-pointer"
+    >
+      {isExporting ? (
+        <Loader2 className="w-4 h-4 animate-spin text-brand-primary" />
+      ) : (
+        <Download className="w-4 h-4 text-brand-primary" />
+      )}
+    </Button>
   );
 }

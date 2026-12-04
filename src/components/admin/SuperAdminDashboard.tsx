@@ -6,6 +6,7 @@ import ApiLog from '@/models/ApiLog';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { DashboardCharts } from '@/components/admin/DashboardCharts';
 import { Activity, Database, TrendingUp, Building2, Server } from 'lucide-react';
+import { formatCurrency } from '@/lib/currencyUtils';
 
 export default async function SuperAdminDashboard() {
   await connectToDatabase();
@@ -118,7 +119,7 @@ export default async function SuperAdminDashboard() {
             <div className="p-2 bg-green-50 rounded-xl"><TrendingUp className="w-5 h-5 text-green-600"/></div>
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold text-gray-900">₹{totalSystemRevenue.toLocaleString('en-IN')}</div>
+            <div className="text-3xl font-bold text-gray-900">{formatCurrency(totalSystemRevenue)}</div>
             <p className="text-xs text-gray-500 mt-1">Total booking value</p>
           </CardContent>
         </Card>

@@ -1,19 +1,12 @@
 'use client';
 
 import { useState } from 'react';
-import { Eye, Edit, Trash2, Printer, AlertTriangle, MessageCircle } from 'lucide-react';
+import { Eye, Edit, Trash2, Printer, MessageCircle, Copy } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { openWhatsAppShare } from '@/lib/whatsappShare';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
+import ConfirmDialog from '@/components/admin/ConfirmDialog';
 
 interface ListActionsProps {
   id: string;
@@ -21,7 +14,10 @@ interface ListActionsProps {
   viewUrl?: string;
   viewInNewTab?: boolean;
   editUrl?: string;
+  duplicateUrl?: string;
+  duplicateTitle?: string;
   printUrl?: string;
+  printInNewTab?: boolean;
   deleteApiUrl?: string; // optional override for delete endpoint
   onDeleted?: () => void; // optional callback after delete
   hideEdit?: boolean;
@@ -30,7 +26,7 @@ interface ListActionsProps {
   whatsappMessage?: string;
 }
 
-export default function ListActions({ id, moduleName, viewUrl, viewInNewTab, editUrl, printUrl, deleteApiUrl, onDeleted, hideEdit, hideDelete, whatsappPhone, whatsappMessage }: ListActionsProps) {
+export default function ListActions({ id, moduleName, viewUrl, viewInNewTab, editUrl, duplicateUrl, duplicateTitle, printUrl, printInNewTab, deleteApiUrl, onDeleted, hideEdit, hideDelete, whatsappPhone, whatsappMessage }: ListActionsProps) {
   const router = useRouter();
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -63,7 +59,7 @@ export default function ListActions({ id, moduleName, viewUrl, viewInNewTab, edi
 
   return (
     <>
-      <div className="flex items-center justify-center gap-1.5">
+      <div className="flex items-center justify-start gap-1.5 whitespace-nowrap">
         {viewUrl && (
           <Link 
             href={viewUrl} 
@@ -81,7 +77,12 @@ export default function ListActions({ id, moduleName, viewUrl, viewInNewTab, edi
         )}
         
         {printUrl && (
-          <Link href={printUrl} onClick={(e) => e.stopPropagation()}>
+          <Link
+            href={printUrl}
+            target={printInNewTab ? "_blank" : undefined}
+            rel={printInNewTab ? "noopener noreferrer" : undefined}
+            onClick={(e) => e.stopPropagation()}
+          >
             <button
               className="p-2 text-indigo-600 bg-indigo-50 rounded-lg hover:bg-indigo-100 transition-colors cursor-pointer"
               title="Print"
@@ -91,6 +92,17 @@ export default function ListActions({ id, moduleName, viewUrl, viewInNewTab, edi
           </Link>
         )}
         
+        {duplicateUrl && (
+          <Link href={duplicateUrl} onClick={(e) => e.stopPropagation()}>
+            <button
+              className="p-2 text-amber-600 bg-amber-50 rounded-lg hover:bg-amber-100 transition-colors cursor-pointer"
+              title={duplicateTitle || 'Repeat / Duplicate'}
+            >
+              <Copy className="w-4 h-4" />
+            </button>
+          </Link>
+        )}
+
         {editUrl && !hideEdit && (
           <Link href={editUrl} onClick={(e) => e.stopPropagation()}>
             <button
@@ -131,39 +143,18 @@ export default function ListActions({ id, moduleName, viewUrl, viewInNewTab, edi
         )}
       </div>
 
-      <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
-        <DialogContent className="sm:max-w-md bg-white overflow-hidden p-6 rounded-2xl shadow-xl border-none">
-          <DialogHeader>
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-red-100 mb-4">
-              <AlertTriangle className="h-6 w-6 text-red-600" aria-hidden="true" />
-            </div>
-            <DialogTitle className="text-center text-xl font-bold">Delete Record?</DialogTitle>
-            <DialogDescription className="text-center text-base mt-2">
-              Are you sure you want to delete this record? This action cannot be undone and will permanently remove this data from our servers.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="flex flex-row justify-center gap-4 mt-8 w-full border-t border-gray-100 pt-5">
-            <Button
-              type="button"
-              variant="outline"
-              className="flex-1 h-11 bg-white border-gray-200 text-gray-700 hover:bg-gray-50 hover:text-gray-900 shadow-sm"
-              onClick={() => setDeleteDialogOpen(false)}
-              disabled={isDeleting}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              className="flex-1 h-11 shadow-sm"
-              onClick={handleDelete}
-              disabled={isDeleting}
-            >
-              {isDeleting ? 'Deleting...' : 'Yes, delete it'}
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
+      <ConfirmDialog
+        isOpen={deleteDialogOpen}
+        onClose={() => setDeleteDialogOpen(false)}
+        onConfirm={handleDelete}
+        title="Delete Record?"
+        description="Are you sure you want to delete this record? This action cannot be undone and will permanently remove this data from our servers."
+        confirmText={isDeleting ? 'Deleting...' : 'Yes, delete it'}
+        cancelText="Cancel"
+        variant="danger"
+        isLoading={isDeleting}
+        closeOnConfirm={false}
+      />
     </>
   );
 }

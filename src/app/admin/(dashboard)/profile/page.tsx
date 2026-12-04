@@ -138,43 +138,74 @@ export default function ProfilePage() {
 
   if (isFetching) {
     return (
-      <div className="p-6 max-w-4xl mx-auto flex justify-center items-center h-64">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-brand-primary"></div>
+      <div className="w-full pb-8 space-y-5">
+        <div className="flex items-center gap-3 bg-white px-5 py-2.5 rounded-xl border border-slate-300/90">
+          <div className="h-8 w-8 bg-slate-200 rounded-lg animate-pulse" />
+          <div className="space-y-1.5">
+            <div className="h-4.5 w-32 bg-slate-200 rounded animate-pulse" />
+            <div className="h-3 w-52 bg-slate-100 rounded animate-pulse" />
+          </div>
+        </div>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          {[1, 2].map((i) => (
+            <Card key={i} className="border border-slate-300/90 shadow-none rounded-xl bg-white overflow-hidden py-0 gap-0">
+              <div className="bg-slate-50/80 border-b border-slate-200 py-3 px-5">
+                <div className="h-3.5 w-40 bg-slate-200 rounded animate-pulse" />
+              </div>
+              <div className="p-5 space-y-4">
+                {Array.from({ length: 4 }).map((_, j) => (
+                  <div key={j} className="space-y-1.5">
+                    <div className="h-3 w-24 bg-slate-200 rounded animate-pulse" />
+                    <div className="h-9 w-full bg-slate-100 rounded-md animate-pulse" />
+                  </div>
+                ))}
+              </div>
+            </Card>
+          ))}
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="w-full pb-10 space-y-6">
+    <div className="w-full pb-8 space-y-5">
       {/* Header */}
-      <div className="flex items-center justify-between bg-white p-4 rounded-xl shadow-sm border border-gray-100">
+      <div className="flex items-center justify-between bg-white px-5 py-2.5 rounded-xl shadow-none border border-slate-300/90">
         <div className="flex items-center gap-3">
           <Button
             type="button"
             onClick={() => router.back()}
             variant="outline"
-            className="h-9 w-9 p-0 rounded-lg shrink-0 text-gray-600 hover:text-brand-primary hover:bg-brand-primary/10 transition-colors"
+            className="h-8 w-8 p-0 rounded-lg border-slate-300/80 shrink-0 text-slate-600 hover:text-brand-primary hover:bg-brand-primary/10 transition-colors"
             title="Go Back"
           >
             <ArrowLeft className="w-4 h-4" />
           </Button>
           <div>
-            <h1 className="text-lg md:text-xl font-bold text-gray-900 tracking-tight flex items-center gap-2">
-              <User className="w-5 h-5 text-brand-primary" /> My Profile
+            <h1 className="text-sm sm:text-base font-semibold text-slate-800 tracking-tight flex items-center gap-2">
+              <User className="w-4 h-4 text-brand-primary" /> My Profile
             </h1>
-            <p className="text-xs text-gray-500 mt-0.5">Manage your account settings and preferences</p>
+            <p className="text-[11px] text-slate-500 mt-0.5">Manage your account settings and preferences</p>
           </div>
         </div>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-6">
+      <form
+        onSubmit={handleSubmit}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && (e.target as HTMLElement).tagName !== 'BUTTON') {
+            e.preventDefault();
+          }
+        }}
+        className="space-y-5"
+      >
         
         {(formData.role === 'logistic' || formData.role === 'branch_user' || formData.role === 'branch') && (
-          <div className={`flex items-center gap-3 p-4 rounded-xl border ${formData.ewbApiAccess ? 'bg-green-50 border-green-200 text-green-800' : 'bg-red-50 border-red-200 text-red-800'} w-full shadow-sm`}>
-            {formData.ewbApiAccess ? <CheckCircle2 className="w-6 h-6 text-green-600" /> : <XCircle className="w-6 h-6 text-red-500" />}
+          <div className={`flex items-center gap-3 p-3.5 rounded-xl border ${formData.ewbApiAccess ? 'bg-emerald-50/70 border-emerald-200 text-emerald-800' : 'bg-red-50/70 border-red-200 text-red-800'} w-full shadow-none`}>
+            {formData.ewbApiAccess ? <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" /> : <XCircle className="w-5 h-5 text-red-500 shrink-0" />}
             <div>
-              <h4 className="font-bold text-sm">E-Way Bill API Access: {formData.ewbApiAccess ? 'ENABLED' : 'DISABLED'}</h4>
-              <p className="text-xs opacity-80 mt-0.5">
+              <h4 className="font-semibold text-xs">E-Way Bill API Access: {formData.ewbApiAccess ? 'ENABLED' : 'DISABLED'}</h4>
+              <p className="text-[11px] opacity-80 mt-0.5">
                 {formData.ewbApiAccess 
                   ? 'You have active permission to generate and manage E-Way bills directly from the system.' 
                   : 'You do not have permission to use the E-Way Bill API. Contact Super Admin to enable this feature.'}
@@ -183,9 +214,9 @@ export default function ProfilePage() {
           </div>
         )}
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-          <Card className="border-none shadow-md bg-white overflow-hidden rounded-2xl h-full">
-          <CardHeader className="bg-gray-50/50 border-b border-gray-100 pb-4">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
+          <Card className="border border-slate-300/90 shadow-none bg-white overflow-hidden rounded-xl h-full py-0 gap-0">
+          <CardHeader className="bg-slate-50/80 border-b border-slate-200 py-2.5 px-5">
             <CardTitle className="text-sm font-semibold text-slate-700 uppercase tracking-wider flex items-center gap-2">
               <User className="w-4 h-4 text-brand-primary" />
               Personal Information
@@ -258,8 +289,8 @@ export default function ProfilePage() {
           </CardContent>
         </Card>
 
-        <Card className="border-none shadow-md bg-white overflow-hidden rounded-2xl h-full">
-          <CardHeader className="bg-gray-50/50 border-b border-gray-100 pb-4">
+        <Card className="border border-slate-300/90 shadow-none bg-white overflow-hidden rounded-xl h-full">
+          <CardHeader className="bg-slate-50/60 border-b border-slate-200/80 pb-4">
             <CardTitle className="text-sm font-semibold text-slate-700 uppercase tracking-wider flex items-center gap-2">
               <Lock className="w-4 h-4 text-brand-primary" />
               Security
@@ -302,8 +333,8 @@ export default function ProfilePage() {
         </div>
 
         {formData.role === 'logistic' && (
-          <Card className="border-none shadow-md bg-white overflow-hidden rounded-2xl w-full mb-6">
-            <CardHeader className="bg-gray-50/50 border-b border-gray-100 pb-4">
+          <Card className="border border-slate-300/90 shadow-none bg-white overflow-hidden rounded-xl w-full mb-6">
+            <CardHeader className="bg-slate-50/60 border-b border-slate-200/80 pb-4">
               <CardTitle className="text-sm font-semibold text-slate-700 uppercase tracking-wider flex items-center gap-2">
                 <Building2 className="w-4 h-4 text-brand-primary" />
                 Statutory & Branding

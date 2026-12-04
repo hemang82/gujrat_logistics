@@ -8,6 +8,7 @@ import { Label } from '@/components/ui/label';
 import { toast } from 'sonner';
 import { Building2, Plus, Loader2, Edit, Trash2, Mail, Phone, Eye, Copy } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog';
+import { Skeleton } from '@/components/ui/skeleton';
 import { useUserStore } from '@/store/useUserStore';
 import { redirect, useRouter } from 'next/navigation';
 import ConfirmDialog from '@/components/admin/ConfirmDialog';
@@ -165,44 +166,66 @@ export default function LogisticsManagementPage() {
   if (!user || !allowedRoles.includes(user.role)) return null;
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900 tracking-tight flex items-center gap-2">
-            <Building2 className="w-6 h-6 text-brand-primary" />
-            Logistic Companies
-          </h1>
-          <p className="text-sm text-gray-500 mt-1">Manage transport companies and their owner accounts.</p>
+    <div className="space-y-4 pb-8">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border border-slate-300/90 bg-white px-5 py-2.5 rounded-xl">
+        <div className="flex items-center gap-3">
+          <div className="h-8 w-8 rounded-lg bg-brand-primary/10 flex items-center justify-center shrink-0">
+            <Building2 className="w-4 h-4 text-brand-primary" />
+          </div>
+          <div>
+            <h1 className="text-lg font-bold text-slate-900 tracking-tight leading-tight">
+              Logistic Companies
+            </h1>
+            <p className="text-xs text-slate-500">Manage transport companies and their owner accounts.</p>
+          </div>
         </div>
-        <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
-          <Button onClick={openCreateModal} className="bg-brand-primary hover:bg-brand-primary-dark text-white h-12 w-full sm:w-auto px-6 rounded-xl font-semibold shadow-md flex items-center justify-center gap-2">
-            <Plus className="w-5 h-5" />
+        <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
+          <Button onClick={openCreateModal} size="sm" className="bg-brand-primary hover:bg-brand-primary-dark text-white h-9 w-full sm:w-auto px-4 rounded-lg font-semibold flex items-center justify-center gap-1.5 shadow-none">
+            <Plus className="w-4 h-4" />
             Add Logistic Company
           </Button>
         </div>
       </div>
 
-      <Card className="border-gray-200 shadow-sm overflow-hidden">
+      <Card className="border border-slate-300/90 shadow-none rounded-xl overflow-hidden bg-white">
         <div className="overflow-x-auto">
           <table className="w-full text-sm text-left">
-            <thead className="bg-gray-50 border-b border-gray-100 text-gray-600 font-medium">
-              <tr>
-                <th className="px-6 py-4 w-20 text-center">Sr.</th>
-                <th className="px-6 py-4">COMPANY DETAILS</th>
-                <th className="px-6 py-4">STATUTORY INFO</th>
-                <th className="px-6 py-4">CONTACT</th>
-                <th className="px-6 py-4 text-center">STATUS</th>
-                <th className="px-6 py-4 text-right">ACTIONS</th>
+            <thead className="bg-brand-primary/[0.06] border-b border-slate-300/80 text-slate-700 text-xs font-semibold uppercase tracking-wider">
+              <tr className="divide-x divide-slate-300/60">
+                <th className="px-4 py-3 w-16 text-center">Sr.</th>
+                <th className="px-4 py-3">Company Details</th>
+                <th className="px-4 py-3">Statutory Info</th>
+                <th className="px-4 py-3">Contact</th>
+                <th className="px-4 py-3 text-center">Status</th>
+                <th className="px-4 py-3 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100">
+            <tbody className="divide-y divide-slate-200/80">
               {isLoading ? (
-                <tr>
-                  <td colSpan={6} className="px-6 py-12 text-center text-gray-500">
-                    <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-brand-primary" />
-                    Loading companies...
-                  </td>
-                </tr>
+                Array.from({ length: 5 }).map((_, idx) => (
+                  <tr key={idx} className="divide-x divide-slate-200/70">
+                    <td className="px-4 py-3.5 text-center"><Skeleton className="h-4 w-6 mx-auto" /></td>
+                    <td className="px-4 py-3.5">
+                      <div className="flex items-center gap-3">
+                        <Skeleton className="w-9 h-9 rounded-lg shrink-0" />
+                        <div className="space-y-1.5">
+                          <Skeleton className="h-4 w-36" />
+                          <Skeleton className="h-3 w-24" />
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-4 py-3.5 space-y-1.5">
+                      <Skeleton className="h-3.5 w-28" />
+                      <Skeleton className="h-3.5 w-24" />
+                    </td>
+                    <td className="px-4 py-3.5 space-y-1.5">
+                      <Skeleton className="h-3.5 w-36" />
+                      <Skeleton className="h-3.5 w-28" />
+                    </td>
+                    <td className="px-4 py-3.5 text-center"><Skeleton className="h-5 w-16 rounded-full mx-auto" /></td>
+                    <td className="px-4 py-3.5 text-right"><Skeleton className="h-7 w-24 ml-auto rounded-md" /></td>
+                  </tr>
+                ))
               ) : logistics.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="px-6 py-12 text-center text-gray-500">
@@ -218,7 +241,7 @@ export default function LogisticsManagementPage() {
                 </tr>
               ) : (
                 logistics.map((logistic, index) => (
-                  <tr key={logistic._id} className="hover:bg-gray-50/80 transition-colors group">
+                  <tr key={logistic._id} className="hover:bg-slate-50/80 transition-colors group divide-x divide-slate-200/70">
                     <td className="px-6 py-4 text-center font-semibold text-slate-700">{index + 1}</td>
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-3">
@@ -429,28 +452,17 @@ export default function LogisticsManagementPage() {
       </Dialog>
 
       {/* Delete Confirmation Modal */}
-      <Dialog open={!!deleteId} onOpenChange={(open) => !open && setDeleteId(null)}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle className="text-red-600 flex items-center gap-2">
-              <Trash2 className="w-5 h-5" />
-              Confirm Deletion
-            </DialogTitle>
-            <DialogDescription className="pt-2">
-              Are you sure you want to delete this logistic company? This action cannot be undone.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter className="sm:justify-start gap-2 mt-4">
-            <Button type="button" variant="outline" onClick={() => setDeleteId(null)} disabled={isSubmitting}>
-              Cancel
-            </Button>
-            <Button type="button" variant="destructive" onClick={handleDelete} disabled={isSubmitting}>
-              {isSubmitting ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
-              Yes, Delete Company
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <ConfirmDialog
+        isOpen={!!deleteId}
+        onClose={() => setDeleteId(null)}
+        onConfirm={handleDelete}
+        title="Confirm Deletion"
+        description="Are you sure you want to delete this logistic company? This action cannot be undone."
+        confirmText="Yes, Delete Company"
+        variant="danger"
+        isLoading={isSubmitting}
+        closeOnConfirm={false}
+      />
 
       {/* Status Toggle Confirmation Modal */}
       <ConfirmDialog

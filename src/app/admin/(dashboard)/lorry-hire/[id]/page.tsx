@@ -4,9 +4,10 @@ import { authOptions } from '@/lib/auth';
 import connectToDatabase from '@/lib/db';
 import LorryHire from '@/models/LorryHire';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Truck, FileText, User, MapPin, Calendar, CheckCircle2, Clock, Printer, Edit3 } from 'lucide-react';
+import { ArrowLeft, Printer, Pencil } from 'lucide-react';
 import Link from 'next/link';
 import { formatDate } from '@/lib/dateUtils';
+import { StatusBadge } from '@/components/admin/StatusBadge';
 
 export default async function LorryHireDetailsPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -45,289 +46,254 @@ export default async function LorryHireDetailsPage({ params }: { params: Promise
   const challans = lorryHire.challans || [];
 
   return (
-    <div className="w-full mx-auto space-y-4 pb-12">
-      
-      {/* Top Header & Actions */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between bg-white py-3 px-4 rounded-xl shadow-xs border border-slate-200/90 gap-3">
-        <div className="flex items-center gap-3">
-          <Link href="/admin/lorry-hire">
-            <Button
-              type="button"
-              variant="outline"
-              className="h-8 w-8 p-0 rounded-lg shrink-0 text-slate-600 hover:text-brand-primary hover:bg-brand-primary/10 transition-colors border border-slate-200"
-              title="Go Back"
-            >
-              <ArrowLeft className="w-4 h-4" />
-            </Button>
-          </Link>
-          <div>
-            <h1 className="text-base sm:text-lg font-bold text-slate-800 leading-tight">View Lorry Hire Voucher</h1>
-            <p className="text-[11px] text-slate-500 mt-0.5">Voucher details, assigned challans & financials</p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
-          <Link href={`/admin/lorry-hire/${id}/edit`}>
-            <Button variant="outline" className="h-8 px-3 rounded-lg border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-semibold flex items-center gap-1.5">
-              <Edit3 className="w-3.5 h-3.5 text-slate-500" />
-              Edit Voucher
-            </Button>
-          </Link>
-          <Link href={`/admin/lorry-hire/${id}/print`} target="_blank">
-            <Button className="h-8 px-3.5 rounded-lg bg-brand-primary hover:bg-brand-primary-dark text-white text-xs font-bold flex items-center gap-1.5 shadow-xs">
-              <Printer className="w-3.5 h-3.5" />
-              Print Voucher
-            </Button>
-          </Link>
-        </div>
-      </div>
-
-      {/* Main Single Sheet Card */}
-      <div className="bg-white p-4 sm:p-6 rounded-2xl shadow-xs border border-slate-200/90 space-y-6">
-        
-        {/* Banner / Title Row */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-slate-100 gap-4">
-          <div className="flex items-center gap-3.5">
-            <div className="w-11 h-11 bg-brand-primary/10 rounded-xl flex items-center justify-center shrink-0 border border-brand-primary/20 text-brand-primary">
-              <FileText className="w-6 h-6" />
-            </div>
+    <div className="w-full pb-2">
+      {/* Unified Single Sheet View Details Card */}
+      <div className="bg-white border border-slate-300/90 shadow-none rounded-xl">
+        {/* Unified Header */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between px-4 py-2.5 border-b border-slate-200 bg-white rounded-t-xl gap-2.5">
+          <div className="flex items-center gap-3">
+            <Link href="/admin/lorry-hire">
+              <Button
+                type="button"
+                variant="outline"
+                className="h-8 w-8 p-0 rounded-lg shrink-0 text-slate-600 hover:text-brand-primary hover:bg-brand-primary/10 transition-colors border border-slate-200 shadow-none"
+                title="Go Back"
+              >
+                <ArrowLeft className="w-4 h-4" />
+              </Button>
+            </Link>
             <div>
-              <div className="flex items-center gap-2.5">
-                <h2 className="text-lg font-bold text-slate-900">Voucher No:</h2>
-                <span className="text-base font-black text-brand-primary bg-brand-primary/10 px-2.5 py-0.5 rounded-md border border-brand-primary/20">
+              <div className="flex items-center gap-2">
+                <h1 className="text-sm sm:text-base font-semibold text-slate-800 leading-tight">
                   {lorryHire.voucherNo}
-                </span>
+                </h1>
+                <StatusBadge status={lorryHire.status || 'pending'} />
               </div>
-              <p className="text-xs text-slate-500 font-medium mt-1 flex items-center gap-1.5">
-                <Calendar className="w-3.5 h-3.5 text-slate-400" />
-                Date: <span className="font-bold text-slate-700">{formatDate(lorryHire.date)}</span>
+              <p className="text-[11px] text-slate-500 leading-tight mt-0.5">
+                Lorry Hire Voucher • {formatDate(lorryHire.date)}
               </p>
             </div>
           </div>
-          
-          <div className="flex items-center gap-3">
-            <div className="text-right sm:block flex items-center justify-between w-full sm:w-auto">
-              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">Status</span>
-              <span className={`px-2.5 py-1 rounded-full text-xs font-bold capitalize inline-flex items-center gap-1 border mt-0.5
-                ${lorryHire.status === 'completed' 
-                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200' 
-                  : 'bg-amber-50 text-amber-700 border-amber-200'}
-              `}>
-                {lorryHire.status === 'completed' ? <CheckCircle2 className="w-3 h-3 text-emerald-600" /> : <Clock className="w-3 h-3 text-amber-600" />}
-                {lorryHire.status || 'Pending'}
-              </span>
-            </div>
+          <div className="flex items-center gap-2">
+            <Link href={`/admin/lorry-hire/${id}/edit`}>
+              <Button type="button" variant="outline" className="h-8.5 px-3 rounded-[8px] bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 text-xs font-semibold flex items-center gap-1.5 shadow-none transition-colors">
+                <Pencil className="w-3.5 h-3.5" /> Edit
+              </Button>
+            </Link>
+            <Link href={`/api/admin/lorry-hire/${id}/pdf`} target="_blank" rel="noopener noreferrer">
+              <Button type="button" className="h-8.5 px-3.5 rounded-[8px] bg-brand-primary hover:bg-brand-primary-dark text-white text-xs font-semibold flex items-center gap-1.5 shadow-none transition-colors">
+                <Printer className="w-3.5 h-3.5" /> Print
+              </Button>
+            </Link>
           </div>
         </div>
 
-        {/* 1. TOP SECTION: Assigned Challans & Financial Summary */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
-          
-          {/* Challans List (Takes 2 Columns) */}
-          <div className="lg:col-span-2 space-y-2.5">
-            <div className="flex items-center justify-between pb-1.5 border-b border-slate-100">
-              <div className="flex items-center gap-2">
-                <span className="w-1.5 h-3.5 bg-brand-primary rounded-full inline-block"></span>
-                <span className="text-xs font-bold text-slate-800 tracking-wide">
+        <div className="px-4 py-3 space-y-3">
+          {/* 1. Metadata Summary Grid */}
+          <div className="bg-slate-50/70 border border-slate-200/90 rounded-lg px-4 py-3 grid grid-cols-2 sm:grid-cols-5 gap-x-6 gap-y-2.5">
+            <div className="min-w-0">
+              <span className="text-[10px] text-slate-500 font-semibold uppercase tracking-wider block whitespace-nowrap">From Branch</span>
+              <span className="font-semibold text-xs text-slate-800 mt-0.5 block">{lorryHire.fromBranch?.name || 'N/A'}</span>
+            </div>
+            <div className="min-w-0">
+              <span className="text-[10px] text-slate-500 font-semibold uppercase tracking-wider block whitespace-nowrap">To Branch</span>
+              <span className="font-semibold text-xs text-slate-800 mt-0.5 block">{lorryHire.toBranch?.name || 'N/A'}</span>
+            </div>
+            <div className="min-w-0">
+              <span className="text-[10px] text-slate-500 font-semibold uppercase tracking-wider block whitespace-nowrap">Truck No.</span>
+              <span className="font-bold text-xs text-slate-800 uppercase mt-0.5 block">{lorryHire.truckNo?.vehicleNumber || 'N/A'}</span>
+            </div>
+            <div className="min-w-0">
+              <span className="text-[10px] text-slate-500 font-semibold uppercase tracking-wider block whitespace-nowrap">Driver Name</span>
+              <span className="font-semibold text-xs text-slate-800 mt-0.5 block">{lorryHire.driver?.name || 'Not Specified'}</span>
+            </div>
+            <div className="min-w-0">
+              <span className="text-[10px] text-slate-500 font-semibold uppercase tracking-wider block whitespace-nowrap">Balance Paid By</span>
+              <span className="font-semibold text-xs text-slate-800 mt-0.5 block">{lorryHire.balancePaidBy?.name || 'Not Specified'}</span>
+            </div>
+          </div>
+
+          {/* 2. Assigned Challans & Financial Summary */}
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
+            {/* Challans List (Takes 2 Columns) */}
+            <div className="lg:col-span-2">
+              <div className="flex items-center gap-1.5 pb-1 mb-2 border-b border-slate-100">
+                <span className="w-1 h-2.5 bg-brand-primary/70 rounded-full inline-block"></span>
+                <span className="booking-section-title font-semibold text-slate-400 uppercase tracking-[0.08em]">
                   Assigned Challans ({challans.length})
                 </span>
               </div>
+
+              {challans.length > 0 ? (
+                <div className="border border-slate-300/90 rounded-lg overflow-hidden bg-white">
+                  <div className="overflow-x-auto">
+                  <table className="w-full text-xs text-left border-collapse">
+                    <thead>
+                      <tr className="bg-brand-primary/[0.06] border-b border-brand-primary/20 divide-x divide-slate-200/80 booking-table-header font-semibold uppercase text-slate-600 tracking-wider whitespace-nowrap">
+                        <th className="py-2 px-2.5">Challan No</th>
+                        <th className="py-2 px-2.5">Station</th>
+                        <th className="py-2 px-2.5">CEWB No</th>
+                        <th className="py-2 px-2.5 text-center">LRs</th>
+                        <th className="py-2 px-2.5 text-center">Pkgs</th>
+                        <th className="py-2 px-2.5 text-center">Weight</th>
+                        <th className="py-2 px-2.5 text-right">Freight</th>
+                        <th className="py-2 px-2.5 text-right text-orange-700">To Pay</th>
+                        <th className="py-2 px-2.5 text-right text-emerald-700">Paid</th>
+                        <th className="py-2 px-2.5 text-right text-blue-700">T.B.B</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 font-medium text-slate-700 bg-white">
+                      {challans.map((c: any) => {
+                        const totalPackages = c.bookings?.reduce((acc: number, b: any) => acc + (b.items?.reduce((sum: number, item: any) => sum + (Number(item.packages) || 0), 0) || b.material?.quantity || 1), 0) || 0;
+                        const totalWeight = c.bookings?.reduce((acc: number, b: any) => acc + (b.items?.reduce((sum: number, item: any) => sum + (Number(item.weight) || 0), 0) || b.material?.weight || 0), 0) || 0;
+                        const totalLRFreight = c.bookings?.reduce((acc: number, b: any) => acc + (Number(b.charges?.freightAmount) || Number(b.charges?.totalAmount) || 0), 0) || 0;
+                        
+                        const toPayTotal = c.bookings?.reduce((acc: number, b: any) => acc + (b.paymentCondition === 'to_pay' ? (Number(b.charges?.totalAmount) || Number(b.charges?.freightAmount) || 0) : 0), 0) || 0;
+                        const paidTotal = c.bookings?.reduce((acc: number, b: any) => acc + (b.paymentCondition === 'paid' ? (Number(b.charges?.totalAmount) || Number(b.charges?.freightAmount) || 0) : 0), 0) || 0;
+                        const tbbTotal = c.bookings?.reduce((acc: number, b: any) => acc + (b.paymentCondition === 'tbb' ? (Number(b.charges?.totalAmount) || Number(b.charges?.freightAmount) || 0) : 0), 0) || 0;
+
+                        return (
+                          <tr key={c._id} className="hover:bg-slate-50/70 transition-colors divide-x divide-slate-100 whitespace-nowrap">
+                            <td className="py-2 px-2.5 font-semibold text-brand-primary tabular-nums uppercase">
+                              <Link href={`/admin/challans/${c._id}`} className="hover:underline">
+                                {c.branch?.code || 'CH'}-{c.challanNumber}
+                              </Link>
+                            </td>
+                            <td className="py-2 px-2.5 font-semibold text-brand-primary uppercase">{c.memoDestinationBranch?.name || c.memoDestinationBranch?.code || c.memoDestinationBranch || 'N/A'}</td>
+                            <td className={`py-2 px-2.5 tabular-nums ${c.cewbNo ? 'font-mono text-emerald-700 font-semibold' : 'text-slate-400'}`}>
+                              {c.cewbNo || '-'}
+                            </td>
+                            <td className="py-2 px-2.5 font-semibold text-slate-800 text-center tabular-nums">{c.bookings?.length || 0}</td>
+                            <td className="py-2 px-2.5 text-center tabular-nums">{totalPackages}</td>
+                            <td className="py-2 px-2.5 text-center tabular-nums">{totalWeight} KG</td>
+                            <td className="py-2 px-2.5 text-right font-semibold tabular-nums">₹{totalLRFreight}</td>
+                            <td className="py-2 px-2.5 text-right font-semibold text-orange-600 tabular-nums">
+                              {toPayTotal > 0 ? `₹${toPayTotal}` : '-'}
+                            </td>
+                            <td className="py-2 px-2.5 text-right font-semibold text-emerald-600 tabular-nums">
+                              {paidTotal > 0 ? `₹${paidTotal}` : '-'}
+                            </td>
+                            <td className="py-2 px-2.5 text-right font-semibold text-blue-600 tabular-nums">
+                              {tbbTotal > 0 ? `₹${tbbTotal}` : '-'}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                    <tfoot>
+                      <tr className="bg-brand-primary/[0.04] font-bold text-slate-800 border-t border-brand-primary/20 divide-x divide-slate-200/80 whitespace-nowrap">
+                        <td colSpan={3} className="py-2 px-2.5 text-left uppercase text-[11px]">
+                          Total Challans: <span className="text-brand-primary font-bold">{challans.length}</span>
+                        </td>
+                        <td className="py-2 px-2.5 text-center font-bold text-slate-800 tabular-nums">
+                          {challans.reduce((acc: number, c: any) => acc + (c.bookings?.length || 0), 0)}
+                        </td>
+                        <td className="py-2 px-2.5 text-center text-brand-primary font-bold tabular-nums">
+                          {challans.reduce((acc: number, c: any) => acc + (c.bookings?.reduce((bAcc: number, b: any) => bAcc + (b.items?.reduce((sum: number, item: any) => sum + (Number(item.packages) || 0), 0) || b.material?.quantity || 1), 0) || 0), 0)}
+                        </td>
+                        <td className="py-2 px-2.5 text-center text-brand-primary font-bold tabular-nums">
+                          {challans.reduce((acc: number, c: any) => acc + (c.bookings?.reduce((bAcc: number, b: any) => bAcc + (b.items?.reduce((sum: number, item: any) => sum + (Number(item.weight) || 0), 0) || b.material?.weight || 0), 0) || 0), 0)} KG
+                        </td>
+                        <td className="py-2 px-2.5 text-right text-brand-primary font-bold tabular-nums">
+                          ₹{challans.reduce((acc: number, c: any) => acc + (c.bookings?.reduce((bAcc: number, b: any) => bAcc + (Number(b.charges?.freightAmount) || Number(b.charges?.totalAmount) || 0), 0) || 0), 0)}
+                        </td>
+                        <td className="py-2 px-2.5 text-right text-orange-600 font-bold tabular-nums">
+                          ₹{challans.reduce((acc: number, c: any) => acc + (c.bookings?.reduce((bAcc: number, b: any) => bAcc + (b.paymentCondition === 'to_pay' ? (Number(b.charges?.totalAmount) || Number(b.charges?.freightAmount) || 0) : 0), 0) || 0), 0)}
+                        </td>
+                        <td className="py-2 px-2.5 text-right text-emerald-600 font-bold tabular-nums">
+                          ₹{challans.reduce((acc: number, c: any) => acc + (c.bookings?.reduce((bAcc: number, b: any) => bAcc + (b.paymentCondition === 'paid' ? (Number(b.charges?.totalAmount) || Number(b.charges?.freightAmount) || 0) : 0), 0) || 0), 0)}
+                        </td>
+                        <td className="py-2 px-2.5 text-right text-blue-600 font-bold tabular-nums">
+                          ₹{challans.reduce((acc: number, c: any) => acc + (c.bookings?.reduce((bAcc: number, b: any) => bAcc + (b.paymentCondition === 'tbb' ? (Number(b.charges?.totalAmount) || Number(b.charges?.freightAmount) || 0) : 0), 0) || 0), 0)}
+                        </td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                  </div>
+                </div>
+              ) : (
+                <div className="text-center p-6 border border-dashed border-slate-200 rounded-lg text-slate-400 text-xs">
+                  No Challans attached to this Lorry Hire.
+                </div>
+              )}
             </div>
 
-            {challans.length > 0 ? (
-              <div className="border border-slate-200/90 rounded-xl overflow-x-auto shadow-xs bg-white">
-                <table className="w-full text-xs text-left">
-                  <thead className="bg-gray-50 text-slate-700 font-bold border-b border-slate-200 uppercase tracking-wider">
-                    <tr>
-                      <th className="p-3 border-r border-slate-200 font-bold">Challan No</th>
-                      <th className="p-3 border-r border-slate-200 font-bold">Station</th>
-                      <th className="p-3 border-r border-slate-200 text-center font-bold">LRs</th>
-                      <th className="p-3 border-r border-slate-200 text-center font-bold">Packages</th>
-                      <th className="p-3 border-r border-slate-200 text-center font-bold">Weight (KG)</th>
-                      <th className="p-3 border-r border-slate-200 text-center font-bold">Freight</th>
-                      <th className="p-3 border-r border-slate-200 text-center font-bold text-orange-600">To Pay</th>
-                      <th className="p-3 border-r border-slate-200 text-center font-bold text-emerald-600">Paid</th>
-                      <th className="p-3 text-center font-bold text-blue-600">T.B.B</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-100 text-gray-700 font-semibold">
-                    {challans.map((c: any) => {
-                      const totalPackages = c.bookings?.reduce((acc: number, b: any) => acc + (b.items?.reduce((sum: number, item: any) => sum + (Number(item.packages) || 0), 0) || b.material?.quantity || 1), 0) || 0;
-                      const totalWeight = c.bookings?.reduce((acc: number, b: any) => acc + (b.items?.reduce((sum: number, item: any) => sum + (Number(item.weight) || 0), 0) || b.material?.weight || 0), 0) || 0;
-                      const totalLRFreight = c.bookings?.reduce((acc: number, b: any) => acc + (Number(b.charges?.freightAmount) || Number(b.charges?.totalAmount) || 0), 0) || 0;
-                      
-                      const toPayTotal = c.bookings?.reduce((acc: number, b: any) => acc + (b.paymentCondition === 'to_pay' ? (Number(b.charges?.totalAmount) || Number(b.charges?.freightAmount) || 0) : 0), 0) || 0;
-                      const paidTotal = c.bookings?.reduce((acc: number, b: any) => acc + (b.paymentCondition === 'paid' ? (Number(b.charges?.totalAmount) || Number(b.charges?.freightAmount) || 0) : 0), 0) || 0;
-                      const tbbTotal = c.bookings?.reduce((acc: number, b: any) => acc + (b.paymentCondition === 'tbb' ? (Number(b.charges?.totalAmount) || Number(b.charges?.freightAmount) || 0) : 0), 0) || 0;
-
-                      return (
-                        <tr key={c._id} className="hover:bg-gray-50/70 transition-colors">
-                          <td className="p-3 font-bold text-brand-primary border-r border-slate-100">CH-{c.challanNumber}</td>
-                          <td className="p-3 font-bold text-brand-primary uppercase border-r border-slate-100">{c.memoDestinationBranch?.name || c.memoDestinationBranch?.code || c.memoDestinationBranch || 'N/A'}</td>
-                          <td className="p-3 font-bold text-slate-800 text-center border-r border-slate-100">{c.bookings?.length || 0}</td>
-                          <td className="p-3 text-center border-r border-slate-100 font-semibold text-slate-700">{totalPackages}</td>
-                          <td className="p-3 text-center border-r border-slate-100 font-semibold text-slate-700">{totalWeight} KG</td>
-                          <td className="p-3 text-center font-bold text-slate-800 border-r border-slate-100">₹{totalLRFreight}</td>
-                          <td className="p-3 text-center font-bold text-orange-600 border-r border-slate-100">
-                            {toPayTotal > 0 ? `₹${toPayTotal}` : '-'}
-                          </td>
-                          <td className="p-3 text-center font-bold text-emerald-600 border-r border-slate-100">
-                            {paidTotal > 0 ? `₹${paidTotal}` : '-'}
-                          </td>
-                          <td className="p-3 text-center font-bold text-blue-600">
-                            {tbbTotal > 0 ? `₹${tbbTotal}` : '-'}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                  <tfoot className="bg-brand-primary/5 text-gray-700 font-bold border-t-2 border-brand-primary/20">
-                    <tr>
-                      <td colSpan={2} className="p-3 text-left uppercase text-xs">
-                        Total Challans: <span className="text-brand-primary text-sm font-black">{challans.length}</span>
-                      </td>
-                      <td className="p-3 text-center font-bold text-slate-800 text-sm">
-                        {challans.reduce((acc: number, c: any) => acc + (c.bookings?.length || 0), 0)}
-                      </td>
-                      <td className="p-3 text-center text-brand-primary text-sm font-bold">
-                        {challans.reduce((acc: number, c: any) => acc + (c.bookings?.reduce((bAcc: number, b: any) => bAcc + (b.items?.reduce((sum: number, item: any) => sum + (Number(item.packages) || 0), 0) || b.material?.quantity || 1), 0) || 0), 0)}
-                      </td>
-                      <td className="p-3 text-center text-brand-primary text-sm font-bold">
-                        {challans.reduce((acc: number, c: any) => acc + (c.bookings?.reduce((bAcc: number, b: any) => bAcc + (b.items?.reduce((sum: number, item: any) => sum + (Number(item.weight) || 0), 0) || b.material?.weight || 0), 0) || 0), 0)} KG
-                      </td>
-                      <td className="p-3 text-center text-brand-primary text-sm font-bold">
-                        ₹{challans.reduce((acc: number, c: any) => acc + (c.bookings?.reduce((bAcc: number, b: any) => bAcc + (Number(b.charges?.freightAmount) || Number(b.charges?.totalAmount) || 0), 0) || 0), 0)}
-                      </td>
-                      <td className="p-3 text-center text-orange-600 text-sm font-bold">
-                        ₹{challans.reduce((acc: number, c: any) => acc + (c.bookings?.reduce((bAcc: number, b: any) => bAcc + (b.paymentCondition === 'to_pay' ? (Number(b.charges?.totalAmount) || Number(b.charges?.freightAmount) || 0) : 0), 0) || 0), 0)}
-                      </td>
-                      <td className="p-3 text-center text-emerald-600 text-sm font-bold">
-                        ₹{challans.reduce((acc: number, c: any) => acc + (c.bookings?.reduce((bAcc: number, b: any) => bAcc + (b.paymentCondition === 'paid' ? (Number(b.charges?.totalAmount) || Number(b.charges?.freightAmount) || 0) : 0), 0) || 0), 0)}
-                      </td>
-                      <td className="p-3 text-center text-blue-600 text-sm font-bold">
-                        ₹{challans.reduce((acc: number, c: any) => acc + (c.bookings?.reduce((bAcc: number, b: any) => bAcc + (b.paymentCondition === 'tbb' ? (Number(b.charges?.totalAmount) || Number(b.charges?.freightAmount) || 0) : 0), 0) || 0), 0)}
-                      </td>
-                    </tr>
-                  </tfoot>
-                </table>
-              </div>
-            ) : (
-              <div className="text-center p-6 border border-dashed border-slate-200 rounded-xl text-slate-400 text-xs">
-                No Challans attached to this Lorry Hire.
-              </div>
-            )}
-          </div>
-
-          {/* Financials Summary (Right Side Box) */}
-          <div className="space-y-2.5">
-            <div className="flex items-center justify-between pb-1.5 border-b border-slate-100">
-              <div className="flex items-center gap-2">
-                <span className="w-1.5 h-3.5 bg-brand-primary rounded-full inline-block"></span>
-                <span className="text-xs font-bold text-slate-800 tracking-wide">
+            {/* Financials Summary (Right Side Box) */}
+            <div>
+              <div className="flex items-center gap-1.5 pb-1 mb-2 border-b border-slate-100">
+                <span className="w-1 h-2.5 bg-brand-primary/70 rounded-full inline-block"></span>
+                <span className="booking-section-title font-semibold text-slate-400 uppercase tracking-[0.08em]">
                   Financial Summary
                 </span>
               </div>
-            </div>
 
-            <div className="border border-slate-200/90 rounded-xl overflow-hidden shadow-xs">
-              <table className="w-full text-xs">
-                <tbody className="divide-y divide-slate-100">
-                  <tr className="bg-white">
-                    <td className="py-2.5 px-3.5 text-slate-600 font-semibold">Total Amount</td>
-                    <td className="py-2.5 px-3.5 text-right font-black text-slate-900">
-                      ₹ {Number(lorryHire.totalAmount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                    </td>
-                  </tr>
-                  <tr className="bg-slate-50/50">
-                    <td className="py-2.5 px-3.5 text-slate-600 font-semibold">Advance Amount</td>
-                    <td className="py-2.5 px-3.5 text-right font-bold text-emerald-600">
-                      ₹ {Number(lorryHire.advanceAmount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                    </td>
-                  </tr>
-                  {Number(lorryHire.commission || 0) > 0 && (
+              <div className="border border-slate-300/90 rounded-lg overflow-hidden bg-white">
+                <table className="w-full text-xs">
+                  <tbody className="divide-y divide-slate-100">
                     <tr className="bg-white">
-                      <td className="py-2.5 px-3.5 text-slate-600 font-semibold">Commission</td>
-                      <td className="py-2.5 px-3.5 text-right font-bold text-rose-600">
-                        - ₹ {Number(lorryHire.commission || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                      <td className="py-2 px-3 text-slate-600 font-medium">Total Amount</td>
+                      <td className="py-2 px-3 text-right font-bold text-slate-900 tabular-nums">
+                        ₹ {Number(lorryHire.totalAmount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                       </td>
                     </tr>
-                  )}
-                  {Number(lorryHire.hamali || 0) > 0 && (
                     <tr className="bg-slate-50/50">
-                      <td className="py-2.5 px-3.5 text-slate-600 font-semibold">Hamali</td>
-                      <td className="py-2.5 px-3.5 text-right font-bold text-slate-800">
-                        + ₹ {Number(lorryHire.hamali || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                      <td className="py-2 px-3 text-slate-600 font-medium">Advance Amount</td>
+                      <td className="py-2 px-3 text-right font-semibold text-emerald-600 tabular-nums">
+                        ₹ {Number(lorryHire.advanceAmount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                       </td>
                     </tr>
-                  )}
-                  {Number(lorryHire.tds || 0) > 0 && (
-                    <tr className="bg-white">
-                      <td className="py-2.5 px-3.5 text-slate-600 font-semibold">TDS</td>
-                      <td className="py-2.5 px-3.5 text-right font-bold text-slate-800">
-                        ₹ {Number(lorryHire.tds || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                    {Number(lorryHire.commission || 0) > 0 && (
+                      <tr className="bg-white">
+                        <td className="py-2 px-3 text-slate-600 font-medium">Commission</td>
+                        <td className="py-2 px-3 text-right font-semibold text-rose-600 tabular-nums">
+                          - ₹ {Number(lorryHire.commission || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                        </td>
+                      </tr>
+                    )}
+                    {Number(lorryHire.hamali || 0) > 0 && (
+                      <tr className="bg-slate-50/50">
+                        <td className="py-2 px-3 text-slate-600 font-medium">Hamali</td>
+                        <td className="py-2 px-3 text-right font-semibold text-slate-800 tabular-nums">
+                          + ₹ {Number(lorryHire.hamali || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                        </td>
+                      </tr>
+                    )}
+                    {Number(lorryHire.tds || 0) > 0 && (
+                      <tr className="bg-white">
+                        <td className="py-2 px-3 text-slate-600 font-medium">TDS</td>
+                        <td className="py-2 px-3 text-right font-semibold text-slate-800 tabular-nums">
+                          ₹ {Number(lorryHire.tds || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                        </td>
+                      </tr>
+                    )}
+                    <tr className="bg-emerald-50/80 border-t border-emerald-200">
+                      <td className="py-2.5 px-3 text-slate-800 font-bold text-xs uppercase">Balance Amount</td>
+                      <td className="py-2.5 px-3 text-right font-bold text-emerald-800 text-sm tabular-nums">
+                        ₹ {Number(lorryHire.balanceAmount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                       </td>
                     </tr>
-                  )}
-                  <tr className="bg-emerald-50/80 border-t-2 border-emerald-300">
-                    <td className="py-3 px-3.5 text-slate-800 font-black text-xs uppercase">Balance Amount</td>
-                    <td className="py-3 px-3.5 text-right font-black text-emerald-800 text-sm">
-                      ₹ {Number(lorryHire.balanceAmount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                    </td>
-                  </tr>
-                  {lorryHire.balancePaidBy && (
-                    <tr className="bg-white">
-                      <td className="py-2 px-3.5 text-slate-500 font-semibold text-[11px]">Balance Payable At</td>
-                      <td className="py-2 px-3.5 text-right font-bold text-slate-700 text-[11px] uppercase">
-                        {lorryHire.balancePaidBy.name} ({lorryHire.balancePaidBy.code})
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
+                    {lorryHire.balancePaidBy && (
+                      <tr className="bg-white">
+                        <td className="py-2 px-3 text-slate-500 font-medium text-[11px]">Balance Payable At</td>
+                        <td className="py-2 px-3 text-right font-semibold text-slate-700 text-[11px] uppercase">
+                          {lorryHire.balancePaidBy.name} ({lorryHire.balancePaidBy.code})
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
             </div>
           </div>
-        </div>
 
-        {/* 2. BOTTOM SECTION: Clean Document Meta Table */}
-        <div className="pt-2 border-t border-slate-100">
-          <div className="bg-slate-50/80 rounded-xl border border-slate-200/90 p-4 space-y-3">
-            {/* 5 Primary Attributes */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 text-xs pb-3 border-b border-slate-200/60">
-              <div>
-                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">From Branch</span>
-                <p className="font-bold text-slate-800 text-xs">{lorryHire.fromBranch?.name || 'N/A'}</p>
-              </div>
-
-              <div>
-                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">To Branch</span>
-                <p className="font-bold text-slate-800 text-xs">{lorryHire.toBranch?.name || 'N/A'}</p>
-              </div>
-
-              <div>
-                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Truck / Vehicle</span>
-                <p className="font-black text-slate-900 text-xs tracking-wide">{lorryHire.truckNo?.vehicleNumber || 'N/A'}</p>
-              </div>
-
-              <div>
-                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Driver</span>
-                <p className="font-bold text-slate-800 text-xs">{lorryHire.driver?.name || 'Not Specified'}</p>
-              </div>
-
-              <div>
-                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Balance Paid By</span>
-                <p className="font-bold text-slate-800 text-xs">{lorryHire.balancePaidBy?.name || 'Not Specified'}</p>
-              </div>
-            </div>
-
-            {/* Remark / Notes Full Width - Never Truncates */}
-            <div className="text-xs">
-              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Remark / Notes</span>
-              <p className="font-medium text-slate-700 text-xs italic whitespace-pre-wrap leading-relaxed">
-                {lorryHire.remark || 'None'}
-              </p>
-            </div>
+          {/* Remarks Compact Strip */}
+          <div className="border border-slate-200/90 rounded-lg px-3.5 py-2 bg-slate-50/50 flex items-center gap-2 text-xs">
+            <span className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider shrink-0">Remarks:</span>
+            <span className="text-slate-700 font-medium">
+              {lorryHire.remark || 'No remarks'}
+            </span>
           </div>
         </div>
-
       </div>
     </div>
   );

@@ -14,6 +14,7 @@ import ListActions from '@/components/admin/ListActions';
 import ExpensesFilter from '@/components/admin/ExpensesFilter';
 import StatusFilter from '@/components/admin/StatusFilter';
 import { formatDate } from '@/lib/dateUtils';
+import { formatCurrency } from '@/lib/currencyUtils';
 
 export const dynamic = 'force-dynamic';
 
@@ -115,145 +116,142 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <h1 className="text-3xl font-bold text-brand-text-primary">Expenses & Maintenance</h1>
-          <p className="text-brand-text-secondary mt-1">Track fuel, tolls, repairs, and trip expenses.</p>
-        </div>
-        <div className="flex flex-wrap gap-3">
-          <Link href="/admin/expenses/new">
-            <Button className="bg-brand-primary hover:bg-brand-primary-dark text-white h-12 px-6 rounded-xl font-semibold shadow-md flex items-center gap-2">
-              <Plus className="w-5 h-5" />
-              Log Expense
+    <div className="w-full pb-6 space-y-5">
+      {/* Analytics Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <Card className="border border-brand-primary/30 shadow-none rounded-xl bg-gradient-to-br from-brand-primary to-brand-primary-dark text-white py-0 gap-0">
+          <CardContent className="p-4 sm:p-5 flex items-center justify-between">
+            <div>
+              <p className="text-brand-primary-light font-medium text-xs uppercase tracking-wider mb-1">Total Expenses (This Month)</p>
+              <h3 className="text-2xl font-bold tabular-nums">{formatCurrency(totalMonthAmount)}</h3>
+            </div>
+            <div className="w-10 h-10 rounded-lg bg-white/20 flex items-center justify-center shrink-0">
+              <Wallet className="w-5 h-5 text-white" />
+            </div>
+          </CardContent>
+        </Card>
+        <Card className="border border-slate-300/90 shadow-none rounded-xl bg-white py-0 gap-0">
+          <CardContent className="p-4 sm:p-5 flex items-center justify-between">
+            <div>
+              <p className="text-slate-500 font-medium text-xs uppercase tracking-wider mb-1">Fuel Expenses</p>
+              <h3 className="text-2xl font-bold text-slate-800 tabular-nums">{formatCurrency(totalFuel)}</h3>
+            </div>
+          </CardContent>
+        </Card>
+        <Card className="border border-slate-300/90 shadow-none rounded-xl bg-white py-0 gap-0">
+          <CardContent className="p-4 sm:p-5 flex items-center justify-between">
+            <div>
+              <p className="text-slate-500 font-medium text-xs uppercase tracking-wider mb-1">Maintenance / Repair</p>
+              <h3 className="text-2xl font-bold text-slate-800 tabular-nums">{formatCurrency(totalMaintenance)}</h3>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card className="border border-slate-300/90 shadow-none rounded-xl bg-white overflow-visible py-0 gap-0">
+        {/* Line 1: Unified Title & Primary Action */}
+        <div className="flex flex-row justify-between items-center px-5 py-2.5 border-b border-slate-200 bg-white rounded-t-xl gap-3">
+          <div className="min-w-0">
+            <h1 className="text-sm sm:text-base font-semibold text-slate-800 tracking-tight leading-tight flex items-center gap-2">
+              <Wallet className="w-4 h-4 text-brand-primary shrink-0" />
+              <span>Expenses &amp; Maintenance</span>
+            </h1>
+            <p className="text-[11px] text-slate-500 font-normal leading-tight mt-0.5 truncate">Track fuel, tolls, repairs, and trip expenses</p>
+          </div>
+          <Link href="/admin/expenses/new" className="shrink-0">
+            <Button className="bg-brand-primary hover:bg-brand-primary-dark text-white h-9 px-3.5 rounded-lg text-xs font-semibold shadow-none flex items-center gap-1.5 transition-all">
+              <Plus className="w-3.5 h-3.5" />
+              <span>Log Expense</span>
             </Button>
           </Link>
         </div>
-      </div>
 
-      {/* Analytics Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <Card className="border-none shadow-sm rounded-2xl bg-gradient-to-br from-brand-primary to-brand-primary-dark text-white">
-          <CardContent className="p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-brand-primary-light font-medium text-sm mb-1">Total Expenses (This Month)</p>
-                <h3 className="text-3xl font-bold">₹{totalMonthAmount.toLocaleString('en-IN')}</h3>
-              </div>
-              <div className="w-12 h-12 rounded-full bg-white/20 flex items-center justify-center">
-                <Wallet className="w-6 h-6 text-white" />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        <Card className="border-none shadow-sm rounded-2xl bg-white border border-orange-100">
-          <CardContent className="p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-gray-500 font-medium text-sm mb-1">Fuel Expenses</p>
-                <h3 className="text-3xl font-bold text-gray-800">₹{totalFuel.toLocaleString('en-IN')}</h3>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        <Card className="border-none shadow-sm rounded-2xl bg-white border border-red-100">
-          <CardContent className="p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-gray-500 font-medium text-sm mb-1">Maintenance / Repair</p>
-                <h3 className="text-3xl font-bold text-gray-800">₹{totalMaintenance.toLocaleString('en-IN')}</h3>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      <Card className="border-none shadow-sm rounded-2xl bg-white overflow-hidden">
-        <CardHeader className="border-b border-gray-100 pb-4">
-          <div className="flex flex-col xl:flex-row justify-between items-start xl:items-center gap-4">
-            <CardTitle className="text-xl font-bold text-brand-text-primary whitespace-nowrap">Recent Expenses</CardTitle>
-            <div className="flex flex-col xl:flex-row gap-3 items-start xl:items-center w-full xl:w-auto">
-              <StatusFilter
-                paramName="type"
-                placeholder="All Types"
-                options={[
-                  { value: 'fuel', label: 'Fuel / Diesel' },
-                  { value: 'toll', label: 'Toll Tax' },
-                  { value: 'maintenance', label: 'Maintenance' },
-                  { value: 'driver_bhatta', label: 'Driver Bhatta' },
-                  { value: 'rto_challan', label: 'RTO / Challan' },
-                  { value: 'other', label: 'Other' },
-                ]}
-              />
-              <ExpensesFilter />
-            </div>
+        {/* Line 2: Slim Filter Strip */}
+        <div className="border-b border-slate-200 px-5 py-2 bg-slate-50/70 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-2">
+          <span className="text-xs font-medium text-slate-500 hidden xl:inline-block tabular-nums">
+            Showing <span className="font-semibold text-slate-700">{expenses.length}</span> of <span className="font-semibold text-slate-700">{totalExpenses}</span> Expenses
+          </span>
+          <div className="flex flex-wrap gap-2 items-center w-full xl:w-auto">
+            <StatusFilter
+              paramName="type"
+              placeholder="All Types"
+              options={[
+                { value: 'fuel', label: 'Fuel / Diesel' },
+                { value: 'toll', label: 'Toll Tax' },
+                { value: 'maintenance', label: 'Maintenance' },
+                { value: 'driver_bhatta', label: 'Driver Bhatta' },
+                { value: 'rto_challan', label: 'RTO / Challan' },
+                { value: 'other', label: 'Other' },
+              ]}
+            />
+            <ExpensesFilter />
           </div>
-        </CardHeader>
-        <CardContent className="p-0">
+        </div>
+        <CardContent className="p-0 rounded-b-xl overflow-hidden">
           {/* Desktop View */}
           <div className="overflow-x-auto hidden md:block">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="bg-gray-50/50 text-gray-500 text-sm border-b border-gray-100 whitespace-nowrap">
-                  <th className="font-semibold p-4 w-20 text-center">Sr.</th>
-                  <th className="font-semibold p-4">Date</th>
-                  <th className="font-semibold p-4">Type</th>
-                  <th className="font-semibold p-4">Vehicle</th>
+                <tr className="bg-brand-primary/[0.06] text-slate-800 text-[11px] font-semibold uppercase tracking-wider border-b border-brand-primary/20 divide-x divide-brand-primary/15 whitespace-nowrap">
+                  <th className="py-2.5 px-3.5 w-16 text-center">Sr.</th>
+                  <th className="py-2.5 px-3.5">Date</th>
+                  <th className="py-2.5 px-3.5">Type</th>
+                  <th className="py-2.5 px-3.5">Vehicle</th>
                   {(session?.user as any)?.role === 'logistic' && (
-                    <th className="font-semibold p-4">Branch</th>
+                    <th className="py-2.5 px-3.5">Branch</th>
                   )}
-                  <th className="font-semibold p-4">Driver / LR</th>
-                  <th className="font-semibold p-4">Amount</th>
-                  <th className="font-semibold p-4">Payment</th>
-                  <th className="font-semibold p-4 text-right">Actions</th>
+                  <th className="py-2.5 px-3.5">Driver / LR</th>
+                  <th className="py-2.5 px-3.5 text-right">Amount</th>
+                  <th className="py-2.5 px-3.5">Payment</th>
+                  <th className="py-2.5 px-3.5 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-50">
+              <tbody className="divide-y divide-slate-200/80 text-[13px]">
                 {expenses.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="p-8 text-center text-gray-500">
+                    <td colSpan={8} className="p-8 text-center text-slate-500">
                       <div className="flex flex-col items-center justify-center">
-                        <FileText className="w-12 h-12 text-gray-300 mb-3" />
-                        <p>No expenses logged yet.</p>
+                        <FileText className="w-12 h-12 text-slate-300 mb-3" />
+                        <p className="font-medium">No expenses logged yet.</p>
                       </div>
                     </td>
                   </tr>
                 ) : (
                   expenses.map((expense: any, index: number) => (
-                    <tr key={expense._id.toString()} className="hover:bg-gray-50/50 transition-colors whitespace-nowrap">
-                      <td className="p-4 text-center font-semibold text-slate-700">{(page - 1) * limit + index + 1}</td>
-                      <td className="p-4 text-sm text-gray-600">
+                    <tr key={expense._id.toString()} className="odd:bg-white even:bg-slate-50/40 hover:bg-emerald-50/40 transition-colors divide-x divide-slate-200/60 whitespace-nowrap">
+                      <td className="py-2.5 px-3.5 text-center font-medium text-xs text-slate-600 tabular-nums">{(page - 1) * limit + index + 1}</td>
+                      <td className="py-2.5 px-3.5 text-slate-700 font-medium tabular-nums">
                         {formatDate(expense.date)}
                       </td>
-                      <td className="p-4">
-                        <span className={`px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider border inline-block ${getExpenseColor(expense.expenseType)}`}>
+                      <td className="py-2.5 px-3.5">
+                        <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold uppercase tracking-wider border inline-block ${getExpenseColor(expense.expenseType)}`}>
                           {expense.expenseType.replace('_', ' ')}
                         </span>
                       </td>
-                      <td className="p-4 text-sm font-semibold text-brand-text-primary">
+                      <td className="py-2.5 px-3.5 font-semibold text-slate-900">
                         {expense.vehicle?.vehicleNumber || 'N/A'}
                       </td>
                       {(session?.user as any)?.role === 'logistic' && (
-                        <td className="p-4">
+                        <td className="py-2.5 px-3.5">
                           {expense.branch ? (
-                            <span className="font-semibold text-gray-800 text-sm">{expense.branch.name}</span>
+                            <span className="font-medium text-slate-800">{expense.branch.name}</span>
                           ) : (
-                            <span className="text-[11px] font-semibold px-2 py-1 bg-gray-100 text-gray-500 rounded-md border border-gray-200">Unassigned</span>
+                            <span className="text-[11px] font-medium px-2 py-0.5 bg-slate-100 text-slate-500 rounded-md border border-slate-200">Unassigned</span>
                           )}
                         </td>
                       )}
-                      <td className="p-4 text-sm text-gray-600">
-                        {expense.driver && <span className="block">{expense.driver.name}</span>}
-                        {expense.booking && <span className="block text-xs text-brand-primary">{expense.booking.lrNumber}</span>}
+                      <td className="py-2.5 px-3.5 text-slate-700">
+                        {expense.driver && <span className="block font-medium">{expense.driver.name}</span>}
+                        {expense.booking && <span className="block text-xs text-brand-primary font-semibold">{expense.booking.lrNumber}</span>}
                         {!expense.driver && !expense.booking && '-'}
                       </td>
-                      <td className="p-4 font-bold text-gray-800">
-                        ₹{expense.amount.toLocaleString('en-IN')}
+                      <td className="py-2.5 px-3.5 text-right font-semibold text-slate-900 tabular-nums">
+                        {formatCurrency(expense.amount)}
                       </td>
-                      <td className="p-4 text-sm capitalize text-gray-600">
+                      <td className="py-2.5 px-3.5 capitalize text-slate-700 font-medium">
                         {expense.paymentMethod}
                       </td>
-                      <td className="p-4 text-right">
+                      <td className="py-2 px-3.5 text-right">
                         <ListActions 
                           id={expense._id.toString()} 
                           moduleName="expenses" 
@@ -282,7 +280,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
                     <span className={`px-2 py-0.5 rounded text-xs font-bold uppercase tracking-wider border ${getExpenseColor(expense.expenseType)}`}>
                       {expense.expenseType.replace('_', ' ')}
                     </span>
-                    <span className="font-bold text-gray-800 text-sm">₹{expense.amount.toLocaleString('en-IN')}</span>
+                    <span className="font-bold text-gray-800 text-sm">{formatCurrency(expense.amount)}</span>
                   </div>
                   {(session?.user as any)?.role === 'logistic' && (
                     <div className="mb-2">

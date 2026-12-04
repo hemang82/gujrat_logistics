@@ -28,6 +28,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
         path: 'challans',
         populate: [
           { path: 'bookings', model: 'Booking' },
+          { path: 'branch', model: 'Branch', select: 'name code' },
           { path: 'memoDestinationBranch', model: 'Branch', select: 'name code' }
         ]
       })
@@ -95,7 +96,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     if (addedChallans.length > 0) {
       await Challan.updateMany(
         { _id: { $in: addedChallans } },
-        { $set: { status: 'in_transit' } }
+        { $set: { status: 'in_transit', inTransitAt: new Date() } }
       );
     }
 
@@ -103,7 +104,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     if (removedChallans.length > 0) {
       await Challan.updateMany(
         { _id: { $in: removedChallans } },
-        { $set: { status: 'pending' } }
+        { $set: { status: 'pending' }, $unset: { inTransitAt: 1 } }
       );
     }
 

@@ -246,16 +246,16 @@ export default function ConsolidatedEwayBillPage() {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="w-full pb-8 space-y-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between bg-white px-5 py-2.5 rounded-xl border border-slate-300/90 gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900 tracking-tight">Generate CEWB</h1>
-          <p className="text-sm text-gray-500 mt-1">Select Pending LRs to group into a Consolidated E-Way Bill (CEWB).</p>
+          <h1 className="text-sm sm:text-base font-semibold text-slate-800 tracking-tight">Generate CEWB</h1>
+          <p className="text-[11px] text-slate-500 mt-0.5">Select Pending LRs to group into a Consolidated E-Way Bill (CEWB)</p>
         </div>
       </div>
 
       {/* Challan Selection Row */}
-      <Card className="border-brand-primary/20 bg-brand-primary/5 shadow-sm overflow-visible">
+      <Card className="border border-brand-primary/30 bg-brand-primary/[0.04] shadow-none rounded-xl overflow-visible py-0 gap-0">
         <CardContent className="p-4 flex flex-col sm:flex-row items-center gap-4 overflow-visible">
           <Label className="text-xs uppercase tracking-wider text-brand-primary font-bold whitespace-nowrap">Load from Challan</Label>
           <div className="relative max-w-xs w-full">

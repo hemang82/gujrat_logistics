@@ -20,9 +20,24 @@ export interface IChallan extends Document {
   remark?: string;
   isDeleted: boolean;
   status: 'pending' | 'in_transit' | 'delivered';
+  inTransitAt?: Date;
   createdBy?: mongoose.Types.ObjectId;
   cewbNo?: string;
   cewbUrl?: string;
+  dispatchLocation?: {
+    lat: number;
+    lng: number;
+    capturedAt?: Date;
+  };
+  receiveMethod?: 'qr' | 'manual';
+  receivedAt?: Date;
+  receivedByName?: string;
+  receiveLocation?: {
+    lat: number;
+    lng: number;
+    accuracy?: number;
+    capturedAt?: Date;
+  };
 }
 
 const ChallanSchema = new Schema<IChallan>(
@@ -46,9 +61,24 @@ const ChallanSchema = new Schema<IChallan>(
     remark: { type: String },
     isDeleted: { type: Boolean, default: false },
     status: { type: String, enum: ['pending', 'in_transit', 'delivered'], default: 'pending' },
+    inTransitAt: { type: Date },
     createdBy: { type: Schema.Types.ObjectId, ref: 'User' },
     cewbNo: { type: String },
     cewbUrl: { type: String },
+    dispatchLocation: {
+      lat: { type: Number },
+      lng: { type: Number },
+      capturedAt: { type: Date },
+    },
+    receiveMethod: { type: String, enum: ['qr', 'manual'] },
+    receivedAt: { type: Date },
+    receivedByName: { type: String },
+    receiveLocation: {
+      lat: { type: Number },
+      lng: { type: Number },
+      accuracy: { type: Number },
+      capturedAt: { type: Date },
+    },
   },
   { timestamps: true }
 );

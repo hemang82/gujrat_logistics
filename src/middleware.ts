@@ -15,9 +15,9 @@ export async function middleware(req: NextRequest) {
   // 2. Identify the route category
   const isAuthPage = pathname.startsWith('/admin/login');
   const isHomePage = pathname === '/';
-  const isAdminRoute = pathname.startsWith('/admin');
-  const isLogisticRoute = pathname.startsWith('/logistic');
-  const isBranchPrefixRoute = pathname.startsWith('/branch');
+  const isAdminRoute = pathname === '/admin' || pathname.startsWith('/admin/');
+  const isLogisticRoute = pathname === '/logistic' || pathname.startsWith('/logistic/');
+  const isBranchPrefixRoute = pathname === '/branch' || pathname.startsWith('/branch/');
 
   const segments = pathname.split('/').filter(Boolean);
   const firstSegment = segments[0] || '';

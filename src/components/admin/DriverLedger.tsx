@@ -8,6 +8,8 @@ import { Label } from '@/components/ui/label';
 import { ThemeSelect } from '@/components/ui/theme-select';
 import { ReceiptText, IndianRupee, ArrowDownUp } from 'lucide-react';
 import { useRouter } from 'next/navigation';
+import { formatCurrency } from '@/lib/currencyUtils';
+import { toast } from 'sonner';
 
 export default function DriverLedger({ driverId, transactions }: { driverId: string, transactions: any[] }) {
   const router = useRouter();
@@ -63,7 +65,7 @@ export default function DriverLedger({ driverId, transactions }: { driverId: str
       setFormData({ type: 'advance_given', amount: '', description: '' });
       router.refresh();
     } catch (err: any) {
-      alert(err.message);
+      toast.error(err.message || 'Failed to add transaction');
     } finally {
       setIsSubmitting(false);
     }
@@ -71,11 +73,11 @@ export default function DriverLedger({ driverId, transactions }: { driverId: str
 
   return (
     <div className="space-y-6">
-      <div className="flex justify-between items-center bg-white p-6 rounded-2xl shadow-sm">
+      <div className="flex justify-between items-center bg-white p-5 rounded-xl border border-slate-300/90">
         <div>
           <h3 className="text-sm font-bold text-gray-500 uppercase tracking-wider mb-1">Driver Balance</h3>
           <div className={`text-4xl font-black ${runningBalance > 0 ? 'text-red-500' : 'text-green-600'}`}>
-            ₹{Math.abs(runningBalance).toLocaleString('en-IN')}
+            {formatCurrency(Math.abs(runningBalance))}
           </div>
           <p className="text-sm font-medium mt-1 text-gray-500">
             {runningBalance > 0 ? 'Driver holds company money' : runningBalance < 0 ? 'Company owes driver money' : 'Account Settled'}

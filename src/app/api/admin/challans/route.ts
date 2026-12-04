@@ -76,10 +76,12 @@ export async function GET(request: Request) {
     if (search) {
       const searchRegex = new RegExp(search, 'i');
       
-      // Look up matching references
-      const matchingVehicles = await Vehicle.find({ vehicleNumber: searchRegex }, '_id').lean();
-      const matchingDrivers = await Driver.find({ name: searchRegex }, '_id').lean();
-      const matchingBranches = await Branch.find({ name: searchRegex }, '_id').lean();
+      // Look up matching references in parallel
+      const [matchingVehicles, matchingDrivers, matchingBranches] = await Promise.all([
+        Vehicle.find({ vehicleNumber: searchRegex }, '_id').lean(),
+        Driver.find({ name: searchRegex }, '_id').lean(),
+        Branch.find({ name: searchRegex }, '_id').lean(),
+      ]);
       
       const vehicleIds = matchingVehicles.map(v => v._id);
       const driverIds = matchingDrivers.map(d => d._id);
@@ -97,18 +99,20 @@ export async function GET(request: Request) {
       }
     }
 
-    const totalChallans = await Challan.countDocuments(query);
-    const challans = await Challan.find(query)
-      .sort({ createdAt: -1 })
-      .skip(skip)
-      .limit(limit)
-      .populate('bookings', 'lrNumber bookingDate consignor consignee charges items material paymentCondition ewayBillNo')
-      .populate('truckNo', 'vehicleNumber')
-      .populate('driverName', 'name')
-      .populate('branch', 'name code')
-      .populate('memoDestinationBranch', 'name code')
-      .populate('lrToBranch', 'name code')
-      .lean();
+    const [totalChallans, challans] = await Promise.all([
+      Challan.countDocuments(query),
+      Challan.find(query)
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limit)
+        .populate('bookings', 'lrNumber bookingDate consignor consignee charges items material paymentCondition ewayBillNo')
+        .populate('truckNo', 'vehicleNumber')
+        .populate('driverName', 'name')
+        .populate('branch', 'name code')
+        .populate('memoDestinationBranch', 'name code')
+        .populate('lrToBranch', 'name code')
+        .lean(),
+    ]);
 
     return NextResponse.json({
       challans,
@@ -227,6 +231,13 @@ export async function POST(request: Request) {
       }
     }
 
+    if (!data.memoDestinationBranch) {
+      return NextResponse.json(
+        { error: 'Destination Branch is required to create a Challan.' },
+        { status: 400 }
+      );
+    }
+
     const newChallan = new Challan({
       challanNumber,
       branch: data.branch,
@@ -246,7 +257,16 @@ export async function POST(request: Request) {
       commission: data.commission || 0,
       remark: data.remark,
       status: 'pending',
-      createdBy: (session.user as any).id
+      createdBy: (session.user as any).id,
+      ...(data.dispatchLocation?.lat != null && data.dispatchLocation?.lng != null
+        ? {
+            dispatchLocation: {
+              lat: Number(data.dispatchLocation.lat),
+              lng: Number(data.dispatchLocation.lng),
+              capturedAt: new Date(),
+            },
+          }
+        : {}),
     });
 
     await newChallan.save();

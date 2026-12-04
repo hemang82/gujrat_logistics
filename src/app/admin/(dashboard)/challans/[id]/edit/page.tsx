@@ -8,6 +8,7 @@ import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { toast } from 'sonner';
+import { invalidateLiveCache } from '@/lib/liveCache';
 import { ThemeSelect } from '@/components/ui/theme-select';
 import { SearchSelect } from '@/components/ui/search-select';
 import { DatePicker } from '@/components/ui/date-picker';
@@ -617,22 +618,7 @@ export default function EditChallanPage() {
   };
 
   // Keyboard Shortcut: Enter to update Challan
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Enter') {
-        const target = e.target as HTMLElement | null;
-        if (!target) return;
-        if (target.closest('[role="dialog"]') || target.closest('.fixed.inset-0')) return;
-        if (target.tagName === 'TEXTAREA' || target.tagName === 'BUTTON' || target.tagName === 'A' || target.closest('button')) return;
-
-        e.preventDefault();
-        const form = document.getElementById('edit-challan-form') as HTMLFormElement;
-        if (form) form.requestSubmit();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
+  // Enter inside form inputs must not auto-submit; only Submit button submits.
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -656,6 +642,7 @@ export default function EditChallanPage() {
       });
 
       if (response.ok) {
+        invalidateLiveCache('/api/admin/challans');
         toast.success('Challan updated successfully!');
         router.push('/admin/challans');
         router.refresh();
@@ -1003,8 +990,6 @@ export default function EditChallanPage() {
               return;
             }
             e.preventDefault();
-            const form = document.getElementById('edit-challan-form') as HTMLFormElement;
-            if (form) form.requestSubmit();
           }
         }}
         className="space-y-3"
@@ -1306,10 +1291,10 @@ export default function EditChallanPage() {
             {/* Loaded LRs Table List */}
             {pendingLrs.length > 0 && (
               <>
-              <div className="overflow-x-auto border border-gray-100 rounded-lg overflow-hidden mt-2 bg-white min-h-[240px]">
+              <div className="overflow-x-auto border border-slate-300/90 rounded-lg overflow-hidden mt-2 bg-white">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-gray-50 text-slate-700 font-semibold uppercase tracking-wider font-bold">
-                    <tr>
+                  <thead className="bg-brand-primary/[0.06] border-b border-brand-primary/20 booking-table-header font-semibold uppercase tracking-wider text-slate-600">
+                    <tr className="divide-x divide-slate-200/80">
                       <th className="p-3 w-12 text-center">Sr.</th>
                       <th className="p-3 w-10 text-center">
                         <input 
@@ -1349,7 +1334,7 @@ export default function EditChallanPage() {
                       return (
                         <tr 
                            key={item._id} 
-                           className={`hover:bg-gray-50/50 transition-colors relative hover:z-50 ${!isChecked ? 'opacity-50 line-through text-gray-400 bg-gray-50/30' : ''}`}
+                           className={`hover:bg-gray-50/50 transition-colors relative hover:z-50 divide-x divide-slate-100 ${!isChecked ? 'opacity-50 line-through text-gray-400 bg-gray-50/30' : ''}`}
                         >
                           <td className="p-3 text-center text-gray-500 font-bold">{index + 1}</td>
                           <td className="p-3 w-10 text-center">
@@ -1465,8 +1450,8 @@ export default function EditChallanPage() {
                       );
                     })}
                   </tbody>
-                  <tfoot className="bg-brand-primary/5 text-gray-700 font-bold border-t-2 border-brand-primary/20">
-                    <tr>
+                  <tfoot className="bg-brand-primary/5 text-gray-700 font-bold border-t border-brand-primary/20">
+                    <tr className="divide-x divide-slate-200/80">
                       <td colSpan={2} className="p-3"></td>
                       <td className="p-3 text-left uppercase text-xs">Total LRs: <span className="text-brand-primary text-sm">{loadedLrs.length}</span></td>
                       <td colSpan={2} className="p-3"></td>

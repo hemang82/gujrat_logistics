@@ -3,9 +3,9 @@ import { authOptions } from '@/lib/auth';
 import connectToDatabase from '@/lib/db';
 import Branch from '@/models/Branch';
 import User from '@/models/User';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Plus, Search, FileText, Download, MapPin } from 'lucide-react';
+import { Plus, MapPin } from 'lucide-react';
 import Link from 'next/link';
 import Pagination from '@/components/admin/Pagination';
 import ListActions from '@/components/admin/ListActions';
@@ -61,81 +61,86 @@ export default async function BranchesPage({
 
   const skip = (page - 1) * limit;
 
-  // Fetch paginated branches
-  const branches = await Branch.find(query)
-    .sort({ name: 1 })
-    .skip(skip)
-    .limit(limit)
-    .lean();
-
-  const totalBranches = await Branch.countDocuments(query);
+  // Fetch paginated branches & total count in parallel
+  const [branches, totalBranches] = await Promise.all([
+    Branch.find(query)
+      .sort({ name: 1 })
+      .skip(skip)
+      .limit(limit)
+      .lean(),
+    Branch.countDocuments(query),
+  ]);
   const totalPages = Math.ceil(totalBranches / limit);
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-brand-text-primary">Branches & Outlets</h1>
-          <p className="text-brand-text-secondary mt-1">Manage corporate offices, agent points, and delivery hubs.</p>
+    <div className="w-full pb-6">
+      <Card className="border border-slate-300/90 shadow-none rounded-xl bg-white overflow-visible py-0 gap-0">
+        {/* Line 1: Unified Title & Primary Actions */}
+        <div className="flex flex-row justify-between items-center px-5 py-2.5 border-b border-slate-200 bg-white rounded-t-xl gap-3">
+          <div className="min-w-0">
+            <h1 className="text-sm sm:text-base font-semibold text-slate-800 tracking-tight leading-tight truncate">Branches &amp; Outlets</h1>
+            <p className="text-[11px] text-slate-500 font-normal leading-tight mt-0.5 truncate">Manage corporate offices, agent points, and delivery hubs</p>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <Link href="/admin/branches/new">
+              <Button className="bg-brand-primary hover:bg-brand-primary-dark text-white h-9 px-3.5 rounded-lg text-xs font-semibold shadow-none flex items-center justify-center gap-1.5 transition-all">
+                <Plus className="w-3.5 h-3.5" />
+                <span>Add New Branch</span>
+              </Button>
+            </Link>
+          </div>
         </div>
-        <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
-          <Link href="/admin/branches/new" className="w-full sm:w-auto">
-            <Button className="bg-brand-primary hover:bg-brand-primary-dark text-white h-12 w-full px-6 rounded-xl font-semibold shadow-md flex items-center justify-center gap-2">
-              <Plus className="w-5 h-5" />
-              Add New Branch
-            </Button>
-          </Link>
-        </div>
-      </div>
 
-      <Card className="border-none shadow-sm rounded-2xl bg-white overflow-hidden">
-        <CardHeader className="border-b border-gray-100 pb-4">
-          <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
-            <CardTitle className="text-xl font-bold text-brand-text-primary">All Branches</CardTitle>
+        {/* Line 2: Slim Filter Strip */}
+        <div className="border-b border-slate-200 px-5 py-2 bg-slate-50/70">
+          <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-2">
+            <span className="text-xs font-medium text-slate-500 hidden lg:inline-block">
+              Showing <span className="font-semibold text-slate-700">{branches.length}</span> of <span className="font-semibold text-slate-700">{totalBranches}</span> Branches
+            </span>
             <BranchesFilter />
           </div>
-        </CardHeader>
-        <CardContent className="p-0">
+        </div>
+        <CardContent className="p-0 rounded-b-xl overflow-hidden">
           {/* Desktop Table View */}
           <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="bg-gray-50/50 text-gray-500 text-sm border-b border-gray-100 whitespace-nowrap">
-                  <th className="font-semibold p-4 w-20 text-center">Sr.</th>
-                  <th className="font-semibold p-4">Code</th>
-                  <th className="font-semibold p-4">Branch Name</th>
-                  <th className="font-semibold p-4">State</th>
-                  <th className="font-semibold p-4">PinCode</th>
-                  <th className="font-semibold p-4">Phone</th>
-                  <th className="font-semibold p-4">Type</th>
-                  <th className="font-semibold p-4 text-right">Actions</th>
+                <tr className="bg-brand-primary/[0.06] text-slate-800 text-[11px] font-semibold uppercase tracking-wider border-b border-brand-primary/20 divide-x divide-brand-primary/15 whitespace-nowrap">
+                  <th className="py-2.5 px-3.5 w-16 text-center">Sr.</th>
+                  <th className="py-2.5 px-3.5">Code</th>
+                  <th className="py-2.5 px-3.5">Branch Name</th>
+                  <th className="py-2.5 px-3.5">State</th>
+                  <th className="py-2.5 px-3.5">PinCode</th>
+                  <th className="py-2.5 px-3.5">Phone</th>
+                  <th className="py-2.5 px-3.5">Type</th>
+                  <th className="py-2.5 px-3.5 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-50">
+              <tbody className="divide-y divide-slate-200/80 text-[13px]">
                 {branches.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="p-8 text-center text-gray-500">
+                    <td colSpan={8} className="p-8 text-center text-slate-500">
                       <div className="flex flex-col items-center justify-center">
-                        <MapPin className="w-12 h-12 text-gray-300 mb-3" />
-                        <p>No branches found. Add a new branch to get started.</p>
+                        <MapPin className="w-12 h-12 text-slate-300 mb-3" />
+                        <p className="font-medium">No branches found. Add a new branch to get started.</p>
                       </div>
                     </td>
                   </tr>
                 ) : (
                   branches.map((br: any, index: number) => (
-                    <tr key={br._id.toString()} className="hover:bg-gray-50/50 transition-colors whitespace-nowrap">
-                      <td className="p-4 text-center font-semibold text-slate-700">{(page - 1) * limit + index + 1}</td>
-                      <td className="p-4 font-bold text-brand-primary uppercase">{br.code}</td>
-                      <td className="p-4 text-sm font-semibold text-brand-text-primary">{br.name}</td>
-                      <td className="p-4 text-sm text-gray-600">{br.state}</td>
-                      <td className="p-4 text-sm text-gray-600">{br.pincode || 'N/A'}</td>
-                      <td className="p-4 text-sm text-gray-600">{br.phone || 'N/A'}</td>
-                      <td className="p-4">
-                        <span className="text-xs font-bold uppercase px-2 py-1 rounded bg-brand-primary/5 text-brand-primary">
+                    <tr key={br._id.toString()} className="odd:bg-white even:bg-slate-50/40 hover:bg-emerald-50/40 transition-colors divide-x divide-slate-200/60 whitespace-nowrap">
+                      <td className="py-2.5 px-3.5 text-center font-medium text-xs text-slate-600 tabular-nums">{(page - 1) * limit + index + 1}</td>
+                      <td className="py-2.5 px-3.5 font-semibold text-brand-primary uppercase">{br.code}</td>
+                      <td className="py-2.5 px-3.5 font-medium text-slate-900">{br.name}</td>
+                      <td className="py-2.5 px-3.5 text-slate-700 font-medium">{br.state}</td>
+                      <td className="py-2.5 px-3.5 text-slate-700 font-medium tabular-nums">{br.pincode || 'N/A'}</td>
+                      <td className="py-2.5 px-3.5 text-slate-700 font-medium tabular-nums">{br.phone || 'N/A'}</td>
+                      <td className="py-2.5 px-3.5">
+                        <span className="text-[11px] font-semibold uppercase px-2 py-0.5 rounded bg-brand-primary/10 text-brand-primary border border-brand-primary/15">
                           {br.bookingInward === 'B' ? 'Booking Only' : br.bookingInward === 'I' ? 'Inward Only' : 'Both (B/I)'}
                         </span>
                       </td>
-                      <td className="p-4 text-right">
+                      <td className="py-2 px-3.5 text-right">
                         <ListActions
                           id={br._id.toString()}
                           moduleName="branches"

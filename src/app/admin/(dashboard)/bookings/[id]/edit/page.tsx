@@ -13,6 +13,8 @@ import { Plus, Trash2, ArrowLeft, Printer, ShieldCheck, ChevronDown, MapPin, Ale
 import { useUserStore } from '@/store/useUserStore';
 import { SearchSelect } from '@/components/ui/search-select';
 import { BranchAutocomplete } from '@/components/ui/branch-autocomplete';
+import { PortalDropdown } from '@/components/ui/portal-dropdown';
+import { MultiEwbField } from '@/components/ui/multi-ewb-field';
 import { getWhatsAppShareLink } from '@/lib/whatsappShare';
 
 
@@ -46,17 +48,26 @@ export default function EditBookingPage() {
   const [activeDescriptionIndex, setActiveDescriptionIndex] = useState<number | null>(null);
   const [packagingHighlightIndex, setPackagingHighlightIndex] = useState(-1);
   const [descriptionHighlightIndex, setDescriptionHighlightIndex] = useState(-1);
+  const consignorAnchorRef = useRef<HTMLDivElement>(null);
+  const consigneeAnchorRef = useRef<HTMLDivElement>(null);
+  const pkgsInputRefs = useRef<(HTMLInputElement | null)[]>([]);
   const packagingDropdownRefs = useRef<(HTMLDivElement | null)[]>([]);
   const descriptionDropdownRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const packagingInputAnchorRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const descriptionInputAnchorRefs = useRef<(HTMLDivElement | null)[]>([]);
 
-  const handleFetchEwayBill = async (forceRefresh: boolean | any = false) => {
+  const handleFetchEwayBill = async (overrideNumber?: string | boolean, forceRefresh: boolean = false) => {
+    const isBool = typeof overrideNumber === 'boolean';
+    const targetEwb = (!isBool && typeof overrideNumber === 'string' ? overrideNumber : formData.ewayBillNo || '').trim();
+    const shouldRefresh = isBool ? overrideNumber : forceRefresh;
+
     setErrors(prev => {
       const copy = { ...prev };
       delete copy.ewayBillNo;
       return copy;
     });
 
-    if (!formData.ewayBillNo || formData.ewayBillNo.length !== 12) {
+    if (!targetEwb || !/^\d{12}$/.test(targetEwb)) {
       setErrors(prev => ({
         ...prev,
         ewayBillNo: "Please enter a valid 12-digit E-Way Bill Number"
@@ -66,7 +77,7 @@ export default function EditBookingPage() {
 
     setIsFetchingEway(true);
     try {
-      const url = `/api/admin/bookings/fetch-ewaybill?number=${formData.ewayBillNo}${forceRefresh ? '&refresh=true' : ''}`;
+      const url = `/api/admin/bookings/fetch-ewaybill?number=${targetEwb}${shouldRefresh ? '&refresh=true' : ''}`;
       const res = await fetch(url);
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
@@ -334,7 +345,7 @@ export default function EditBookingPage() {
       if (name === 'grNo') {
         value = value.replace(/[^a-zA-Z0-9-]/g, '').toUpperCase();
       } else if (name === 'ewayBillNo') {
-        value = value.replace(/\D/g, '');
+        value = value.replace(/\D/g, '').slice(0, 12);
       } else {
         value = value.replace(/[^0-9.]/g, '');
         if ((value.match(/\./g) || []).length > 1) {
@@ -604,7 +615,11 @@ export default function EditBookingPage() {
   };
 
   const addItem = () => {
+    const nextIndex = items.length;
     setItems([...items, { packages: '', packaging: '', description: '', weight: '', nw: 'N', rate: '', amount: '' }]);
+    setTimeout(() => {
+      pkgsInputRefs.current[nextIndex]?.focus();
+    }, 0);
   };
 
   const deleteItem = (index: number) => {
@@ -636,6 +651,20 @@ export default function EditBookingPage() {
 
   
 
+  const validateEwbBlur = (val: string) => {
+    const cleaned = (val || '').trim();
+    if (cleaned.length > 0 && cleaned.length < 12) {
+      setErrors(prev => ({ ...prev, ewayBillNo: 'E-Way Bill must be 12 digits' }));
+    } else {
+      setErrors(prev => {
+        if (!prev.ewayBillNo) return prev;
+        const copy = { ...prev };
+        delete copy.ewayBillNo;
+        return copy;
+      });
+    }
+  };
+
   const validateForm = () => {
     const newErrors: Record<string, string> = {};
 
@@ -658,8 +687,11 @@ export default function EditBookingPage() {
     if (formData.consignorGst && !gstRegex.test(formData.consignorGst)) newErrors.consignorGst = "Invalid GST format";
     if (formData.consigneeGst && !gstRegex.test(formData.consigneeGst)) newErrors.consigneeGst = "Invalid GST format";
 
-    const ewayRegex = /^\d{12}$/;
-    if (formData.ewayBillNo && !ewayRegex.test(formData.ewayBillNo)) newErrors.ewayBillNo = "E-Way Bill must be exactly 12 digits";
+    if (formData.ewayBillNo) {
+      const ewbs = formData.ewayBillNo.split(',').map(s => s.trim()).filter(Boolean);
+      const isAll12 = ewbs.length > 0 && ewbs.every(e => /^\d{12}$/.test(e));
+      if (!isAll12) newErrors.ewayBillNo = "E-Way Bill must be exactly 12 digits";
+    }
 
     items.forEach((item, index) => {
       if (!item.packages) newErrors[`item_${index}_packages`] = "Please enter Pkgs";
@@ -829,28 +861,7 @@ export default function EditBookingPage() {
   }
 
   return (
-    <div className="w-full pb-4">
-      {/* Compact Header Card */}
-      <div className="mb-2.5 flex items-center justify-between bg-white py-2 px-3.5 rounded-xl shadow-xs border border-slate-200/90">
-        <div className="flex items-center gap-3">
-          <Button
-            type="button"
-            onClick={() => router.back()}
-            variant="outline"
-            className="h-8 w-8 p-0 rounded-lg shrink-0 text-gray-600 hover:text-brand-primary hover:bg-brand-primary/10 transition-colors border border-gray-200"
-            title="Go Back"
-          >
-            <ArrowLeft className="w-4 h-4" />
-          </Button>
-          <div>
-            <h1 className="text-sm sm:text-base font-bold text-gray-800 leading-tight">
-              {isManual ? 'Edit Manual Booking' : 'Edit Booking'}
-            </h1>
-            <p className="text-[11px] text-gray-500 leading-tight mt-0.5">Modify lorry receipt (bilty) details</p>
-          </div>
-        </div>
-      </div>
-
+    <div className="w-full pb-2">
       <form
         id="edit-booking-form"
         onSubmit={handleSubmit}
@@ -877,12 +888,32 @@ export default function EditBookingPage() {
       >
 
         {/* Unified Single Sheet Card Container */}
-        <div className="bg-white border border-slate-200/90 shadow-xs rounded-xl p-3.5 sm:p-4 relative z-10 !overflow-visible space-y-4">
+        <div className="bg-white border border-slate-300/90 shadow-none rounded-xl relative z-10 !overflow-visible">
+          <div className="flex items-center justify-between px-4 py-2 border-b border-slate-200 bg-white rounded-t-xl">
+            <div className="flex items-center gap-3">
+              <Button
+                type="button"
+                onClick={() => router.back()}
+                variant="outline"
+                className="h-8 w-8 p-0 rounded-lg shrink-0 text-slate-600 hover:text-brand-primary hover:bg-brand-primary/10 transition-colors border border-slate-200 shadow-none"
+                title="Go Back"
+              >
+                <ArrowLeft className="w-4 h-4" />
+              </Button>
+              <div>
+                <h1 className="text-sm sm:text-base font-semibold text-slate-800 leading-tight">
+                  {isManual ? 'Edit Manual Booking' : 'Edit Booking'}
+                </h1>
+                <p className="text-[11px] text-slate-500 leading-tight mt-0.5">Modify lorry receipt (bilty) details</p>
+              </div>
+            </div>
+          </div>
+          <div className="px-4 py-2.5 space-y-2.5">
           {/* Section 1: Booking & Route Details */}
           <div className="relative z-40 focus-within:z-50 !overflow-visible">
-            <div className="flex items-center gap-2 pb-1.5 mb-2.5 border-b border-slate-100">
-              <span className="w-1.5 h-3.5 bg-brand-primary rounded-full inline-block"></span>
-              <span className="text-[11px] font-bold text-slate-700 tracking-wider">
+            <div className="flex items-center gap-2 pb-1 mb-1.5 border-b border-slate-100">
+              <span className="w-1 h-2.5 bg-brand-primary/70 rounded-full inline-block"></span>
+              <span className="booking-section-title font-semibold text-slate-400 uppercase tracking-[0.08em]">
                 1. Booking & Route Details
               </span>
             </div>
@@ -891,17 +922,17 @@ export default function EditBookingPage() {
               /* Manual Mode (Row 1 & Row 2) */
               <>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-                  <div className="space-y-1 relative pb-4 mb-0.5 mb-0.5 sm:max-w-[95%]">
-                    <Label className="text-xs font-bold text-slate-800">LR No <span className="text-red-500">*</span></Label>
+                  <div className="space-y-1 relative  sm:max-w-[95%]">
+                    <Label className="text-xs font-semibold text-slate-800">LR No <span className="text-red-500">*</span></Label>
                     <Input name="grNo" value={formData.grNo} onChange={handleChange} placeholder="Please enter LR No" className={`h-9 rounded-[8px] text-sm font-medium text-slate-800 font-semibold uppercase ${errors.grNo ? 'border-red-500' : 'border-[#64748b59]'}`} />
                     {renderError('grNo')}
                   </div>
                   <div className="space-y-1 sm:max-w-[95%]">
-                    <Label className="text-xs font-bold text-slate-800">Branch</Label>
+                    <Label className="text-xs font-semibold text-slate-800">Branch</Label>
                     <Input name="branch" value={branchesList.find(b => b.value === formData.branch)?.label || formData.branch} readOnly className="h-9 rounded-[8px] border border-[#64748b59] bg-gray-50 text-gray-500 cursor-not-allowed text-sm font-medium" />
                   </div>
                   <div className="space-y-1 flex flex-col justify-start sm:max-w-[95%]">
-                    <Label className="text-xs font-bold text-slate-800 mb-0.5">Booking Date</Label>
+                    <Label className="text-xs font-semibold text-slate-800 mb-0.5">Booking Date</Label>
                     <DatePicker
                       value={formData.bookingDate}
                       onChange={(dateStr) => setFormData(prev => ({ ...prev, bookingDate: dateStr }))}
@@ -913,31 +944,25 @@ export default function EditBookingPage() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 pt-0.5">
                   <div className="space-y-1 sm:max-w-[95%]">
-                    <Label className="text-xs font-bold text-slate-800">E Way Bill No</Label>
-                    <div className="relative flex items-center">
-                      <Input 
-                        name="ewayBillNo" 
-                        value={formData.ewayBillNo} 
-                        onChange={handleChange} 
-                        placeholder="e.g. 123456789012" 
-                        className={`h-9 rounded-[8px] font-medium text-sm w-full text-slate-800 ${user?.ewbApiAccess ? 'pr-16' : ''} ${errors.ewayBillNo ? 'border-red-500 focus-visible:ring-red-500' : 'border-[#64748b59]'}`} 
-                      />
-                      {user?.ewbApiAccess && (
-                        <Button
-                          type="button"
-                          onClick={() => handleFetchEwayBill()}
-                          disabled={isFetchingEway}
-                          size="sm"
-                          className="absolute right-1 top-1/2 -translate-y-1/2 h-7 px-2.5 rounded-md bg-brand-primary hover:bg-brand-primary-dark text-white font-semibold text-xs shadow-none transition-colors"
-                        >
-                          {isFetchingEway ? 'Fetching...' : 'Fetch'}
-                        </Button>
-                      )}
-                    </div>
+                    <Label className="text-xs font-semibold text-slate-800">E Way Bill No</Label>
+                    <MultiEwbField
+                      value={formData.ewayBillNo}
+                      onChange={(val) => setFormData(prev => ({ ...prev, ewayBillNo: val }))}
+                      error={errors.ewayBillNo}
+                      onErrorChange={(err) => setErrors(prev => {
+                        const c = { ...prev };
+                        if (err) c.ewayBillNo = err;
+                        else delete c.ewayBillNo;
+                        return c;
+                      })}
+                      showFetchButton={!!user?.ewbApiAccess}
+                      isFetching={isFetchingEway}
+                      onFetch={(ewb) => handleFetchEwayBill(ewb)}
+                    />
                     {renderError('ewayBillNo')}
                   </div>
                   <div className="space-y-1 relative sm:max-w-[95%]">
-                    <Label className="text-xs font-bold text-slate-800">Destination Branch <span className="text-red-500">*</span></Label>
+                    <Label className="text-xs font-semibold text-slate-800">Destination Branch <span className="text-red-500">*</span></Label>
                     <BranchAutocomplete
                       name="destinationBranch"
                       value={formData.destinationBranch}
@@ -949,7 +974,7 @@ export default function EditBookingPage() {
                     {renderError('destinationBranch')}
                   </div>
                   <div className="space-y-1 sm:max-w-[95%]">
-                    <Label className="text-xs font-bold text-slate-800">Rate Type</Label>
+                    <Label className="text-xs font-semibold text-slate-800">Rate Type</Label>
                     <ThemeSelect
                       name="rateType"
                       value={formData.rateType}
@@ -969,15 +994,15 @@ export default function EditBookingPage() {
               <>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                   <div className="space-y-1 sm:max-w-[95%]">
-                    <Label className="text-xs font-bold text-slate-800">LR No</Label>
+                    <Label className="text-xs font-semibold text-slate-800">LR No</Label>
                     <Input name="grNo" value={formData.grNo} readOnly disabled tabIndex={-1} className="h-9 rounded-[8px] border border-[#64748b59] bg-slate-100/70 text-slate-400 cursor-not-allowed select-none font-medium text-sm" />
                   </div>
                   <div className="space-y-1 sm:max-w-[95%]">
-                    <Label className="text-xs font-bold text-slate-800">Branch</Label>
+                    <Label className="text-xs font-semibold text-slate-800">Branch</Label>
                     <Input name="branch" value={branchesList.find(b => b.value === formData.branch)?.label || formData.branch} readOnly disabled tabIndex={-1} className="h-9 rounded-[8px] border border-[#64748b59] bg-slate-100/70 text-slate-400 cursor-not-allowed select-none text-sm font-medium" />
                   </div>
                   <div className="space-y-1 flex flex-col justify-start sm:max-w-[95%]">
-                    <Label className="text-xs font-bold text-slate-800 mb-0.5">Booking Date</Label>
+                    <Label className="text-xs font-semibold text-slate-800 mb-0.5">Booking Date</Label>
                     <DatePicker
                       value={formData.bookingDate}
                       onChange={(dateStr) => setFormData(prev => ({ ...prev, bookingDate: dateStr }))}
@@ -989,46 +1014,25 @@ export default function EditBookingPage() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 pt-0.5">
                   <div className="space-y-1 sm:max-w-[95%]">
-                    <Label className="text-xs font-bold text-slate-800">E Way Bill No</Label>
-                    <div className="relative flex items-center">
-                      <Input 
-                        name="ewayBillNo" 
-                        value={formData.ewayBillNo} 
-                        onChange={handleChange} 
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            handleFetchEwayBill();
-                          }
-                        }}
-                        placeholder="e.g. 123456789012" 
-                        className={`h-9 rounded-[8px] font-medium text-sm w-full text-slate-800 ${user?.ewbApiAccess ? 'pr-16' : ''} ${errors.ewayBillNo ? 'border-red-500 focus-visible:ring-red-500' : 'border-[#64748b59]'}`} 
-                      />
-                      {user?.ewbApiAccess && (
-                        <Button
-                          id="fetch-ewb-btn"
-                          type="button"
-                          onClick={() => handleFetchEwayBill()}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') {
-                              e.preventDefault();
-                              e.stopPropagation();
-                              handleFetchEwayBill();
-                            }
-                          }}
-                          disabled={isFetchingEway}
-                          size="sm"
-                          className="absolute right-1 top-1/2 -translate-y-1/2 h-7 px-2.5 rounded-md bg-brand-primary hover:bg-brand-primary-dark text-white font-semibold text-xs shadow-none transition-colors"
-                        >
-                          {isFetchingEway ? 'Fetching...' : 'Fetch'}
-                        </Button>
-                      )}
-                    </div>
+                    <Label className="text-xs font-semibold text-slate-800">E Way Bill No</Label>
+                    <MultiEwbField
+                      value={formData.ewayBillNo}
+                      onChange={(val) => setFormData(prev => ({ ...prev, ewayBillNo: val }))}
+                      error={errors.ewayBillNo}
+                      onErrorChange={(err) => setErrors(prev => {
+                        const c = { ...prev };
+                        if (err) c.ewayBillNo = err;
+                        else delete c.ewayBillNo;
+                        return c;
+                      })}
+                      showFetchButton={!!user?.ewbApiAccess}
+                      isFetching={isFetchingEway}
+                      onFetch={(ewb) => handleFetchEwayBill(ewb)}
+                    />
                     {renderError('ewayBillNo')}
                   </div>
                   <div className="space-y-1 relative sm:max-w-[95%]">
-                    <Label className="text-xs font-bold text-slate-800">Destination Branch <span className="text-red-500">*</span></Label>
+                    <Label className="text-xs font-semibold text-slate-800">Destination Branch <span className="text-red-500">*</span></Label>
                     <BranchAutocomplete
                       name="destinationBranch"
                       value={formData.destinationBranch}
@@ -1040,7 +1044,7 @@ export default function EditBookingPage() {
                     {renderError('destinationBranch')}
                   </div>
                   <div className="space-y-1 sm:max-w-[95%]">
-                    <Label className="text-xs font-bold text-slate-800">Rate Type</Label>
+                    <Label className="text-xs font-semibold text-slate-800">Rate Type</Label>
                     <ThemeSelect
                       name="rateType"
                       value={formData.rateType}
@@ -1062,9 +1066,9 @@ export default function EditBookingPage() {
         {/* Section 2: Consignor & Consignee Details */}
         <div className={`relative !overflow-visible transition-none ${showConsignorDropdown || showConsigneeDropdown ? "z-50" : "z-30 focus-within:z-50"}`}>
 
-          <div className="flex items-center gap-2 pb-1.5 mb-2.5 border-b border-slate-100">
-            <span className="w-1.5 h-3.5 bg-brand-primary rounded-full inline-block"></span>
-            <span className="text-[11px] font-bold text-slate-700 tracking-wider">
+          <div className="flex items-center gap-2 pb-1 mb-1.5 border-b border-slate-100">
+            <span className="w-1 h-2.5 bg-brand-primary/70 rounded-full inline-block"></span>
+            <span className="booking-section-title font-semibold text-slate-400 uppercase tracking-[0.08em]">
               2. Consignor & Consignee Details
             </span>
           </div>
@@ -1073,8 +1077,8 @@ export default function EditBookingPage() {
             <div className="pr-0 lg:pr-4">
               <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
                 <div className={`sm:col-span-2 space-y-1 relative sm:max-w-[96%] ${showConsignorDropdown ? "z-50" : "z-20"}`}>
-                  <Label className="text-xs font-bold text-slate-800 whitespace-nowrap">Consignor Name (Sender) <span className="text-red-500">*</span></Label>
-                  <div className="relative">
+                  <Label className="text-xs font-semibold text-slate-800 whitespace-nowrap">Consignor Name (Sender) <span className="text-red-500">*</span></Label>
+                  <div ref={consignorAnchorRef} className="relative">
                     {/* Backdrop autocomplete suggestion */}
                     {formData.consignorName && consignorSuggestions.length > 0 && consignorSuggestions[0].name.toLowerCase().startsWith(formData.consignorName.toLowerCase()) && (
                       <div className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-sm text-slate-300 select-none font-medium z-0 pl-[1px]">
@@ -1095,12 +1099,15 @@ export default function EditBookingPage() {
                   </div>
                   {renderError('consignorName')}
 
-                  {showConsignorDropdown && consignorSuggestions.length > 0 && (
-                    <div className="absolute z-[9999] mt-1 w-full bg-white rounded-xl border border-brand-primary p-1.5 shadow-2xl max-h-56 overflow-y-auto animate-in fade-in-50 zoom-in-95 duration-150 ring-1 ring-black/5">
-                      {consignorSuggestions.map((suggestion, index) => (
+                  <PortalDropdown open={showConsignorDropdown && consignorSuggestions.length > 0} anchorRef={consignorAnchorRef} maxHeight={224}>
+                    {consignorSuggestions.map((suggestion, index) => {
+                      const isHighlighted = index === consignorHighlightIndex;
+                      const isSelected = formData.consignorName === suggestion.name;
+                      return (
                         <div
                           key={suggestion.name}
-                          onMouseDown={() => {
+                          onMouseDown={(e) => {
+                            e.preventDefault();
                             setFormData(prev => ({
                               ...prev,
                               consignorName: suggestion.name,
@@ -1110,29 +1117,39 @@ export default function EditBookingPage() {
                             setShowConsignorDropdown(false);
                             setConsignorHighlightIndex(-1);
                           }}
-                          className={`flex flex-col px-3 py-2 text-xs font-bold rounded-lg cursor-pointer transition-colors ${
-                            index === consignorHighlightIndex 
-                              ? 'bg-brand-primary/10 text-brand-primary' 
-                              : 'hover:bg-gray-50 text-gray-800'
+                          className={`flex flex-col px-2.5 py-2 rounded-lg cursor-pointer transition-colors ${
+                            isHighlighted || isSelected
+                              ? 'bg-brand-primary/[0.08] text-brand-primary'
+                              : 'hover:bg-slate-100/80 text-slate-800'
                           }`}
                         >
-                          <span className="font-bold">{suggestion.name}</span>
-                          <div className="flex gap-2 text-gray-400 font-semibold mt-0.5 text-[10px]">
-                            {suggestion.gst && <span>GST: {suggestion.gst}</span>}
-                            {suggestion.phone && <span>Phone: {suggestion.phone}</span>}
-                          </div>
+                          <span className="text-[13px] font-semibold leading-tight truncate">{suggestion.name}</span>
+                          {(suggestion.gst || suggestion.phone) && (
+                            <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                              {suggestion.gst && (
+                                <span className="inline-flex items-center rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-medium text-slate-600">
+                                  GST: {suggestion.gst}
+                                </span>
+                              )}
+                              {suggestion.phone && (
+                                <span className="text-[11px] font-medium text-slate-500 tabular-nums">
+                                  Ph: {suggestion.phone}
+                                </span>
+                              )}
+                            </div>
+                          )}
                         </div>
-                      ))}
-                    </div>
-                  )}
+                      );
+                    })}
+                  </PortalDropdown>
                 </div>
                 <div className="sm:col-span-1 space-y-1 sm:max-w-[96%]">
-                  <Label className="text-xs font-bold text-slate-800 whitespace-nowrap">Consignor GST</Label>
+                  <Label className="text-xs font-semibold text-slate-800 whitespace-nowrap">Consignor GST</Label>
                   <Input name="consignorGst" value={formData.consignorGst} onChange={handleChange} placeholder="24ABCDE1234F1Z1" className="h-9 text-xs sm:text-sm font-medium text-slate-800 rounded-[8px] border border-[#64748b59] uppercase px-2.5" />
                   {renderError('consignorGst')}
                 </div>
                 <div className="sm:col-span-1 space-y-1 sm:max-w-[96%]">
-                  <Label className="text-xs font-bold text-slate-800 whitespace-nowrap">Contact Phone</Label>
+                  <Label className="text-xs font-semibold text-slate-800 whitespace-nowrap">Contact Phone</Label>
                   <Input name="consignorPhone" value={formData.consignorPhone} onChange={handleChange} placeholder="9876543210" className="h-9 text-xs sm:text-sm font-medium text-slate-800 rounded-[8px] border border-[#64748b59] px-2.5" />
                   {renderError('consignorPhone')}
                 </div>
@@ -1143,8 +1160,8 @@ export default function EditBookingPage() {
             <div className="pt-3 lg:pt-0 pl-0 lg:pl-4">
               <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
                 <div className={`sm:col-span-2 space-y-1 relative sm:max-w-[96%] ${showConsigneeDropdown ? "z-50" : "z-20"}`}>
-                  <Label className="text-xs font-bold text-slate-800 whitespace-nowrap">Consignee Name (Receiver) <span className="text-red-500">*</span></Label>
-                  <div className="relative">
+                  <Label className="text-xs font-semibold text-slate-800 whitespace-nowrap">Consignee Name (Receiver) <span className="text-red-500">*</span></Label>
+                  <div ref={consigneeAnchorRef} className="relative">
                     {/* Backdrop autocomplete suggestion */}
                     {formData.consigneeName && consigneeSuggestions.length > 0 && consigneeSuggestions[0]?.name.toLowerCase().startsWith(formData.consigneeName.toLowerCase()) && (
                       <div className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-sm text-slate-300 select-none font-medium z-0 pl-[1px]">
@@ -1165,12 +1182,15 @@ export default function EditBookingPage() {
                   </div>
                   {renderError('consigneeName')}
 
-                  {showConsigneeDropdown && consigneeSuggestions.length > 0 && (
-                    <div className="absolute z-[9999] mt-1 w-full bg-white rounded-xl border border-brand-primary p-1.5 shadow-2xl max-h-56 overflow-y-auto animate-in fade-in-50 zoom-in-95 duration-150 ring-1 ring-black/5">
-                      {consigneeSuggestions.map((suggestion, index) => (
+                  <PortalDropdown open={showConsigneeDropdown && consigneeSuggestions.length > 0} anchorRef={consigneeAnchorRef} maxHeight={224}>
+                    {consigneeSuggestions.map((suggestion, index) => {
+                      const isHighlighted = index === consigneeHighlightIndex;
+                      const isSelected = formData.consigneeName === suggestion.name;
+                      return (
                         <div
                           key={suggestion.name}
-                          onMouseDown={() => {
+                          onMouseDown={(e) => {
+                            e.preventDefault();
                             setFormData(prev => ({
                               ...prev,
                               consigneeName: suggestion.name,
@@ -1180,29 +1200,39 @@ export default function EditBookingPage() {
                             setShowConsigneeDropdown(false);
                             setConsigneeHighlightIndex(-1);
                           }}
-                          className={`flex flex-col px-3 py-2 text-xs font-bold rounded-lg cursor-pointer transition-colors ${
-                            index === consigneeHighlightIndex 
-                              ? 'bg-brand-primary/10 text-brand-primary' 
-                              : 'hover:bg-gray-50 text-gray-800'
+                          className={`flex flex-col px-2.5 py-2 rounded-lg cursor-pointer transition-colors ${
+                            isHighlighted || isSelected
+                              ? 'bg-brand-primary/[0.08] text-brand-primary'
+                              : 'hover:bg-slate-100/80 text-slate-800'
                           }`}
                         >
-                          <span className="font-bold">{suggestion.name}</span>
-                          <div className="flex gap-2 text-gray-400 font-semibold mt-0.5 text-[10px]">
-                            {suggestion.gst && <span>GST: {suggestion.gst}</span>}
-                            {suggestion.phone && <span>Phone: {suggestion.phone}</span>}
-                          </div>
+                          <span className="text-[13px] font-semibold leading-tight truncate">{suggestion.name}</span>
+                          {(suggestion.gst || suggestion.phone) && (
+                            <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                              {suggestion.gst && (
+                                <span className="inline-flex items-center rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-medium text-slate-600">
+                                  GST: {suggestion.gst}
+                                </span>
+                              )}
+                              {suggestion.phone && (
+                                <span className="text-[11px] font-medium text-slate-500 tabular-nums">
+                                  Ph: {suggestion.phone}
+                                </span>
+                              )}
+                            </div>
+                          )}
                         </div>
-                      ))}
-                    </div>
-                  )}
+                      );
+                    })}
+                  </PortalDropdown>
                 </div>
                 <div className="sm:col-span-1 space-y-1 sm:max-w-[96%]">
-                  <Label className="text-xs font-bold text-slate-800 whitespace-nowrap">Consignee GST</Label>
+                  <Label className="text-xs font-semibold text-slate-800 whitespace-nowrap">Consignee GST</Label>
                   <Input name="consigneeGst" value={formData.consigneeGst} onChange={handleChange} placeholder="24ABCDE1234F1Z1" className="h-9 text-xs sm:text-sm font-medium text-slate-800 rounded-[8px] border border-[#64748b59] uppercase px-2.5" />
                   {renderError('consigneeGst')}
                 </div>
                 <div className="sm:col-span-1 space-y-1 sm:max-w-[96%]">
-                  <Label className="text-xs font-bold text-slate-800 whitespace-nowrap">Contact Phone</Label>
+                  <Label className="text-xs font-semibold text-slate-800 whitespace-nowrap">Contact Phone</Label>
                   <Input name="consigneePhone" value={formData.consigneePhone} onChange={handleChange} placeholder="9876543210" className="h-9 text-xs sm:text-sm font-medium text-slate-800 rounded-[8px] border border-[#64748b59] px-2.5" />
                   {renderError('consigneePhone')}
                 </div>
@@ -1213,15 +1243,17 @@ export default function EditBookingPage() {
 
         {/* Section 3: Material & Parcel Details */}
         <div className={`relative !overflow-visible ${activePackagingIndex !== null || activeDescriptionIndex !== null ? "z-50" : "z-20 focus-within:z-50"}`}>
-          <div className="flex items-center gap-2 pb-1.5 mb-2.5 border-b border-slate-100">
-            <span className="w-1.5 h-3.5 bg-brand-primary rounded-full inline-block"></span>
-            <span className="text-[11px] font-bold text-slate-700 tracking-wider">
-              3. Material & Packages Details
-            </span>
+          <div className="flex items-center justify-between pb-1 mb-1.5 border-b border-slate-100">
+            <div className="flex items-center gap-2">
+              <span className="w-1 h-2.5 bg-brand-primary/70 rounded-full inline-block"></span>
+              <span className="booking-section-title font-semibold text-slate-400 uppercase tracking-[0.08em]">
+                3. Material & Packages Details
+              </span>
+            </div>
           </div>
           <div className="space-y-2">
-            <div className="border border-[#64748b59] rounded-[8px] overflow-visible">
-              <div className="bg-slate-50 border-b border-gray-200 py-1.5 px-2.5 grid grid-cols-12 gap-2.5 text-xs font-bold text-slate-800 hidden lg:grid tracking-wider rounded-t-lg">
+            <div className="border border-slate-300/90 rounded-lg overflow-hidden">
+              <div className="bg-brand-primary/[0.06] border-b border-brand-primary/20 py-1.5 px-2.5 grid grid-cols-12 gap-2.5 booking-table-header font-semibold uppercase text-slate-600 hidden lg:grid tracking-wider rounded-t-lg">
                 <div className="col-span-1 text-center">Pkgs <span className="text-red-500">*</span></div>
                 <div className="col-span-2">Packaging</div>
                 <div className="col-span-3">Description <span className="text-red-500">*</span></div>
@@ -1230,23 +1262,23 @@ export default function EditBookingPage() {
                 <div className="col-span-1">Rate</div>
                 <div className="col-span-2">Amount</div>
               </div>
-              <div className="p-2 space-y-1.5 bg-white">
+              <div className="p-2 space-y-1.5 bg-white rounded-b-lg">
                 {items.map((item, index) => (
                   <div key={index} className={`grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-start border-b pb-2.5 lg:border-none lg:pb-0 relative ${activePackagingIndex === index || activeDescriptionIndex === index ? "z-50" : "z-10"}`}>
 
-                    <div className="col-span-1 relative pb-4 mb-0.5 mb-0.5">
-                      <Label className="text-xs font-bold text-slate-800 lg:hidden">Pkgs <span className="text-red-500">*</span></Label>
+                    <div className="col-span-1 relative ">
+                      <Label className="text-xs font-semibold text-slate-800 lg:hidden">Pkgs <span className="text-red-500">*</span></Label>
                       <Input
+                        ref={(el) => { pkgsInputRefs.current[index] = el; }}
                         value={item.packages}
                         onChange={(e) => handleItemChange(index, 'packages', e.target.value)}
                         placeholder="Qty"
                         className={`h-9 text-sm font-medium text-slate-800 rounded-[8px] text-center ${errors[`item_${index}_packages`] ? 'border-red-500' : 'border-[#64748b59]'}`}
                       />
-                      {renderCellError(`item_${index}_packages`)}
                     </div>
-                    <div className="col-span-2 relative pb-4 mb-0.5 mb-0.5" ref={el => { packagingDropdownRefs.current[index] = el; }}>
-                      <Label className="text-xs font-bold text-slate-800 lg:hidden">Packaging</Label>
-                      <div className="relative">
+                    <div className="col-span-2 relative " ref={el => { packagingDropdownRefs.current[index] = el; }}>
+                      <Label className="text-xs font-semibold text-slate-800 lg:hidden">Packaging</Label>
+                      <div ref={el => { packagingInputAnchorRefs.current[index] = el; }} className="relative">
                         {/* Backdrop autocomplete suggestion */}
                         {item.packaging && activePackagingIndex === index && packagingSuggestions.length > 0 && packagingSuggestions[0].toLowerCase().startsWith(item.packaging.toLowerCase()) && (
                           <div className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-sm text-slate-300 select-none font-medium z-0 pl-[1px]">
@@ -1261,27 +1293,25 @@ export default function EditBookingPage() {
                           onBlur={() => setTimeout(() => setActivePackagingIndex(null), 200)}
                           onKeyDown={(e) => handlePackagingKeyDown(index, e)}
                           placeholder="Bora / Bag / Roll"
-                          className="h-9 text-sm font-medium text-slate-800 rounded-[8px] relative z-10 bg-transparent pr-7 border border-[#64748b59] focus:border-brand-primary focus:ring-4 focus:ring-brand-primary/20 focus:bg-teal-50/20"
+                          className="h-9 text-sm font-medium text-slate-800 rounded-[8px] relative z-10 bg-transparent pr-7 border border-[#64748b59] focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/15"
                           autoComplete="off"
                         />
-                        {activePackagingIndex === index && packagingSuggestions.length > 0 && (
-                          <div className="absolute z-[9999] mt-1 w-full bg-white rounded-xl border border-brand-primary p-1.5 shadow-2xl max-h-56 overflow-y-auto animate-in fade-in-50 zoom-in-95 duration-150 ring-1 ring-black/5">
-                            {packagingSuggestions.map((s, si) => (
-                              <div
-                                key={si}
-                                onMouseDown={() => selectPackagingSuggestion(index, s)}
-                                className={`flex flex-col px-3 py-2 text-xs font-bold rounded-lg cursor-pointer transition-colors ${si === packagingHighlightIndex ? 'bg-brand-primary/10 text-brand-primary' : item.packaging === s ? 'bg-brand-primary/5 text-brand-primary font-bold' : 'hover:bg-gray-50 text-gray-700'} flex items-center justify-between !border-b !border-b-gray-100 last:!border-b-0 pb-1.5 mb-0.5`}
-                              >
-                                {s}
-                              </div>
-                            ))}
-                          </div>
-                        )}
+                        <PortalDropdown open={activePackagingIndex === index && packagingSuggestions.length > 0} anchorRef={{ current: packagingInputAnchorRefs.current[index] }} maxHeight={224}>
+                          {packagingSuggestions.map((s, si) => (
+                            <div
+                              key={si}
+                              onMouseDown={(e) => { e.preventDefault(); selectPackagingSuggestion(index, s); }}
+                              className={`flex items-center justify-between px-2.5 py-2 text-[13px] rounded-lg cursor-pointer transition-colors ${si === packagingHighlightIndex ? 'bg-brand-primary/[0.08] text-brand-primary font-medium' : item.packaging === s ? 'bg-brand-primary/[0.08] text-brand-primary font-semibold' : 'hover:bg-slate-100/80 text-slate-700 font-medium'}`}
+                            >
+                              <span className="truncate">{s}</span>
+                            </div>
+                          ))}
+                        </PortalDropdown>
                       </div>
                     </div>
-                    <div className="col-span-3 relative pb-4 mb-0.5 mb-0.5" ref={el => { descriptionDropdownRefs.current[index] = el; }}>
-                      <Label className="text-xs font-bold text-slate-800 lg:hidden">Description <span className="text-red-500">*</span></Label>
-                      <div className="relative">
+                    <div className="col-span-3 relative " ref={el => { descriptionDropdownRefs.current[index] = el; }}>
+                      <Label className="text-xs font-semibold text-slate-800 lg:hidden">Description <span className="text-red-500">*</span></Label>
+                      <div ref={el => { descriptionInputAnchorRefs.current[index] = el; }} className="relative">
                         {/* Backdrop autocomplete suggestion */}
                         {item.description && activeDescriptionIndex === index && descriptionSuggestions.length > 0 && descriptionSuggestions[0].toLowerCase().startsWith(item.description.toLowerCase()) && (
                           <div className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-sm text-slate-300 select-none font-medium z-0 pl-[1px]">
@@ -1299,24 +1329,21 @@ export default function EditBookingPage() {
                           className={`h-9 text-sm font-medium text-slate-800 rounded-[8px] relative z-10 bg-transparent ${errors[`item_${index}_description`] ? 'border-red-500' : 'border-[#64748b59]'}`}
                           autoComplete="off"
                         />
-                        {activeDescriptionIndex === index && descriptionSuggestions.length > 0 && (
-                          <div className="absolute z-[9999] mt-1 w-full bg-white rounded-xl border border-brand-primary p-1.5 shadow-2xl max-h-56 overflow-y-auto animate-in fade-in-50 zoom-in-95 duration-150 ring-1 ring-black/5">
-                            {descriptionSuggestions.map((s, si) => (
-                              <div
-                                key={si}
-                                onMouseDown={() => selectDescriptionSuggestion(index, s)}
-                                className={`flex flex-col px-3 py-2 text-xs font-bold rounded-lg cursor-pointer transition-colors ${si === descriptionHighlightIndex ? 'bg-brand-primary/10 text-brand-primary' : item.description === s ? 'bg-brand-primary/5 text-brand-primary font-bold' : 'hover:bg-gray-50 text-gray-700'} flex items-center justify-between !border-b !border-b-gray-100 last:!border-b-0 pb-1.5 mb-0.5`}
-                              >
-                                {s}
-                              </div>
-                            ))}
-                          </div>
-                        )}
+                        <PortalDropdown open={activeDescriptionIndex === index && descriptionSuggestions.length > 0} anchorRef={{ current: descriptionInputAnchorRefs.current[index] }} maxHeight={224}>
+                          {descriptionSuggestions.map((s, si) => (
+                            <div
+                              key={si}
+                              onMouseDown={(e) => { e.preventDefault(); selectDescriptionSuggestion(index, s); }}
+                              className={`flex items-center justify-between px-2.5 py-2 text-[13px] rounded-lg cursor-pointer transition-colors ${si === descriptionHighlightIndex ? 'bg-brand-primary/[0.08] text-brand-primary font-medium' : item.description === s ? 'bg-brand-primary/[0.08] text-brand-primary font-semibold' : 'hover:bg-slate-100/80 text-slate-700 font-medium'}`}
+                            >
+                              <span className="truncate">{s}</span>
+                            </div>
+                          ))}
+                        </PortalDropdown>
                       </div>
-                      {renderCellError(`item_${index}_description`)}
                     </div>
-                    <div className="col-span-2 relative pb-4 mb-0.5 mb-0.5">
-                      <Label className="text-xs font-bold text-slate-800 lg:hidden">Weight</Label>
+                    <div className="col-span-2 relative ">
+                      <Label className="text-xs font-semibold text-slate-800 lg:hidden">Weight</Label>
                       <Input
                         value={item.weight}
                         onChange={(e) => handleItemChange(index, 'weight', e.target.value)}
@@ -1324,8 +1351,8 @@ export default function EditBookingPage() {
                         className="h-9 text-sm font-medium text-slate-800 rounded-[8px] border border-[#64748b59]"
                       />
                     </div>
-                    <div className="col-span-1 relative pb-4 mb-0.5">
-                      <Label className="text-xs font-bold text-slate-800 lg:hidden">N / W</Label>
+                    <div className="col-span-1 relative ">
+                      <Label className="text-xs font-semibold text-slate-800 lg:hidden">N / W</Label>
                       <ThemeSelect
                         name="nw"
                         value={item.nw || 'N'}
@@ -1337,8 +1364,8 @@ export default function EditBookingPage() {
                         className="text-center font-bold px-1.5"
                       />
                     </div>
-                    <div className="col-span-1 relative pb-4 mb-0.5 mb-0.5">
-                      <Label className="text-xs font-bold text-slate-800 lg:hidden">Rate</Label>
+                    <div className="col-span-1 relative ">
+                      <Label className="text-xs font-semibold text-slate-800 lg:hidden">Rate</Label>
                       <Input
                         value={item.rate}
                         onChange={(e) => handleItemChange(index, 'rate', e.target.value)}
@@ -1346,9 +1373,9 @@ export default function EditBookingPage() {
                         className="h-9 text-sm font-medium text-slate-800 rounded-[8px] border border-[#64748b59]"
                       />
                     </div>
-                    <div className="col-span-2 relative pb-4 mb-0.5 mb-0.5 flex items-start gap-2">
-                      <div className="w-full">
-                        <Label className="text-xs font-bold text-slate-800 lg:hidden">Amount</Label>
+                    <div className="col-span-2 relative flex items-end lg:items-center gap-1.5">
+                      <div className="flex-1 min-w-0">
+                        <Label className="text-xs font-semibold text-slate-800 lg:hidden">Amount</Label>
                         <Input
                           value={item.amount}
                           onChange={(e) => handleItemChange(index, 'amount', e.target.value)}
@@ -1361,9 +1388,20 @@ export default function EditBookingPage() {
                           type="button"
                           variant="ghost"
                           onClick={() => deleteItem(index)}
-                          className="h-9 w-9 rounded-lg text-red-500 hover:text-red-700 shrink-0 mt-0 lg:mt-0"
+                          className="h-9 w-8 p-0 rounded-lg text-red-500 hover:text-red-700 hover:bg-red-50 shrink-0"
+                          title="Remove Row"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
+                        </Button>
+                      )}
+                      {index === items.length - 1 && (
+                        <Button
+                          type="button"
+                          onClick={addItem}
+                          className="h-9 w-9 p-0 rounded-[8px] bg-brand-primary/10 hover:bg-brand-primary/20 text-brand-primary border border-brand-primary/20 shadow-none shrink-0 flex items-center justify-center transition-colors"
+                          title="Add New Row"
+                        >
+                          <Plus className="w-4 h-4 stroke-[2.25]" />
                         </Button>
                       )}
                     </div>
@@ -1372,15 +1410,7 @@ export default function EditBookingPage() {
               </div>
             </div>
 
-            <div className="flex justify-end pr-1">
-              <Button
-                type="button"
-                onClick={addItem}
-                className="h-9 px-3.5 rounded-lg bg-brand-primary/10 hover:bg-brand-primary/20 text-brand-primary text-xs font-semibold flex items-center gap-1.5 border border-brand-primary/20 transition-colors"
-              >
-                <Plus className="w-3.5 h-3.5" /> Add New Row
-              </Button>
-            </div>
+
           </div>
         </div>
 
@@ -1390,20 +1420,20 @@ export default function EditBookingPage() {
             {/* Section 4: Additional Details */}
             <div className="pr-0 lg:pr-4 flex flex-col justify-between">
               <div>
-                <div className="flex items-center gap-2 pb-1.5 mb-2.5 border-b border-slate-100">
-                  <span className="w-1.5 h-3.5 bg-brand-primary rounded-full inline-block"></span>
-                  <span className="text-[11px] font-bold text-slate-700 tracking-wider">
+                <div className="flex items-center gap-2 pb-1 mb-1.5 border-b border-slate-100">
+                  <span className="w-1 h-2.5 bg-brand-primary/70 rounded-full inline-block"></span>
+                  <span className="booking-section-title font-semibold text-slate-400 uppercase tracking-[0.08em]">
                     4. Additional Details
                   </span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div className="space-y-1 sm:max-w-[95%]">
-                    <Label className="text-xs font-bold text-slate-800">Value</Label>
+                    <Label className="text-xs font-semibold text-slate-800">Value</Label>
                     <Input name="value" value={formData.value} onChange={handleChange} placeholder="Goods Value" className="h-9 text-sm font-medium text-slate-800 rounded-[8px] border border-[#64748b59]" />
                     {renderError('value')}
                   </div>
                   <div className="space-y-1 sm:max-w-[95%]">
-                    <Label className="text-xs font-bold text-slate-800">Del. Type</Label>
+                    <Label className="text-xs font-semibold text-slate-800">Del. Type</Label>
                     <ThemeSelect
                       name="deliveryType"
                       value={formData.deliveryType}
@@ -1416,17 +1446,17 @@ export default function EditBookingPage() {
                     />
                   </div>
                   <div className="space-y-1 sm:max-w-[95%]">
-                    <Label className="text-xs font-bold text-slate-800">Pvt. Marka</Label>
+                    <Label className="text-xs font-semibold text-slate-800">Pvt. Marka</Label>
                     <Input name="pvtMarka" value={formData.pvtMarka} onChange={handleChange} placeholder="e.g. 50" className="h-9 text-sm font-medium text-slate-800 rounded-[8px] border border-[#64748b59]" />
                     {renderError('pvtMarka')}
                   </div>
                   <div className="space-y-1 sm:max-w-[95%]">
-                    <Label className="text-xs font-bold text-slate-800">Invoice No</Label>
+                    <Label className="text-xs font-semibold text-slate-800">Invoice No</Label>
                     <Input name="invoiceNo" value={formData.invoiceNo} onChange={handleChange} placeholder="e.g. INV-101" className="h-9 text-sm font-medium text-slate-800 rounded-[8px] border border-[#64748b59]" />
                     {renderError('invoiceNo')}
                   </div>
                   <div className="space-y-1 sm:max-w-[95%]">
-                    <Label className="text-xs font-bold text-slate-800">GST Rate (%)</Label>
+                    <Label className="text-xs font-semibold text-slate-800">GST Rate (%)</Label>
                     <ThemeSelect
                       name="gstRate"
                       value={formData.gstRate}
@@ -1441,7 +1471,7 @@ export default function EditBookingPage() {
                     />
                   </div>
                   <div className="space-y-1 sm:max-w-[95%]">
-                    <Label className="text-xs font-bold text-slate-800">Custom GST (%)</Label>
+                    <Label className="text-xs font-semibold text-slate-800">Custom GST (%)</Label>
                     <Input
                       name="gstRate"
                       value={formData.gstRate}
@@ -1450,32 +1480,6 @@ export default function EditBookingPage() {
                       className="h-9 text-sm font-medium text-slate-800 rounded-[8px] border border-[#64748b59] w-full"
                     />
                   </div>
-                  {isManual && (
-                    <div className="space-y-1 sm:col-span-2 sm:max-w-[97.5%]">
-                      <Label className="text-xs font-bold text-slate-800">E Way Bill No</Label>
-                      <div className="relative flex items-center">
-                        <Input 
-                          name="ewayBillNo" 
-                          value={formData.ewayBillNo} 
-                          onChange={handleChange} 
-                          placeholder="e.g. 123456789012" 
-                          className={`h-9 rounded-[8px] text-sm font-medium text-slate-800 w-full ${user?.ewbApiAccess ? 'pr-16' : ''} ${errors.ewayBillNo ? 'border-red-500 focus-visible:ring-red-500' : 'border-[#64748b59]'}`} 
-                        />
-                        {user?.ewbApiAccess && (
-                          <Button
-                            type="button"
-                            onClick={() => handleFetchEwayBill()}
-                            disabled={isFetchingEway}
-                            size="sm"
-                            className="absolute right-1 top-1/2 -translate-y-1/2 h-7 px-2.5 rounded-md bg-brand-primary hover:bg-brand-primary-dark text-white font-semibold text-xs shadow-none transition-colors"
-                          >
-                            {isFetchingEway ? 'Fetching...' : 'Fetch'}
-                          </Button>
-                        )}
-                      </div>
-                      {renderError('ewayBillNo')}
-                    </div>
-                  )}
                 </div>
               </div>
             </div>
@@ -1484,28 +1488,28 @@ export default function EditBookingPage() {
             <div className="pt-3 lg:pt-0 pl-0 lg:pl-4 flex flex-col justify-between gap-3">
               {/* Section 5: Financial Charges (Compact) */}
               <div>
-                <div className="flex items-center gap-2 pb-1.5 mb-2.5 border-b border-slate-100">
-                  <span className="w-1.5 h-3.5 bg-brand-primary rounded-full inline-block"></span>
-                  <span className="text-[11px] font-bold text-slate-700 tracking-wider">
+                <div className="flex items-center gap-2 pb-1 mb-1.5 border-b border-slate-100">
+                  <span className="w-1 h-2.5 bg-brand-primary/70 rounded-full inline-block"></span>
+                  <span className="booking-section-title font-semibold text-slate-400 uppercase tracking-[0.08em]">
                     5. Charges & Financials
                   </span>
                 </div>
                 <div className="space-y-2.5">
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                     <div className="space-y-1 sm:max-w-[95%]">
-                      <Label className="text-xs font-bold text-slate-800">Freight</Label>
+                      <Label className="text-xs font-semibold text-slate-800">Freight</Label>
                       <Input name="freightAmount" value={formData.freightAmount} onChange={handleChange} placeholder="0.00" className="h-9 text-sm font-medium text-slate-800 rounded-[8px] border border-[#64748b59]" />
                     </div>
                     <div className="space-y-1 sm:max-w-[95%]">
-                      <Label className="text-xs font-bold text-slate-800">PF</Label>
+                      <Label className="text-xs font-semibold text-slate-800">PF</Label>
                       <Input name="pf" value={formData.pf} onChange={handleChange} placeholder="0.00" className="h-9 text-sm font-medium text-slate-800 rounded-[8px] border border-[#64748b59]" />
                     </div>
                     <div className="space-y-1 sm:max-w-[95%]">
-                      <Label className="text-xs font-bold text-slate-800">Labour</Label>
+                      <Label className="text-xs font-semibold text-slate-800">Labour</Label>
                       <Input name="labour" value={formData.labour} onChange={handleChange} placeholder="0.00" className="h-9 text-sm font-medium text-slate-800 rounded-[8px] border border-[#64748b59]" />
                     </div>
                     <div className="space-y-1 sm:max-w-[95%]">
-                      <Label className="text-xs font-bold text-slate-800">
+                      <Label className="text-xs font-semibold text-slate-800">
                         {isManual ? 'Tempo Chg.' : 'DD Chg.'}
                       </Label>
                       <Input name="ddCharge" value={formData.ddCharge} onChange={handleChange} placeholder="0.00" className="h-9 text-sm font-medium text-slate-800 rounded-[8px] border border-[#64748b59]" />
@@ -1514,11 +1518,11 @@ export default function EditBookingPage() {
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-0.5">
                     <div className="space-y-1 sm:max-w-[95%]">
-                      <Label className="text-xs font-bold text-slate-800">Bilty Chg.</Label>
+                      <Label className="text-xs font-semibold text-slate-800">Bilty Chg.</Label>
                       <Input name="biltyCharge" value={formData.biltyCharge} onChange={handleChange} placeholder="10.00" className="h-9 text-sm font-medium text-slate-800 rounded-[8px] border border-[#64748b59]" />
                     </div>
                     <div className="space-y-1 sm:max-w-[95%]">
-                      <Label className="text-xs font-bold text-slate-800">Total Amount</Label>
+                      <Label className="text-xs font-semibold text-slate-800">Total Amount</Label>
                       <div className="h-9 rounded-lg border border-emerald-300 bg-emerald-50 text-emerald-900 flex items-center px-3 font-bold text-sm">
                         {'\u20B9'} {totals.total.toFixed(2)}
                       </div>
@@ -1533,7 +1537,7 @@ export default function EditBookingPage() {
                   variant="outline"
                   type="button"
                   onClick={() => router.back()}
-                  className="h-9 px-4 rounded-[8px] border border-gray-300 hover:bg-gray-50 text-xs font-semibold text-slate-700 shadow-xs transition-colors"
+                  className="h-9 px-4 rounded-[8px] border border-gray-300 hover:bg-gray-50 text-xs font-semibold text-slate-700 shadow-none transition-colors"
                 >
                   Cancel
                 </Button>
@@ -1541,7 +1545,7 @@ export default function EditBookingPage() {
                   type="submit"
                   onClick={() => setSubmitAction('save')}
                   disabled={isLoading}
-                  className="h-9 px-4 rounded-[8px] bg-white border border-gray-300 hover:bg-gray-50 text-slate-700 text-xs font-semibold shadow-xs transition-colors"
+                  className="h-9 px-4 rounded-[8px] bg-white border border-gray-300 hover:bg-gray-50 text-slate-700 text-xs font-semibold shadow-none transition-colors"
                 >
                   {isLoading && submitAction === 'save' ? 'Saving...' : 'Save Changes'}
                 </Button>
@@ -1553,7 +1557,7 @@ export default function EditBookingPage() {
                     setSubmitAction('print');
                   }}
                   disabled={isLoading}
-                  className="h-9 px-4.5 rounded-[8px] bg-brand-primary hover:bg-brand-primary-dark text-white text-xs font-bold shadow-md flex items-center gap-1.5 transition-all"
+                  className="h-9 px-4.5 rounded-[8px] bg-brand-primary hover:bg-brand-primary-dark text-white text-xs font-semibold shadow-none flex items-center gap-1.5 transition-all"
                 >
                   {isLoading && submitAction === 'print' ? 'Printing...' : (
                     <>
@@ -1567,6 +1571,7 @@ export default function EditBookingPage() {
           </div>
         </div>
 
+          </div>
         {/* Closing Unified Single Sheet Card Container */}
         </div>
 

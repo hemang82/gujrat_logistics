@@ -264,29 +264,42 @@ export default function NewAgentPage() {
 
   return (
     <div className="w-full pb-8 space-y-4">
-      {/* Header */}
-      <div className="flex justify-between items-center bg-white p-3.5 rounded-xl shadow-sm border border-gray-100">
-        <div>
-          <h1 className="text-lg md:text-xl font-bold text-gray-800">Add New Agent</h1>
-          <p className="text-xs text-gray-500 mt-0.5">Register a new transporter, broker, or partner</p>
+      <Card className="border border-slate-300/90 shadow-none rounded-xl bg-white overflow-hidden py-0 gap-0">
+        {/* Unified Header */}
+        <div className="flex justify-between items-center px-5 py-2.5 border-b border-slate-200 bg-white rounded-t-xl gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <Button
+              type="button"
+              onClick={() => router.push('/admin/agents')}
+              variant="outline"
+              className="h-8 w-8 p-0 rounded-lg border-slate-300/80 text-slate-600 hover:text-brand-primary shrink-0"
+              title="Back"
+            >
+              <ArrowLeft className="w-4 h-4" />
+            </Button>
+            <div className="min-w-0">
+              <h1 className="text-sm sm:text-base font-semibold text-slate-800 tracking-tight leading-tight">Add New Agent</h1>
+              <p className="text-[11px] text-slate-500 font-normal leading-tight mt-0.5 truncate">Register a new transporter, broker, or partner</p>
+            </div>
+          </div>
         </div>
-        <Button
-          type="button"
-          onClick={() => router.push('/admin/agents')}
-          className="h-9 px-3 rounded-lg bg-white border border-gray-200 hover:bg-gray-50 text-gray-700 text-sm font-medium flex items-center gap-1.5 transition-colors"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" /> Back
-        </Button>
-      </div>
 
-      <form onSubmit={handleSubmit} className="space-y-4">
-        <Card className="border-none shadow-sm rounded-2xl bg-white">
-          <CardHeader className="bg-gray-50 border-b border-gray-100 py-2.5 px-4 rounded-t-2xl">
-            <CardTitle className="text-xs font-semibold text-slate-700 uppercase tracking-wide">
-              Fillup Information
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="p-4 space-y-4">
+        <form
+          onSubmit={handleSubmit}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              const target = e.target as HTMLElement;
+              if (target.tagName !== 'TEXTAREA' && (target as HTMLButtonElement).type !== 'submit') {
+                e.preventDefault();
+              }
+            }
+          }}
+        >
+          <CardContent className="p-5 space-y-5">
+            <h2 className="flex items-center gap-2 text-xs font-semibold text-slate-700 uppercase tracking-wider pb-2 border-b border-slate-100">
+              <span className="w-1 h-3.5 rounded-full bg-brand-primary inline-block shrink-0" />
+              <span>Agent Information</span>
+            </h2>
             {(user?.role === 'logistic' || user?.role === 'superadmin') && (
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
                 <div className="space-y-1 relative md:col-span-3">
@@ -460,28 +473,28 @@ export default function NewAgentPage() {
             </div>
 
           </CardContent>
-        </Card>
 
-        {/* Action Buttons */}
-        <div className="flex justify-end gap-2.5 pt-2">
-          <Button
-            variant="outline"
-            type="button"
-            onClick={() => router.push('/admin/agents')}
-            disabled={isLoading}
-            className="h-10 px-5 rounded-[8px] border border-[#64748b59] hover:bg-gray-50 text-sm font-medium"
-          >
-            Cancel
-          </Button>
-          <Button
-            type="submit"
-            disabled={isLoading}
-            className="h-10 px-5 rounded-lg bg-brand-primary hover:bg-brand-primary-dark text-white text-sm font-bold transition-all shadow-md"
-          >
-            {isLoading ? 'Creating...' : 'Save Agent'}
-          </Button>
-        </div>
-      </form>
+          {/* Action Buttons */}
+          <div className="flex justify-end gap-2.5 px-5 py-3.5 border-t border-slate-200 bg-slate-50/50">
+            <Button
+              variant="outline"
+              type="button"
+              onClick={() => router.push('/admin/agents')}
+              disabled={isLoading}
+              className="h-9 px-4 rounded-lg border-slate-300 text-xs font-medium"
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              disabled={isLoading}
+              className="h-9 px-5 rounded-lg bg-brand-primary hover:bg-brand-primary-dark text-white text-xs font-semibold transition-all shadow-none"
+            >
+              {isLoading ? 'Creating...' : 'Save Agent'}
+            </Button>
+          </div>
+        </form>
+      </Card>
     </div>
   );
 }

@@ -63,5 +63,8 @@ const LorryHireSchema = new Schema<ILorryHire>(
   { timestamps: true }
 );
 
+LorryHireSchema.index({ logisticId: 1, isDeleted: 1, createdAt: -1 });
+LorryHireSchema.index({ logisticId: 1, voucherNo: 1 });
+
 const LorryHire: Model<ILorryHire> = mongoose.models.LorryHire || mongoose.model<ILorryHire>('LorryHire', LorryHireSchema);
 export default LorryHire;

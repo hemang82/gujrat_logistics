@@ -8,6 +8,7 @@ import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 import { ThemeSelect } from '@/components/ui/theme-select';
+import { DatePicker } from '@/components/ui/date-picker';
 import { ArrowLeft } from 'lucide-react';
 import { useUserStore } from '@/store/useUserStore';
 
@@ -174,38 +175,52 @@ export default function NewExpensePage() {
   const ErrorText = ({ field }: { field: string }) => errors[field] ? <p className="text-red-500 text-xs mt-1 font-medium">{errors[field]}</p> : null;
 
   return (
-    <div className="w-full pb-10">
-      <div className="mb-4 flex flex-col sm:flex-row sm:items-center justify-between bg-white p-4 rounded-xl shadow-sm border border-gray-100 gap-4">
+    <div className="w-full pb-8 space-y-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between bg-white px-5 py-2.5 rounded-xl shadow-none border border-slate-300/90 gap-3">
         <div className="flex items-center gap-3">
           <Button
             type="button"
             onClick={() => router.back()}
             variant="outline"
-            className="h-9 w-9 p-0 rounded-lg shrink-0 text-gray-600 hover:text-brand-primary hover:bg-brand-primary/10 transition-colors"
+            className="h-8 w-8 p-0 rounded-lg border-slate-300/80 shrink-0 text-slate-600 hover:text-brand-primary hover:bg-brand-primary/10 transition-colors"
             title="Go Back"
           >
             <ArrowLeft className="w-4 h-4" />
           </Button>
           <div>
-            <h1 className="text-lg md:text-xl font-bold text-gray-800">Log New Expense</h1>
-            <p className="text-xs text-gray-500 mt-0.5">Record fuel, tolls, or maintenance costs.</p>
+            <h1 className="text-sm sm:text-base font-semibold text-slate-800 tracking-tight leading-tight">Log New Expense</h1>
+            <p className="text-[11px] text-slate-500 mt-0.5">Record fuel, tolls, or maintenance costs</p>
           </div>
         </div>
       </div>
 
-      <form onSubmit={handleSubmit} noValidate>
-        <Card className="border border-gray-100 shadow-sm rounded-2xl overflow-visible">
-          <CardHeader className="bg-gray-50 border-b border-gray-100 py-4 rounded-t-2xl">
-            <CardTitle className="text-lg text-brand-text-primary">Expense Details</CardTitle>
+      <form
+        onSubmit={handleSubmit}
+        noValidate
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            const target = e.target as HTMLElement;
+            if (target.tagName !== 'TEXTAREA' && (target as HTMLButtonElement).type !== 'submit') {
+              e.preventDefault();
+            }
+          }
+        }}
+      >
+        <Card className="border border-slate-300/90 shadow-none rounded-xl overflow-visible bg-white py-0 gap-0">
+          <CardHeader className="bg-slate-50/80 border-b border-slate-200 py-2.5 px-5 rounded-t-xl">
+            <CardTitle className="flex items-center gap-2 text-xs font-semibold text-slate-700 uppercase tracking-wider">
+              <span className="w-1 h-3.5 rounded-full bg-brand-primary inline-block shrink-0" />
+              <span>Expense Details</span>
+            </CardTitle>
           </CardHeader>
-          <CardContent className="p-6 space-y-6">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <CardContent className="p-5 space-y-5">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {(user?.role === 'logistic' || user?.role === 'superadmin') && (<>
-                <div className="space-y-2 md:col-span-1 relative">
-                  <Label className="text-gray-600 font-medium">Assign Branch <span className="text-red-500">*</span></Label>
+                <div className="space-y-1 relative">
+                  <Label className="text-xs font-medium text-slate-600">Assign Branch <span className="text-red-500">*</span></Label>
                   <div className="relative">
                     {branchSearch && filteredBranches.length > 0 && filteredBranches[0].name.toLowerCase().startsWith(branchSearch.toLowerCase()) && (
-                      <div className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-sm text-gray-400 select-none font-medium z-0 pl-[1px]">
+                      <div className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-sm text-slate-400 select-none font-medium z-0 pl-[1px]">
                         <span className="opacity-0">{filteredBranches[0].name.slice(0, branchSearch.length)}</span>
                         <span>{filteredBranches[0].name.slice(branchSearch.length)}</span>
                       </div>
@@ -217,10 +232,10 @@ export default function NewExpensePage() {
                       onBlur={() => setTimeout(() => setShowBranchDropdown(false), 250)}
                       onKeyDown={handleBranchKeyDown}
                       placeholder="Search Branch..."
-                      className="h-12 text-sm rounded-xl relative z-10 bg-transparent border-gray-200 focus-visible:border-brand-primary focus-visible:ring-brand-primary transition-all shadow-sm"
+                      className="h-9 text-sm rounded-[6px] relative z-10 bg-transparent border-slate-300/80 focus-visible:border-brand-primary focus-visible:ring-brand-primary shadow-none"
                     />
                     {showBranchDropdown && filteredBranches.length > 0 && (
-                      <div className="absolute z-50 left-0 right-0 mt-1 w-full bg-white rounded-xl border border-gray-200 p-1.5 shadow-lg max-h-56 overflow-y-auto">
+                      <div className="absolute z-50 left-0 right-0 mt-1 w-full bg-white rounded-lg border border-slate-200 p-1 shadow-lg max-h-56 overflow-y-auto">
                         {filteredBranches.map((suggestion, index) => (
                           <div
                             key={suggestion._id}
@@ -230,12 +245,12 @@ export default function NewExpensePage() {
                               setShowBranchDropdown(false);
                               setBranchHighlightIndex(-1);
                             }}
-                            className={`flex flex-col px-3 py-2.5 text-sm font-bold rounded-lg cursor-pointer transition-colors ${index === branchHighlightIndex
+                            className={`flex flex-col px-3 py-2 text-xs font-semibold rounded-md cursor-pointer transition-colors ${index === branchHighlightIndex
                                 ? 'bg-brand-primary/10 text-brand-primary'
-                                : 'hover:bg-gray-50 text-gray-800'
+                                : 'hover:bg-slate-50 text-slate-800'
                               }`}
                           >
-                            <span className="font-bold">{suggestion.name}</span>
+                            <span>{suggestion.name}</span>
                           </div>
                         ))}
                       </div>
@@ -243,22 +258,22 @@ export default function NewExpensePage() {
                   </div>
                   <ErrorText field="branch" />
                 </div>
-                <div className="space-y-2 md:col-span-1">
-                  <Label className="text-gray-600 font-medium">Related Vehicle <span className="text-red-500">*</span></Label>
+                <div className="space-y-1">
+                  <Label className="text-xs font-medium text-slate-600">Related Vehicle <span className="text-red-500">*</span></Label>
                   <ThemeSelect
                     name="vehicle"
                     value={formData.vehicle}
                     onChange={handleChange as any}
                     options={vehicles.map(v => ({ value: v._id, label: v.vehicleNumber }))}
                     placeholder="-- Select Vehicle --"
-                    className={`flex w-full h-12 rounded-xl bg-white border ${errors.vehicle ? 'border-red-500 focus-visible:border-red-500 focus-visible:ring-red-500/50' : 'border-[#64748b59]'} focus-visible:outline-none focus-visible:border-brand-primary focus-visible:ring-1 focus-visible:ring-brand-primary`}
+                    className={`flex w-full h-9 rounded-[6px] bg-white border ${errors.vehicle ? 'border-red-500 focus-visible:ring-red-500/50' : 'border-slate-300/80'} focus-visible:outline-none focus-visible:border-brand-primary focus-visible:ring-1 focus-visible:ring-brand-primary text-sm shadow-none`}
                   />
                   <ErrorText field="vehicle" />
                 </div>
               </>) }
               
-              <div className="space-y-2">
-                <Label className="text-gray-600 font-medium">Expense Category <span className="text-red-500">*</span></Label>
+              <div className="space-y-1">
+                <Label className="text-xs font-medium text-slate-600">Expense Category <span className="text-red-500">*</span></Label>
                 <ThemeSelect 
                   name="expenseType" 
                   value={formData.expenseType} 
@@ -271,21 +286,27 @@ export default function NewExpensePage() {
                     { value: 'rto_challan', label: 'RTO Challan / Fine' },
                     { value: 'other', label: 'Other Expense' }
                   ]}
-                  className="flex w-full h-12 rounded-xl bg-white border border-gray-200 px-3 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:border-brand-primary focus-visible:ring-1 focus-visible:ring-brand-primary"
+                  className="flex w-full h-9 rounded-[6px] bg-white border border-slate-300/80 px-3 text-sm shadow-none transition-colors focus-visible:outline-none focus-visible:border-brand-primary focus-visible:ring-1 focus-visible:ring-brand-primary"
                 />
               </div>
-              <div className="space-y-2">
-                <Label className="text-gray-600 font-medium">Amount (₹) <span className="text-red-500">*</span></Label>
-                <Input name="amount" type="number" placeholder="e.g. 5000" value={formData.amount} onChange={handleChange} className={`h-12 bg-white rounded-xl ${errors.amount ? 'border-red-500' : 'border-[#64748b59]'}`} />
+              <div className="space-y-1">
+                <Label className="text-xs font-medium text-slate-600">Amount (₹) <span className="text-red-500">*</span></Label>
+                <Input name="amount" type="number" placeholder="e.g. 5000" value={formData.amount} onChange={handleChange} className={`h-9 bg-white rounded-[6px] text-sm shadow-none ${errors.amount ? 'border-red-500' : 'border-slate-300/80'}`} />
                 <ErrorText field="amount" />
               </div>
-              <div className="space-y-2">
-                <Label className="text-gray-600 font-medium">Date <span className="text-red-500">*</span></Label>
-                <Input name="date" type="date" value={formData.date} onChange={handleChange} className={`h-12 bg-white rounded-xl ${errors.date ? 'border-red-500' : 'border-[#64748b59]'}`} />
+              <div className="space-y-1">
+                <Label className="text-xs font-medium text-slate-600">Date <span className="text-red-500">*</span></Label>
+                <DatePicker
+                  value={formData.date}
+                  onChange={(date) => {
+                    setFormData(prev => ({ ...prev, date }));
+                    if (errors.date) setErrors(prev => ({ ...prev, date: '' }));
+                  }}
+                />
                 <ErrorText field="date" />
               </div>
-              <div className="space-y-2">
-                <Label className="text-gray-600 font-medium">Payment Method <span className="text-red-500">*</span></Label>
+              <div className="space-y-1">
+                <Label className="text-xs font-medium text-slate-600">Payment Method <span className="text-red-500">*</span></Label>
                 <ThemeSelect 
                   name="paymentMethod" 
                   value={formData.paymentMethod} 
@@ -296,39 +317,38 @@ export default function NewExpensePage() {
                     { value: 'card', label: 'Card / Bank' },
                     { value: 'upi', label: 'UPI / Online' }
                   ]}
-                  className="flex w-full h-12 rounded-xl bg-white border border-gray-200 px-3 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:border-brand-primary focus-visible:ring-1 focus-visible:ring-brand-primary"
+                  className="flex w-full h-9 rounded-[6px] bg-white border border-slate-300/80 px-3 text-sm shadow-none transition-colors focus-visible:outline-none focus-visible:border-brand-primary focus-visible:ring-1 focus-visible:ring-brand-primary"
                 />
               </div>
             </div>
 
-            <div className="border-t border-gray-100 pt-6 grid grid-cols-1 md:grid-cols-2 gap-6">
-              
-              <div className="space-y-2">
-                <Label className="text-gray-600 font-medium">Related Driver <span className="text-gray-400 font-normal">(Optional)</span></Label>
+            <div className="border-t border-slate-200/80 pt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-1">
+                <Label className="text-xs font-medium text-slate-600">Related Driver <span className="text-slate-400 font-normal">(Optional)</span></Label>
                 <ThemeSelect 
                   name="driver" 
                   value={formData.driver} 
                   onChange={handleChange as any} 
                   options={drivers.map(d => ({ value: d._id, label: d.name }))} 
                   placeholder="-- Select Driver --"
-                  className="flex w-full h-12 rounded-xl bg-white border border-gray-200 px-3 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:border-brand-primary focus-visible:ring-1 focus-visible:ring-brand-primary"
+                  className="flex w-full h-9 rounded-[6px] bg-white border border-slate-300/80 px-3 text-sm shadow-none transition-colors focus-visible:outline-none focus-visible:border-brand-primary focus-visible:ring-1 focus-visible:ring-brand-primary"
                 />
               </div>
-              <div className="space-y-2 md:col-span-2">
-                <Label className="text-gray-600 font-medium">Description / Remarks (Optional)</Label>
-                <textarea name="description" rows={3} placeholder="e.g. Changed 2 front tyres, filled diesel at Surat pump" value={formData.description} onChange={handleChange} className="flex w-full rounded-xl bg-white border border-gray-200 p-3 text-sm shadow-sm resize-none transition-colors focus-visible:outline-none focus-visible:border-brand-primary focus-visible:ring-1 focus-visible:ring-brand-primary" />
+              <div className="space-y-1 md:col-span-2">
+                <Label className="text-xs font-medium text-slate-600">Description / Remarks (Optional)</Label>
+                <textarea name="description" rows={3} placeholder="e.g. Changed 2 front tyres, filled diesel at Surat pump" value={formData.description} onChange={handleChange} className="flex w-full rounded-[6px] bg-white border border-slate-300/80 p-2.5 text-sm shadow-none resize-none transition-colors focus-visible:outline-none focus-visible:border-brand-primary focus-visible:ring-1 focus-visible:ring-brand-primary" />
               </div>
-              
-
-
-            </div>
-
-            <div className="flex justify-end gap-4 pt-4 border-t border-gray-100">
-              <Button type="submit" disabled={isLoading} className="h-14 px-10 rounded-xl bg-brand-primary hover:bg-brand-primary-dark text-white shadow-lg shadow-brand-primary/20 text-base font-bold">
-                {isLoading ? 'Saving...' : 'Log Expense'}
-              </Button>
             </div>
           </CardContent>
+
+          <div className="flex justify-end gap-2.5 px-5 py-3.5 border-t border-slate-200 bg-slate-50/50 rounded-b-xl">
+            <Button variant="outline" type="button" onClick={() => router.back()} className="h-9 px-4 rounded-lg border-slate-300 text-xs font-medium">
+              Cancel
+            </Button>
+            <Button type="submit" disabled={isLoading} className="h-9 px-5 rounded-lg bg-brand-primary hover:bg-brand-primary-dark text-white shadow-none text-xs font-semibold">
+              {isLoading ? 'Saving...' : 'Log Expense'}
+            </Button>
+          </div>
         </Card>
       </form>
     </div>

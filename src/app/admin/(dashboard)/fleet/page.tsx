@@ -7,12 +7,11 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Truck, Users, AlertTriangle, CheckCircle, Clock, Wrench } from 'lucide-react';
 import Link from 'next/link';
-import StatusFilter from '@/components/admin/StatusFilter';
 import { formatDate } from '@/lib/dateUtils';
 
 export const dynamic = 'force-dynamic';
 
-export default async function FleetDashboard({ searchParams }: { searchParams: Promise<{ vehicleStatus?: string; driverStatus?: string }> }) {
+export default async function FleetDashboard() {
   await getServerSession(authOptions);
   const session = await getServerSession(authOptions);
   await connectToDatabase();
@@ -42,10 +41,6 @@ export default async function FleetDashboard({ searchParams }: { searchParams: P
   }
 
 
-  const resolvedParams = await searchParams;
-  const vehicleStatusFilter = resolvedParams?.vehicleStatus || '';
-  const driverStatusFilter = resolvedParams?.driverStatus || '';
-
   // Fetch counts
   const totalVehicles = await Vehicle.countDocuments(baseQuery);
   const availableVehicles = await Vehicle.countDocuments({ ...baseQuery, status: 'available' });
@@ -65,114 +60,103 @@ export default async function FleetDashboard({ searchParams }: { searchParams: P
   const expiringLicenses = await Driver.find({ ...baseQuery, licenseExpiry: { $lt: thirtyDaysFromNow, $gt: new Date() } }).select('name licenseExpiry').lean();
 
   return (
-    <div className="space-y-8">
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold text-brand-text-primary">Fleet & Vehicles</h1>
-          <p className="text-brand-text-secondary mt-1">Overview of your transport assets and personnel.</p>
-        </div>
-        <div className="flex flex-wrap gap-3">
-          <StatusFilter
-            paramName="vehicleStatus"
-            placeholder="All Vehicles"
-            options={[
-              { value: 'available', label: 'Available' },
-              { value: 'on-trip', label: 'On Trip' },
-              { value: 'maintenance', label: 'Maintenance' },
-            ]}
-          />
-          <StatusFilter
-            paramName="driverStatus"
-            placeholder="All Drivers"
-            options={[
-              { value: 'available', label: 'Available' },
-              { value: 'on-trip', label: 'On Trip' },
-              { value: 'on-leave', label: 'On Leave' },
-              { value: 'inactive', label: 'Inactive' },
-            ]}
-          />
+    <div className="w-full pb-6 space-y-5">
+      {/* Unified Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between bg-white px-5 py-3 rounded-xl border border-slate-300/90 gap-3">
+        <div className="min-w-0">
+          <h1 className="text-sm sm:text-base font-semibold text-slate-800 tracking-tight leading-tight flex items-center gap-2">
+            <Truck className="w-4 h-4 text-brand-primary shrink-0" />
+            <span>Fleet &amp; Vehicles</span>
+          </h1>
+          <p className="text-[11px] text-slate-500 font-normal leading-tight mt-0.5 truncate">
+            Overview of your transport assets, drivers, and expiring documents
+          </p>
         </div>
       </div>
 
       {/* Quick Actions */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <Link href="/admin/fleet/vehicles">
-          <Card className="hover:shadow-lg transition-shadow cursor-pointer border-brand-primary/20 hover:border-brand-primary bg-gradient-to-br from-white to-brand-primary-light/10">
-            <CardContent className="p-6 flex items-center justify-between">
-              <div className="flex items-center gap-4">
-                <div className="w-16 h-16 rounded-2xl bg-brand-primary/10 flex items-center justify-center text-brand-primary">
-                  <Truck className="w-8 h-8" />
+          <Card className="border border-slate-300/90 shadow-none rounded-xl bg-white hover:border-brand-primary transition-colors cursor-pointer py-0 gap-0">
+            <CardContent className="p-4 sm:p-5 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3.5 min-w-0">
+                <div className="w-11 h-11 rounded-xl bg-brand-primary/10 flex items-center justify-center text-brand-primary shrink-0">
+                  <Truck className="w-5 h-5" />
                 </div>
-                <div>
-                  <h3 className="text-xl font-bold text-brand-text-primary">Manage Vehicles</h3>
-                  <p className="text-gray-500 text-sm mt-1">Trucks, LCVs, Trailers ({totalVehicles} total)</p>
+                <div className="min-w-0">
+                  <h3 className="text-sm sm:text-base font-semibold text-slate-800 truncate">Manage Vehicles</h3>
+                  <p className="text-xs text-slate-500 mt-0.5 tabular-nums">Trucks, LCVs, Trailers ({totalVehicles} total)</p>
                 </div>
               </div>
-              <Button variant="ghost" className="text-brand-primary font-bold">View All</Button>
+              <Button variant="outline" size="sm" className="h-8 px-3 text-xs font-semibold rounded-lg border-slate-300 text-brand-primary shrink-0">
+                View All
+              </Button>
             </CardContent>
           </Card>
         </Link>
-        
+
         <Link href="/admin/fleet/drivers">
-          <Card className="hover:shadow-lg transition-shadow cursor-pointer border-brand-secondary/20 hover:border-brand-secondary bg-gradient-to-br from-white to-brand-secondary/5">
-            <CardContent className="p-6 flex items-center justify-between">
-              <div className="flex items-center gap-4">
-                <div className="w-16 h-16 rounded-2xl bg-brand-secondary/10 flex items-center justify-center text-brand-secondary">
-                  <Users className="w-8 h-8" />
+          <Card className="border border-slate-300/90 shadow-none rounded-xl bg-white hover:border-brand-secondary transition-colors cursor-pointer py-0 gap-0">
+            <CardContent className="p-4 sm:p-5 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3.5 min-w-0">
+                <div className="w-11 h-11 rounded-xl bg-brand-secondary/10 flex items-center justify-center text-brand-secondary shrink-0">
+                  <Users className="w-5 h-5" />
                 </div>
-                <div>
-                  <h3 className="text-xl font-bold text-brand-text-primary">Manage Drivers</h3>
-                  <p className="text-gray-500 text-sm mt-1">Drivers & Helpers ({totalDrivers} total)</p>
+                <div className="min-w-0">
+                  <h3 className="text-sm sm:text-base font-semibold text-slate-800 truncate">Manage Drivers</h3>
+                  <p className="text-xs text-slate-500 mt-0.5 tabular-nums">Drivers &amp; Helpers ({totalDrivers} total)</p>
                 </div>
               </div>
-              <Button variant="ghost" className="text-brand-secondary font-bold">View All</Button>
+              <Button variant="outline" size="sm" className="h-8 px-3 text-xs font-semibold rounded-lg border-slate-300 text-brand-secondary shrink-0">
+                View All
+              </Button>
             </CardContent>
           </Card>
         </Link>
       </div>
 
       {/* Status Overview */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <Card className="border-none shadow-sm bg-white">
-          <CardHeader className="border-b border-gray-50 pb-4">
-            <CardTitle className="text-lg font-bold">Vehicle Status</CardTitle>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <Card className="border border-slate-300/90 shadow-none rounded-xl bg-white overflow-hidden py-0 gap-0">
+          <CardHeader className="border-b border-slate-200 px-5 py-2.5 bg-slate-50/70">
+            <CardTitle className="text-xs font-semibold text-slate-700 uppercase tracking-wider">Vehicle Status</CardTitle>
           </CardHeader>
-          <CardContent className="p-6">
-            <div className="grid grid-cols-3 gap-4 text-center">
-              <div className="p-4 rounded-xl bg-green-50 border border-green-100">
-                <CheckCircle className="w-8 h-8 text-green-500 mx-auto mb-2" />
-                <p className="text-2xl font-bold text-green-700">{availableVehicles}</p>
-                <p className="text-xs font-semibold uppercase text-green-600 mt-1">Available</p>
+          <CardContent className="p-4">
+            <div className="grid grid-cols-3 gap-3 text-center">
+              <div className="p-3 rounded-lg bg-emerald-50/70 border border-emerald-200/70">
+                <CheckCircle className="w-5 h-5 text-emerald-600 mx-auto mb-1.5" />
+                <p className="text-xl font-bold text-emerald-700 tabular-nums">{availableVehicles}</p>
+                <p className="text-[11px] font-semibold uppercase text-emerald-600 mt-0.5">Available</p>
               </div>
-              <div className="p-4 rounded-xl bg-blue-50 border border-blue-100">
-                <Clock className="w-8 h-8 text-blue-500 mx-auto mb-2" />
-                <p className="text-2xl font-bold text-blue-700">{onTripVehicles}</p>
-                <p className="text-xs font-semibold uppercase text-blue-600 mt-1">On Trip</p>
+              <div className="p-3 rounded-lg bg-blue-50/70 border border-blue-200/70">
+                <Clock className="w-5 h-5 text-blue-600 mx-auto mb-1.5" />
+                <p className="text-xl font-bold text-blue-700 tabular-nums">{onTripVehicles}</p>
+                <p className="text-[11px] font-semibold uppercase text-blue-600 mt-0.5">On Trip</p>
               </div>
-              <div className="p-4 rounded-xl bg-red-50 border border-red-100">
-                <Wrench className="w-8 h-8 text-red-500 mx-auto mb-2" />
-                <p className="text-2xl font-bold text-red-700">{maintenanceVehicles}</p>
-                <p className="text-xs font-semibold uppercase text-red-600 mt-1">Maintenance</p>
+              <div className="p-3 rounded-lg bg-red-50/70 border border-red-200/70">
+                <Wrench className="w-5 h-5 text-red-600 mx-auto mb-1.5" />
+                <p className="text-xl font-bold text-red-700 tabular-nums">{maintenanceVehicles}</p>
+                <p className="text-[11px] font-semibold uppercase text-red-600 mt-0.5">Maintenance</p>
               </div>
             </div>
           </CardContent>
         </Card>
 
-        <Card className="border-none shadow-sm bg-white">
-          <CardHeader className="border-b border-gray-50 pb-4">
-            <CardTitle className="text-lg font-bold">Driver Status</CardTitle>
+        <Card className="border border-slate-300/90 shadow-none rounded-xl bg-white overflow-hidden py-0 gap-0">
+          <CardHeader className="border-b border-slate-200 px-5 py-2.5 bg-slate-50/70">
+            <CardTitle className="text-xs font-semibold text-slate-700 uppercase tracking-wider">Driver Status</CardTitle>
           </CardHeader>
-          <CardContent className="p-6">
-            <div className="grid grid-cols-2 gap-4 text-center">
-              <div className="p-4 rounded-xl bg-green-50 border border-green-100">
-                <CheckCircle className="w-8 h-8 text-green-500 mx-auto mb-2" />
-                <p className="text-2xl font-bold text-green-700">{availableDrivers}</p>
-                <p className="text-xs font-semibold uppercase text-green-600 mt-1">Available</p>
+          <CardContent className="p-4">
+            <div className="grid grid-cols-2 gap-3 text-center">
+              <div className="p-3 rounded-lg bg-emerald-50/70 border border-emerald-200/70">
+                <CheckCircle className="w-5 h-5 text-emerald-600 mx-auto mb-1.5" />
+                <p className="text-xl font-bold text-emerald-700 tabular-nums">{availableDrivers}</p>
+                <p className="text-[11px] font-semibold uppercase text-emerald-600 mt-0.5">Available</p>
               </div>
-              <div className="p-4 rounded-xl bg-blue-50 border border-blue-100">
-                <Clock className="w-8 h-8 text-blue-500 mx-auto mb-2" />
-                <p className="text-2xl font-bold text-blue-700">{onTripDrivers}</p>
-                <p className="text-xs font-semibold uppercase text-blue-600 mt-1">On Trip</p>
+              <div className="p-3 rounded-lg bg-blue-50/70 border border-blue-200/70">
+                <Clock className="w-5 h-5 text-blue-600 mx-auto mb-1.5" />
+                <p className="text-xl font-bold text-blue-700 tabular-nums">{onTripDrivers}</p>
+                <p className="text-[11px] font-semibold uppercase text-blue-600 mt-0.5">On Trip</p>
               </div>
             </div>
           </CardContent>
@@ -180,50 +164,44 @@ export default async function FleetDashboard({ searchParams }: { searchParams: P
       </div>
 
       {/* Expiry Alerts */}
-      <Card className="border border-red-100 shadow-sm bg-red-50/30">
-        <CardHeader className="border-b border-red-100 pb-4 bg-red-50/50">
+      <Card className="border border-red-200/90 shadow-none rounded-xl bg-white overflow-hidden py-0 gap-0">
+        <CardHeader className="border-b border-red-200/70 px-5 py-2.5 bg-red-50/60">
           <div className="flex items-center gap-2">
-            <AlertTriangle className="w-5 h-5 text-red-500" />
-            <CardTitle className="text-lg font-bold text-red-700">Expiring Documents (Next 30 Days)</CardTitle>
+            <AlertTriangle className="w-4 h-4 text-red-600 shrink-0" />
+            <CardTitle className="text-xs font-semibold text-red-700 uppercase tracking-wider">Expiring Documents (Next 30 Days)</CardTitle>
           </div>
         </CardHeader>
         <CardContent className="p-0">
-          <div className="divide-y divide-red-100/50">
+          <div className="divide-y divide-slate-200/70">
             {expiringInsurance.length === 0 && expiringFitness.length === 0 && expiringLicenses.length === 0 ? (
-              <div className="p-6 text-center text-gray-500 font-medium">All documents are up to date! 🎉</div>
+              <div className="p-6 text-center text-xs text-slate-500 font-medium">All documents are up to date!</div>
             ) : (
               <>
                 {expiringInsurance.map((v: any) => (
-                  <div key={`ins-${v._id}`} className="p-4 flex justify-between items-center bg-white hover:bg-gray-50">
+                  <div key={`ins-${v._id}`} className="px-5 py-3 flex justify-between items-center bg-white hover:bg-slate-50/60 gap-3">
                     <div>
-                      <p className="font-bold text-gray-800">Vehicle {v.vehicleNumber}</p>
-                      <p className="text-sm text-red-600 font-medium">Insurance Expiring</p>
+                      <p className="text-sm font-semibold text-slate-800">Vehicle {v.vehicleNumber}</p>
+                      <p className="text-xs text-red-600 font-medium">Insurance Expiring</p>
                     </div>
-                    <div className="text-right">
-                      <p className="font-bold">{formatDate(v.insuranceExpiry)}</p>
-                    </div>
+                    <p className="text-xs font-semibold text-slate-700 tabular-nums">{formatDate(v.insuranceExpiry)}</p>
                   </div>
                 ))}
                 {expiringFitness.map((v: any) => (
-                  <div key={`fit-${v._id}`} className="p-4 flex justify-between items-center bg-white hover:bg-gray-50">
+                  <div key={`fit-${v._id}`} className="px-5 py-3 flex justify-between items-center bg-white hover:bg-slate-50/60 gap-3">
                     <div>
-                      <p className="font-bold text-gray-800">Vehicle {v.vehicleNumber}</p>
-                      <p className="text-sm text-red-600 font-medium">Fitness Certificate Expiring</p>
+                      <p className="text-sm font-semibold text-slate-800">Vehicle {v.vehicleNumber}</p>
+                      <p className="text-xs text-red-600 font-medium">Fitness Certificate Expiring</p>
                     </div>
-                    <div className="text-right">
-                      <p className="font-bold">{formatDate(v.fitnessExpiry)}</p>
-                    </div>
+                    <p className="text-xs font-semibold text-slate-700 tabular-nums">{formatDate(v.fitnessExpiry)}</p>
                   </div>
                 ))}
                 {expiringLicenses.map((d: any) => (
-                  <div key={`lic-${d._id}`} className="p-4 flex justify-between items-center bg-white hover:bg-gray-50">
+                  <div key={`lic-${d._id}`} className="px-5 py-3 flex justify-between items-center bg-white hover:bg-slate-50/60 gap-3">
                     <div>
-                      <p className="font-bold text-gray-800">Driver: {d.name}</p>
-                      <p className="text-sm text-red-600 font-medium">License Expiring</p>
+                      <p className="text-sm font-semibold text-slate-800">Driver: {d.name}</p>
+                      <p className="text-xs text-red-600 font-medium">License Expiring</p>
                     </div>
-                    <div className="text-right">
-                      <p className="font-bold">{formatDate(d.licenseExpiry)}</p>
-                    </div>
+                    <p className="text-xs font-semibold text-slate-700 tabular-nums">{formatDate(d.licenseExpiry)}</p>
                   </div>
                 ))}
               </>

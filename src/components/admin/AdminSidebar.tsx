@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { 
   LayoutDashboard, 
   PackageSearch, 
@@ -22,7 +22,8 @@ import {
   Box,
   Activity,
   Building2,
-  Megaphone
+  Megaphone,
+  Printer
 } from 'lucide-react';
 import { signOut } from 'next-auth/react';
 import { Button } from '@/components/ui/button';
@@ -30,11 +31,31 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useUserStore } from '@/store/useUserStore';
 import ConfirmDialog from '@/components/admin/ConfirmDialog';
 import { buildRolePath } from '@/lib/roleRoutes';
+import { prefetchLive } from '@/lib/liveCache';
+
+function getPrefetchApiUrl(href: string): string | null {
+  const clean = href.replace(/^\/(admin|logistic|branch)/, '') || '/dashboard';
+  if (clean === '/challans') return '/api/admin/challans?search=&status=&branch=&date=&page=1&limit=10&bookingCrossing=Booking';
+  if (clean === '/challans/crossing') return '/api/admin/challans?search=&status=&branch=&date=&page=1&limit=10&bookingCrossing=Crossing';
+  if (clean === '/lorry-hire') return '/api/admin/lorry-hire?search=&status=&date=&branch=&page=1&limit=10';
+  if (clean === '/delivery/delivery-entry') return '/api/admin/delivery/delivery-entry?search=&page=1&limit=10&status=out_for_delivery';
+  if (clean === '/delivery/cash-collection') return '/api/admin/delivery/cash-collection?search=&page=1&limit=10';
+  if (clean === '/bookings') return '/api/admin/bookings';
+  return null;
+}
 
 export function AdminSidebar({ isOpen = false, onClose }: { isOpen?: boolean, onClose?: () => void }) {
   const pathname = usePathname();
+  const router = useRouter();
   const { user } = useUserStore();
   const [isLogoutDialogOpen, setIsLogoutDialogOpen] = React.useState(false);
+
+  const handleHoverPrefetch = (href: string) => {
+    if (!href) return;
+    router.prefetch(href);
+    const apiUrl = getPrefetchApiUrl(href);
+    if (apiUrl) prefetchLive(apiUrl);
+  };
 
   const toRoleHref = (p: string) => buildRolePath(p, user?.role);
   const cleanPath = pathname.replace(/^\/(admin|logistic|branch)/, '') || '/dashboard';
@@ -155,6 +176,7 @@ export function AdminSidebar({ isOpen = false, onClose }: { isOpen?: boolean, on
       setIsOpen: setIsDeliveryOpen,
       isActive: isDeliveryActive,
       children: [
+        { name: 'Dispatch & QR Tracking', href: toRoleHref('/delivery/dispatch-tracking'), exact: false },
         { name: 'Receive Memo', href: toRoleHref('/delivery/receive-memo'), exact: false },
         { name: 'Delivery Entry', href: toRoleHref('/delivery/delivery-entry'), exact: false },
         { name: 'Cash Collection', href: toRoleHref('/delivery/cash-collection'), exact: false },
@@ -277,6 +299,7 @@ export function AdminSidebar({ isOpen = false, onClose }: { isOpen?: boolean, on
 
   if (user?.role === 'logistic') {
     navItems.push({ name: 'Billing', href: toRoleHref('/billing'), icon: <ReceiptText className="w-5 h-5" />, isDropdown: false });
+    navItems.push({ name: 'Print Settings', href: toRoleHref('/settings/print-stationery'), icon: <Printer className="w-5 h-5" />, isDropdown: false });
   }
 
   if (user?.role === 'superadmin') {
@@ -289,37 +312,22 @@ export function AdminSidebar({ isOpen = false, onClose }: { isOpen?: boolean, on
 
   return (
     <div className={`w-64 h-screen bg-white border-r border-gray-100 flex flex-col fixed left-0 top-0 z-50 print:hidden transition-transform duration-300 ease-in-out ${isOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}>
-      {/* Logo and Panel Indicator */}
-      <div className="p-5 border-b border-gray-100 flex flex-col gap-4">
-        <div className="flex justify-between items-center">
-          <Link href={toRoleHref("/dashboard")} className="flex items-center" onClick={() => onClose && onClose()}>
-            <div className="h-10 w-40 relative flex items-center justify-start">
-              <img src="/main_logo.svg" alt="Trust Logistic Logo" className="w-full h-full object-contain origin-left" />
-            </div>
-          </Link>
-          {onClose && (
-            <button onClick={onClose} className="lg:hidden text-gray-500 hover:text-gray-700">
-              <X className="w-6 h-6" />
-            </button>
-          )}
-        </div>
-        
-        {/* Panel Indicator Badge */}
-        <div className={`px-3 py-2 rounded-lg border text-xs font-bold uppercase tracking-wider flex items-center gap-2 justify-center shadow-sm
-          ${user?.role === 'superadmin' ? 'bg-amber-50 border-amber-200 text-amber-700' : 
-            user?.role === 'logistic' ? 'bg-blue-50 border-blue-200 text-blue-700' : 
-            'bg-green-50 border-green-200 text-green-700'}
-        `}>
-          {user?.role === 'superadmin' && <span>👑 Super Admin Panel</span>}
-          {user?.role === 'logistic' && <span>🏢 Logistic Panel</span>}
-          {(user?.role === 'branch_user' || user?.role === 'branch') && <span>📍 Branch Panel</span>}
-          {!user?.role && <span>Loading Panel...</span>}
-        </div>
+      {/* Logo */}
+      <div className="h-16 px-5 border-b border-gray-100 flex items-center justify-between shrink-0">
+        <Link href={toRoleHref("/dashboard")} className="flex items-center" onClick={() => onClose && onClose()}>
+          <div className="h-10 w-40 relative flex items-center justify-start">
+            <img src="/main_logo.svg" alt="Trust Logistic Logo" className="w-full h-full object-contain origin-left" />
+          </div>
+        </Link>
+        {onClose && (
+          <button onClick={onClose} className="lg:hidden text-gray-500 hover:text-gray-700">
+            <X className="w-6 h-6" />
+          </button>
+        )}
       </div>
 
       {/* Navigation */}
-      <div className="flex-1 overflow-y-auto py-6 px-4 flex flex-col gap-2">
-        <div className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2 px-4">Menu</div>
+      <div className="flex-1 overflow-y-auto py-5 px-4 flex flex-col gap-1.5">
         {navItems.map((item, idx) => {
           if (item.isDropdown) {
             return (
@@ -357,6 +365,7 @@ export function AdminSidebar({ isOpen = false, onClose }: { isOpen?: boolean, on
                             key={child.name}
                             href={child.href}
                             prefetch={true}
+                            onMouseEnter={() => handleHoverPrefetch(child.href)}
                             onClick={() => onClose && onClose()}
                             className={`block px-3 py-2 rounded-lg text-sm font-medium transition-all duration-300 ${
                               isChildActive 
@@ -380,6 +389,7 @@ export function AdminSidebar({ isOpen = false, onClose }: { isOpen?: boolean, on
                 key={item.href} 
                 href={item.href || ''}
                 prefetch={true}
+                onMouseEnter={() => handleHoverPrefetch(item.href || '')}
                 onClick={() => onClose && onClose()}
                 className={`flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all duration-300 font-medium text-sm group ${
                   isActive 
@@ -395,16 +405,30 @@ export function AdminSidebar({ isOpen = false, onClose }: { isOpen?: boolean, on
         })}
       </div>
 
-      {/* Logout */}
-      <div className="p-4 border-t border-gray-100">
+      {/* Footer: Logout & Panel Indicator Badge */}
+      <div className="p-3.5 border-t border-gray-100 flex flex-col gap-2 bg-slate-50/50">
         <Button 
           variant="ghost" 
-          className="w-full flex items-center justify-start gap-3 text-red-500 hover:text-red-600 hover:bg-red-50 h-12 rounded-xl font-medium px-4"
+          className="w-full flex items-center justify-start gap-3 text-red-500 hover:text-red-600 hover:bg-red-50 h-11 rounded-xl font-medium px-3.5 transition-colors"
           onClick={() => setIsLogoutDialogOpen(true)}
         >
-          <LogOut className="w-5 h-5" />
+          <LogOut className="w-4.5 h-4.5" />
           Logout
         </Button>
+
+        {/* Panel Indicator Badge (Positioned directly below Logout, Text-only without icons, perfectly centered) */}
+        <div className={`w-full py-2 px-3 rounded-xl border text-xs font-semibold uppercase shadow-2xs text-center flex items-center justify-center
+          ${user?.role === 'superadmin' ? 'bg-amber-50 border-amber-200 text-amber-700' : 
+            user?.role === 'logistic' ? 'bg-blue-50 border-blue-200 text-blue-700' : 
+            'bg-emerald-50 border-emerald-200 text-emerald-800'}
+        `}>
+          <span className="w-full text-center block tracking-wide">
+            {user?.role === 'superadmin' && 'Super Admin Panel'}
+            {user?.role === 'logistic' && 'Logistic Panel'}
+            {(user?.role === 'branch_user' || user?.role === 'branch') && 'Branch Panel'}
+            {!user?.role && 'Loading Panel...'}
+          </span>
+        </div>
       </div>
 
       <ConfirmDialog 

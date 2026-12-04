@@ -2,10 +2,9 @@
 
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { Download, Printer } from 'lucide-react';
+import { Download, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { exportToStyledExcel, exportToStyledPDF } from '@/lib/exportUtils';
-import { format } from 'date-fns';
+import { exportToStyledExcel } from '@/lib/exportUtils';
 
 export default function ExportChallans({ search = '', status = '', branch = '', date = '' }: { search?: string, status?: string, branch?: string, date?: string }) {
   const [isExporting, setIsExporting] = useState(false);
@@ -37,7 +36,6 @@ export default function ExportChallans({ search = '', status = '', branch = '', 
       ];
       
       const rows = data.challans.map((c: any) => {
-        // Calculate totals from bookings
         const totalLrs = c.bookings?.length || 0;
         const totalPkgs = c.bookings?.reduce((acc: number, b: any) => {
           return acc + (b.items?.reduce((sum: number, item: any) => sum + (Number(item.packages) || 0), 0) || 0);
@@ -50,8 +48,6 @@ export default function ExportChallans({ search = '', status = '', branch = '', 
         }, 0) || 0;
 
         const balancePayable = (c.truckFreight || 0) - (c.advanceAmount || 0) - (c.commission || 0);
-        
-        // Owner Insights
         const tripProfit = lrTotalAmt - (c.truckFreight || 0);
 
         return [
@@ -92,63 +88,21 @@ export default function ExportChallans({ search = '', status = '', branch = '', 
     setIsExporting(false);
   };
 
-  const handleExportPDF = async () => {
-    setIsExporting(true);
-    const data = await fetchExportData();
-    if (data) {
-      // Filter out Remark and Status for PDF so it fits better
-      // In headers, Remark is at index 15, Status is 16
-      const pdfHeaders = data.headers.slice(0, 15);
-      
-      const truncate = (str: string, len: number) => {
-        if (!str) return '';
-        const s = String(str);
-        return s.length > len ? s.substring(0, len) + '...' : s;
-      };
-
-      const pdfRows = data.rows.map((row: any[]) => {
-        const newRow = row.slice(0, 15);
-        // Truncate From Branch (index 2)
-        newRow[2] = truncate(newRow[2] as string, 12);
-        // Truncate To Destination (index 3)
-        newRow[3] = truncate(newRow[3] as string, 12);
-        // Truncate Driver Name (index 5)
-        newRow[5] = truncate(newRow[5] as string, 15);
-        return newRow;
-      });
-
-      exportToStyledPDF(
-        `Challans Report - ${format(new Date(), 'dd/MM/yyyy')}`, 
-        'Challans_Export', 
-        pdfHeaders, 
-        pdfRows,
-        { fontSize: 6.5 }
-      );
-    }
-    setIsExporting(false);
-  };
-
   return (
-    <>
-      <Button 
-        onClick={handleExportPDF}
-        disabled={isExporting}
-        variant="outline" 
-        className="h-9 w-full sm:w-auto px-3.5 rounded-lg text-xs font-semibold shadow-2xs border-gray-200 text-gray-700 bg-white hover:bg-gray-50 flex items-center justify-center gap-1.5"
-      >
-        <Printer className="w-4 h-4 text-red-500" />
-        PDF
-      </Button>
-      
-      <Button 
-        onClick={handleExportExcel}
-        disabled={isExporting}
-        variant="outline"
-        className="h-9 w-full sm:w-auto px-3.5 rounded-lg text-xs font-semibold shadow-2xs border-gray-200 text-gray-700 bg-white hover:bg-gray-50 flex items-center justify-center gap-1.5"
-      >
-        <Download className="w-4 h-4 text-green-600" />
-        Excel
-      </Button>
-    </>
+    <Button
+      onClick={handleExportExcel}
+      disabled={isExporting}
+      variant="outline"
+      size="icon"
+      title="Download Excel"
+      aria-label="Download Excel"
+      className="h-9 w-9 shrink-0 rounded-lg shadow-none border border-slate-200 text-brand-primary bg-white hover:bg-brand-primary/10 hover:border-brand-primary/30 hover:text-brand-primary transition-colors cursor-pointer"
+    >
+      {isExporting ? (
+        <Loader2 className="w-4 h-4 animate-spin text-brand-primary" />
+      ) : (
+        <Download className="w-4 h-4 text-brand-primary" />
+      )}
+    </Button>
   );
 }

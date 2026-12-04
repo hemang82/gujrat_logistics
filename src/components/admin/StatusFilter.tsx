@@ -33,12 +33,14 @@ export default function StatusFilter({ paramName = 'status', options, placeholde
   ];
 
   return (
-    <ThemeSelect
-      name={paramName}
-      value={currentValue}
-      onChange={handleChange as any}
-      options={allOptions}
-      className="h-10 w-full sm:w-44 bg-white rounded-xl border-gray-200 shadow-sm text-sm cursor-pointer"
-    />
+    <div className="w-full sm:w-40 shrink-0">
+      <ThemeSelect
+        name={paramName}
+        value={currentValue}
+        onChange={handleChange as any}
+        options={allOptions}
+        className="h-8 w-full bg-white rounded-[6px] border-slate-300/80 shadow-none text-xs cursor-pointer"
+      />
+    </div>
   );
 }

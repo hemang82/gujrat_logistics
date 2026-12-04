@@ -14,6 +14,7 @@ import { SearchSelect } from '@/components/ui/search-select';
 import { useUserStore } from '@/store/useUserStore';
 import { formatDate } from '@/lib/dateUtils';
 import { BranchAutocomplete } from '@/components/ui/branch-autocomplete';
+import ConfirmDialog from '@/components/admin/ConfirmDialog';
 
 export default function CEWBListPage() {
   const [bills, setBills] = useState<any[]>([]);
@@ -132,15 +133,26 @@ export default function CEWBListPage() {
     fetchBills();
   }, [searchQuery, dateFilter, selectedBranch]);
 
-  const handleDelete = async (id: string) => {
-    if (!confirm('Are you sure you want to delete this Master EWB?')) return;
+  const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  const handleDelete = (id: string) => {
+    setDeleteId(id);
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteId) return;
+    setIsDeleting(true);
     try {
-      const res = await fetch(`/api/admin/ewaybills/consolidate/${id}`, { method: 'DELETE' });
+      const res = await fetch(`/api/admin/ewaybills/consolidate/${deleteId}`, { method: 'DELETE' });
       if (!res.ok) throw new Error('Failed to delete');
       toast.success('Deleted successfully');
+      setDeleteId(null);
       fetchBills();
     } catch (err: any) {
       toast.error(err.message);
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -167,54 +179,55 @@ export default function CEWBListPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900 tracking-tight">Consolidated E-Way Bills (CEWB)</h1>
-          <p className="text-sm text-gray-500 mt-1">Manage and generate consolidated e-way bills for multiple parcels.</p>
-        </div>
-        <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
+    <div className="w-full pb-6">
+      <Card className="border border-slate-300/90 shadow-none rounded-xl bg-white overflow-visible py-0 gap-0">
+        {/* Line 1: Unified Header */}
+        <div className="flex flex-row justify-between items-center px-5 py-2.5 border-b border-slate-200 bg-white rounded-t-xl gap-3">
+          <div className="min-w-0">
+            <h1 className="text-sm sm:text-base font-semibold text-slate-800 tracking-tight leading-tight flex items-center gap-2">
+              <FileOutput className="w-4 h-4 text-brand-primary shrink-0" />
+              <span>Consolidated E-Way Bills (CEWB)</span>
+            </h1>
+            <p className="text-[11px] text-slate-500 font-normal leading-tight mt-0.5 truncate">
+              Manage and generate consolidated e-way bills for multiple parcels
+            </p>
+          </div>
           {canEdit && (
-            <Link href="/admin/ewaybills/consolidated/new" className="w-full sm:w-auto">
-              <Button className="bg-brand-primary hover:bg-brand-primary-dark text-white h-12 w-full sm:w-auto px-6 rounded-xl font-semibold shadow-md flex items-center justify-center gap-2">
-                <Plus className="w-5 h-5" />
-                Generate New CEWB
+            <Link href="/admin/ewaybills/consolidated/new" className="shrink-0">
+              <Button className="bg-brand-primary hover:bg-brand-primary-dark text-white h-9 px-3.5 rounded-lg text-xs font-semibold shadow-none flex items-center gap-1.5 transition-all">
+                <Plus className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Generate New CEWB</span>
+                <span className="sm:hidden">New CEWB</span>
               </Button>
             </Link>
           )}
         </div>
-      </div>
 
-      <Card className="border-none shadow-sm rounded-xl bg-white overflow-visible">
-        <div className="border-b border-gray-100 p-4">
-          <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
-            <div>
-              <h2 className="text-xl font-bold text-gray-800">Recent CEWBs</h2>
-              <p className="text-xs text-gray-500 mt-0.5 max-w-2xl">
-                Manage your Consolidated E-Way Bills (CEWB) seamlessly. Generate a single master e-way bill for multiple consignments traveling in the same vehicle, extend document validities, and print government-approved PDFs directly from this portal.
-              </p>
-            </div>
-            
-            <div className="flex flex-col md:flex-row gap-3 items-center bg-gray-50/50 p-2 rounded-2xl border border-gray-100 w-full lg:w-auto">
-            <div className="relative w-full md:w-[280px]">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+        {/* Line 2: Slim Filter Strip */}
+        <div className="border-b border-slate-200 px-5 py-2 bg-slate-50/70 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-2">
+          <span className="text-xs font-medium text-slate-500 hidden xl:inline-block tabular-nums">
+            Showing <span className="font-semibold text-slate-700">{bills.length}</span> CEWBs
+          </span>
+          <div className="flex flex-wrap gap-2 items-center w-full xl:w-auto">
+            <div className="relative w-full sm:w-56">
+              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
               <Input 
                 placeholder="Search CEWB No or Vehicle..." 
-                className="pl-9 h-11 border-white bg-white shadow-sm rounded-xl focus-visible:ring-1 focus-visible:ring-brand-primary w-full"
+                className="pl-8 h-8 border-slate-300/80 bg-white shadow-none rounded-[6px] focus-visible:ring-1 focus-visible:ring-brand-primary w-full text-xs"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
               />
             </div>
-            <div className="w-full md:w-[150px]">
+            <div className="w-full sm:w-36 shrink-0">
               <DatePicker 
-                className="h-11 border-white bg-white shadow-sm rounded-xl w-full" 
+                className="h-8 border-slate-300/80 bg-white shadow-none rounded-[6px] w-full text-xs" 
                 placeholder="Filter Date"
                 value={dateFilter}
                 onChange={(date) => setDateFilter(date)}
               />
             </div>
             {isAdmin && (
-              <div className="w-full md:w-[180px] relative z-[60]">
+              <div className="w-full sm:w-44 relative z-[60]">
                 <BranchAutocomplete
                   name="branch"
                   value={selectedBranch}
@@ -224,7 +237,7 @@ export default function CEWBListPage() {
                     ...branches.map(b => ({ label: b.name, value: b._id }))
                   ]}
                   placeholder="All Branches"
-                  className="!rounded-xl h-11 shadow-sm"
+                  className="!rounded-[6px] !h-8 shadow-none border-slate-300/80 text-xs"
                 />
               </div>
             )}
@@ -238,56 +251,62 @@ export default function CEWBListPage() {
                   setSelectedBranch('');
                   setBranchSearch('');
                 }}
-                className="h-11 text-gray-500 hover:bg-gray-200 rounded-xl w-full md:w-auto px-4"
+                className="h-8 text-xs text-slate-500 hover:bg-slate-200 rounded-lg px-2.5"
               >
                 Clear
               </Button>
             )}
           </div>
         </div>
-        </div>
-        <CardContent className="p-0">
+        <CardContent className="p-0 rounded-b-xl overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-sm text-left border-collapse">
-              <thead className="hidden lg:table-header-group bg-gray-50/50 border-b border-gray-100 text-gray-500 font-medium">
-                <tr className="text-xs uppercase tracking-wider text-gray-600 font-semibold">
-                  <th className="px-6 py-4">SR NO</th>
-                  <th className="px-6 py-4">CEWB NO</th>
-                  <th className="px-6 py-4">FROM</th>
-                  <th className="px-6 py-4">DATE</th>
-                  <th className="px-6 py-4">VEHICLE NO</th>
-                  <th className="px-6 py-4">VALID UPTO</th>
-                  <th className="px-6 py-4">TOTAL EWBS</th>
-                  <th className="px-6 py-4">STATUS</th>
-                  <th className="px-6 py-4 text-right">ACTIONS</th>
+            <table className="w-full text-[13px] text-left border-collapse">
+              <thead className="hidden lg:table-header-group">
+                <tr className="bg-brand-primary/[0.06] text-slate-800 text-[11px] uppercase tracking-wider font-semibold border-b border-brand-primary/20 divide-x divide-brand-primary/15 whitespace-nowrap">
+                  <th className="px-3 py-2.5 w-14 text-center">Sr.</th>
+                  <th className="px-3.5 py-2.5">CEWB No</th>
+                  <th className="px-3.5 py-2.5">From</th>
+                  <th className="px-3.5 py-2.5">Date</th>
+                  <th className="px-3.5 py-2.5">Vehicle No</th>
+                  <th className="px-3.5 py-2.5">Valid Upto</th>
+                  <th className="px-3.5 py-2.5 text-center">Total EWBs</th>
+                  <th className="px-3.5 py-2.5 text-center">Status</th>
+                  <th className="px-3.5 py-2.5 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="flex flex-col lg:table-row-group divide-y lg:divide-y-0 divide-gray-100">
+              <tbody className="flex flex-col lg:table-row-group divide-y divide-slate-200/80">
                 {isLoading ? (
-                  <tr>
-                    <td colSpan={9} className="px-6 py-12 text-center text-gray-500">
-                      <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-brand-primary" />
-                      Loading master bills...
-                    </td>
-                  </tr>
+                  Array.from({ length: 6 }).map((_, idx) => (
+                    <tr key={idx} className="odd:bg-white even:bg-slate-50/40 divide-x divide-slate-200/60">
+                      <td className="px-3 py-2.5 text-center"><div className="h-3.5 w-5 bg-slate-200/80 rounded mx-auto animate-pulse" /></td>
+                      <td className="px-3.5 py-2.5"><div className="h-3.5 w-28 bg-slate-200/80 rounded animate-pulse" /></td>
+                      <td className="px-3.5 py-2.5"><div className="h-3.5 w-24 bg-slate-200/80 rounded animate-pulse" /></td>
+                      <td className="px-3.5 py-2.5"><div className="h-3.5 w-20 bg-slate-200/80 rounded animate-pulse" /></td>
+                      <td className="px-3.5 py-2.5"><div className="h-5 w-24 bg-slate-200/80 rounded animate-pulse" /></td>
+                      <td className="px-3.5 py-2.5"><div className="h-3.5 w-24 bg-slate-200/80 rounded animate-pulse" /></td>
+                      <td className="px-3.5 py-2.5 text-center"><div className="h-5 w-6 bg-slate-200/80 rounded-full mx-auto animate-pulse" /></td>
+                      <td className="px-3.5 py-2.5 text-center"><div className="h-5 w-16 bg-slate-200/80 rounded mx-auto animate-pulse" /></td>
+                      <td className="px-3.5 py-2 text-right"><div className="h-7 w-20 bg-slate-100 rounded-lg ml-auto animate-pulse" /></td>
+                    </tr>
+                  ))
                 ) : bills.length === 0 ? (
                   <tr>
-                    <td colSpan={9} className="px-6 py-12 text-center text-gray-500">
-                      <FileOutput className="w-12 h-12 mx-auto mb-3 text-gray-300" />
-                      <p>No Consolidated E-Way Bills found.</p>
+                    <td colSpan={9} className="px-6 py-12 text-center text-slate-500">
+                      <FileOutput className="w-10 h-10 mx-auto mb-2.5 text-slate-300" />
+                      <p className="text-sm font-medium">No Consolidated E-Way Bills found.</p>
                       {canEdit && (
                         <Link href="/admin/ewaybills/consolidated/new">
-                          <Button variant="link" className="text-brand-primary mt-2">Generate your first CEWB</Button>
+                          <Button variant="link" className="text-brand-primary mt-1 text-xs">Generate your first CEWB</Button>
                         </Link>
                       )}
                     </td>
                   </tr>
                 ) : (
                   bills.map((bill, index) => (
-                    <tr key={bill._id} className="flex flex-col lg:table-row hover:bg-gray-50 transition-colors py-2 lg:py-0 border-b lg:border-b border-gray-100 last:border-0">
-                      <td className="px-6 py-3 lg:py-4 flex justify-between items-center lg:table-cell border-b border-dashed border-gray-100 lg:border-0 text-gray-600 font-medium">
-                        <span className="lg:hidden font-semibold text-xs uppercase text-gray-500 mr-4 shrink-0">SR NO</span>
-                        <span className="text-right lg:text-left">{index + 1}</span>
+                    <tr key={bill._id} className="flex flex-col lg:table-row odd:bg-white even:bg-slate-50/40 hover:bg-emerald-50/40 transition-colors divide-x divide-slate-200/60 py-2 lg:py-0">
+                      <td className="px-3 py-2.5 flex justify-between items-center lg:table-cell lg:text-center border-b border-dashed border-slate-100 lg:border-0 text-slate-500 font-medium tabular-nums">
+                        <span className="lg:hidden font-semibold text-xs uppercase text-slate-500 mr-4 shrink-0">SR NO</span>
+                        <span>{index + 1}</span>
                       </td>
                       <td className="px-6 py-3 lg:py-4 flex justify-between items-center lg:table-cell border-b border-dashed border-gray-100 lg:border-0">
                         <span className="lg:hidden font-semibold text-xs uppercase text-gray-500 mr-4 shrink-0">CEWB NO</span>
@@ -443,6 +462,18 @@ export default function CEWBListPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog
+        isOpen={!!deleteId}
+        onClose={() => setDeleteId(null)}
+        onConfirm={confirmDelete}
+        title="Delete Master E-Way Bill"
+        description="Are you sure you want to delete this Consolidated E-Way Bill? This action cannot be undone."
+        confirmText="Delete Master EWB"
+        variant="danger"
+        isLoading={isDeleting}
+        closeOnConfirm={false}
+      />
     </div>
   );
 }

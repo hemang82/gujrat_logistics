@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { toast } from 'sonner';
 import Link from 'next/link';
@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { DatePicker } from '@/components/ui/date-picker';
 import { ThemeSelect } from '@/components/ui/theme-select';
 import { useUserStore } from '@/store/useUserStore';
+import { PortalDropdown } from '@/components/ui/portal-dropdown';
 
 export default function LorryHireEditForm() {
   const router = useRouter();
@@ -23,6 +24,11 @@ export default function LorryHireEditForm() {
 
   const [isLoading, setIsLoading] = useState(false);
   const [voucherNo, setVoucherNo] = useState('Loading...');
+  const challanAnchorRef = useRef<HTMLDivElement>(null);
+  const toBranchAnchorRef = useRef<HTMLDivElement>(null);
+  const truckAnchorRef = useRef<HTMLDivElement>(null);
+  const driverAnchorRef = useRef<HTMLDivElement>(null);
+  const balancePaidByAnchorRef = useRef<HTMLDivElement>(null);
   
   const canEdit = user?.role === 'superadmin' || user?.permissions?.challans?.canEdit !== false;
 
@@ -609,24 +615,6 @@ export default function LorryHireEditForm() {
     return total - advance - comm + hamaliAmt;
   };
 
-  // Keyboard Shortcut: Enter to update Lorry Hire
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Enter') {
-        const target = e.target as HTMLElement | null;
-        if (!target) return;
-        if (target.closest('[role="dialog"]') || target.closest('.fixed.inset-0')) return;
-        if (target.tagName === 'TEXTAREA' || target.tagName === 'BUTTON' || target.tagName === 'A' || target.closest('button')) return;
-
-        e.preventDefault();
-        const form = document.getElementById('edit-lorry-hire-form') as HTMLFormElement;
-        if (form) form.requestSubmit();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const newErrors: Record<string, string> = {};
@@ -692,68 +680,63 @@ export default function LorryHireEditForm() {
   };
 
   return (
-    <div className="w-full pb-4">
-      {/* Compact Header Bar - Synced with LR & Challan */}
-      <div className="mb-2.5 flex items-center justify-between bg-white py-2 px-3.5 rounded-xl shadow-xs border border-slate-200/90">
-        <div className="flex items-center gap-3">
-          <Button
-            type="button"
-            onClick={() => router.back()}
-            variant="outline"
-            className="h-8 w-8 p-0 rounded-lg shrink-0 text-gray-600 hover:text-brand-primary hover:bg-brand-primary/10 transition-colors border border-gray-200"
-            title="Go Back"
-          >
-            <ArrowLeft className="w-4 h-4" />
-          </Button>
-          <div>
-            <h1 className="text-sm sm:text-base font-bold text-gray-800 leading-tight">Edit Lorry Hire Voucher</h1>
-            <p className="text-[11px] text-gray-500 leading-tight mt-0.5">Update voucher details and assigned challans</p>
-          </div>
-        </div>
-
-        {/* Status Dropdown in Header */}
-        <div className="flex items-center gap-2">
-          <Label className="text-xs font-bold text-slate-700 hidden sm:inline-block">Status:</Label>
-          <ThemeSelect
-            name="status"
-            value={formData.status}
-            onChange={(e) => setFormData(prev => ({ ...prev, status: e.target.value as 'pending' | 'completed' }))}
-            options={[
-              { value: 'pending', label: 'Pending' },
-              { value: 'completed', label: 'Completed' }
-            ]}
-            className="h-8 rounded-[8px] border-[#64748b59] text-xs font-bold min-w-[120px]"
-          />
-        </div>
-      </div>
-
+    <div className="w-full pb-2">
       <form
         id="edit-lorry-hire-form"
         onSubmit={handleSubmit}
         onKeyDown={(e) => {
           if (e.key === 'Enter') {
             const target = e.target as HTMLElement;
-            if (target && target.tagName === 'TEXTAREA') {
-              return;
-            }
-            if (target && (target.closest('[role="dialog"]') || target.closest('.fixed.inset-0') || target.tagName === 'BUTTON' || target.closest('button'))) {
+            if (target && (target.tagName === 'TEXTAREA' || target.tagName === 'BUTTON' || target.closest('button'))) {
               return;
             }
             e.preventDefault();
-            const form = document.getElementById('edit-lorry-hire-form') as HTMLFormElement;
-            if (form) form.requestSubmit();
           }
         }}
         className="space-y-3"
       >
         {/* Unified Single Sheet Card Container */}
-        <div className="bg-white border border-slate-200/90 shadow-xs rounded-xl p-3.5 sm:p-5 relative z-10 !overflow-visible space-y-5">
+        <div className="bg-white border border-slate-300/90 shadow-none rounded-xl relative z-10 !overflow-visible">
+          {/* Unified Header */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between px-4 py-2 border-b border-slate-200 bg-white rounded-t-xl gap-2">
+            <div className="flex items-center gap-3">
+              <Button
+                type="button"
+                onClick={() => router.back()}
+                variant="outline"
+                className="h-8 w-8 p-0 rounded-lg shrink-0 text-slate-600 hover:text-brand-primary hover:bg-brand-primary/10 transition-colors border border-slate-200 shadow-none"
+                title="Go Back"
+              >
+                <ArrowLeft className="w-4 h-4" />
+              </Button>
+              <div>
+                <h1 className="text-sm sm:text-base font-semibold text-slate-800 leading-tight">Edit Lorry Hire Voucher</h1>
+                <p className="text-[11px] text-slate-500 leading-tight mt-0.5">Update voucher details and assigned challans</p>
+              </div>
+            </div>
+
+            {/* Status Dropdown in Header */}
+            <div className="flex items-center gap-2">
+              <Label className="text-xs font-semibold text-slate-700 hidden sm:inline-block">Status:</Label>
+              <ThemeSelect
+                name="status"
+                value={formData.status}
+                onChange={(e) => setFormData(prev => ({ ...prev, status: e.target.value as 'pending' | 'completed' }))}
+                options={[
+                  { value: 'pending', label: 'Pending' },
+                  { value: 'completed', label: 'Completed' }
+                ]}
+                className="!h-8 rounded-[8px] border-[#64748b59] text-xs font-semibold min-w-[120px]"
+              />
+            </div>
+          </div>
+          <div className="px-4 py-2.5 space-y-3">
           
           {/* Section 1: Hire & Route Information */}
           <div className="relative z-20 !overflow-visible">
-            <div className="flex items-center gap-2 pb-2 mb-3.5 border-b border-slate-100">
-              <span className="w-1.5 h-3.5 bg-brand-primary rounded-full inline-block"></span>
-              <span className="text-xs font-bold text-slate-700 tracking-wide">
+            <div className="flex items-center gap-2 pb-1 mb-2 border-b border-slate-100">
+              <span className="w-1 h-2.5 bg-brand-primary/70 rounded-full inline-block"></span>
+              <span className="booking-section-title font-semibold text-slate-400 uppercase tracking-[0.08em]">
                 1. Hire & Route Information
               </span>
             </div>
@@ -761,33 +744,32 @@ export default function LorryHireEditForm() {
             {/* Row 1: Primary Document Details (3 Balanced Columns) */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
               <div className="space-y-1">
-                <Label className="text-xs font-bold text-slate-800">Voucher No</Label>
+                <Label className="text-xs font-semibold text-slate-800">Voucher No</Label>
                 <Input
                   value={voucherNo}
                   disabled
-                  className="h-9 text-xs font-bold bg-slate-50 border-slate-200 text-slate-600 rounded-[8px]"
+                  className="h-9 text-sm font-bold bg-slate-100/70 border-[#64748b59] text-brand-primary/80 rounded-[8px] cursor-not-allowed select-none"
                 />
               </div>
 
               <div className="space-y-1">
-                <Label className="text-xs font-bold text-slate-800">Date <span className="text-red-500">*</span></Label>
+                <Label className="text-xs font-semibold text-slate-800">Date <span className="text-red-500">*</span></Label>
                 <DatePicker
                   value={formData.date}
                   onChange={(date) => setFormData(prev => ({ ...prev, date }))}
-                  className="h-9 rounded-[8px] border-[#64748b59] text-xs font-semibold"
+                  className="!h-9 rounded-[8px] border-[#64748b59] text-sm"
                 />
               </div>
 
               {/* Challan Super Auto-Fill */}
               <div className="space-y-1">
-                <Label className="text-xs font-bold text-brand-primary flex items-center gap-1.5">
-                  <span className="inline-block w-1.5 h-1.5 rounded-full bg-brand-primary animate-pulse"></span>
+                <Label className="text-xs font-semibold text-slate-800">
                   Super Auto-Fill (Search Challan) <span className="text-red-500">*</span>
                 </Label>
-                <div className="flex gap-1.5 relative">
+                <div ref={challanAnchorRef} className="flex gap-1.5 relative">
                   <div className="relative flex-1">
                     {scanChallanNo && challanSuggestions.length > 0 && challanSuggestions[0].label.toLowerCase().startsWith(scanChallanNo.toLowerCase()) && (
-                      <div className="absolute left-8 top-1/2 -translate-y-1/2 pointer-events-none text-xs text-gray-400 select-none font-medium z-0 pl-[1px]">
+                      <div className="absolute left-8 top-1/2 -translate-y-1/2 pointer-events-none text-sm text-slate-300 select-none font-medium z-0 pl-[1px]">
                         <span className="opacity-0">{challanSuggestions[0].label.slice(0, scanChallanNo.length)}</span>
                         <span>{challanSuggestions[0].label.slice(scanChallanNo.length)}</span>
                       </div>
@@ -802,41 +784,40 @@ export default function LorryHireEditForm() {
                       onFocus={() => setShowChallanDropdown(true)}
                       onBlur={() => setTimeout(() => setShowChallanDropdown(false), 250)}
                       onKeyDown={handleChallanKeyDown}
-                      className="h-9 pl-8 text-xs font-bold text-slate-800 rounded-[8px] bg-brand-primary/5 border-brand-primary/40 focus-visible:ring-1 focus-visible:ring-brand-primary"
+                      className="h-9 pl-8 text-sm font-medium text-slate-800 rounded-[8px] border-[#64748b59] focus-visible:ring-brand-primary/20 bg-transparent relative z-10"
                     />
                   </div>
                   <Button 
                     id="add-challan-btn"
                     type="button" 
                     onClick={handleScanChallan} 
-                    className="h-9 bg-brand-primary hover:bg-brand-primary-dark shrink-0 px-3.5 text-xs font-bold rounded-[8px] shadow-xs"
+                    className="h-9 bg-brand-primary hover:bg-brand-primary-dark shrink-0 px-3.5 text-xs font-bold rounded-[8px] shadow-none"
                   >
-                    Add
+                    + Add
                   </Button>
                   
                   {/* Dropdown for Challan */}
-                  {showChallanDropdown && challanSuggestions.length > 0 && (
-                    <div className="absolute z-50 top-full left-0 mt-1 w-[320px] bg-white rounded-lg border border-gray-200 p-1.5 shadow-lg max-h-56 overflow-y-auto">
-                      {challanSuggestions.map((suggestion, index) => (
-                        <div
-                          key={suggestion.value}
-                          onClick={() => {
-                            setScanChallanNo(suggestion.label);
-                            setShowChallanDropdown(false);
-                            setChallanHighlightIndex(-1);
-                            setTimeout(() => {
-                              document.getElementById('add-challan-btn')?.click();
-                            }, 50);
-                          }}
-                          onMouseEnter={() => setChallanHighlightIndex(index)}
-                          className={`px-3 py-2 text-xs rounded-md cursor-pointer transition-colors flex justify-between items-center ${challanHighlightIndex === index ? 'bg-brand-primary/10 text-brand-primary font-bold' : 'text-gray-700 hover:bg-gray-50'}`}
-                        >
-                          <span className="font-bold">{suggestion.label}</span>
-                          <span className="text-[11px] text-gray-500 font-medium">{suggestion.original?.memoDestinationBranch?.code || 'N/A'}</span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
+                  <PortalDropdown open={showChallanDropdown && challanSuggestions.length > 0} anchorRef={challanAnchorRef} maxHeight={224} className="min-w-[300px]">
+                    {challanSuggestions.map((suggestion, index) => (
+                      <div
+                        key={suggestion.value}
+                        onMouseDown={(e) => {
+                          e.preventDefault();
+                          setScanChallanNo(suggestion.label);
+                          setShowChallanDropdown(false);
+                          setChallanHighlightIndex(-1);
+                          setTimeout(() => {
+                            document.getElementById('add-challan-btn')?.click();
+                          }, 50);
+                        }}
+                        onMouseEnter={() => setChallanHighlightIndex(index)}
+                        className={`px-2.5 py-2 text-[13px] rounded-lg cursor-pointer transition-colors flex justify-between items-center ${challanHighlightIndex === index ? 'bg-brand-primary/[0.08] text-brand-primary font-semibold' : 'text-slate-800 font-medium hover:bg-slate-100/80'}`}
+                      >
+                        <span className="font-semibold">{suggestion.label}</span>
+                        <span className="text-[11px] text-slate-500 font-medium">{suggestion.original?.memoDestinationBranch?.code || 'N/A'}</span>
+                      </div>
+                    ))}
+                  </PortalDropdown>
                 </div>
               </div>
             </div>
@@ -845,22 +826,22 @@ export default function LorryHireEditForm() {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-3 items-start">
               {/* From Branch (Disabled) */}
               <div className="space-y-1">
-                <Label className="text-xs font-bold text-slate-800">From Branch <span className="text-red-500">*</span></Label>
+                <Label className="text-xs font-semibold text-slate-800">From Branch <span className="text-red-500">*</span></Label>
                 <Input
                   value={fromBranchSearch}
                   disabled
                   readOnly
-                  className="h-9 text-xs font-bold text-slate-600 rounded-[8px] bg-slate-100/80 border-[#64748b59] cursor-not-allowed select-none"
+                  className="h-9 text-sm font-medium text-slate-500 rounded-[8px] bg-slate-100/70 border-[#64748b59] cursor-not-allowed select-none"
                 />
                 {renderError('fromBranch')}
               </div>
 
               {/* To Branch Dropdown */}
               <div className="space-y-1 relative">
-                <Label className="text-xs font-bold text-slate-800">To Branch <span className="text-red-500">*</span></Label>
-                <div className="relative">
+                <Label className="text-xs font-semibold text-slate-800">To Branch <span className="text-red-500">*</span></Label>
+                <div ref={toBranchAnchorRef} className="relative">
                   {toBranchSearch && toBranchSuggestions.length > 0 && toBranchSuggestions[0].label.toLowerCase().startsWith(toBranchSearch.toLowerCase()) && (
-                    <div className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-xs text-gray-400 select-none font-medium z-0 pl-[1px]">
+                    <div className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-sm text-slate-300 select-none font-medium z-0 pl-[1px]">
                       <span className="opacity-0">{toBranchSuggestions[0].label.slice(0, toBranchSearch.length)}</span>
                       <span>{toBranchSuggestions[0].label.slice(toBranchSearch.length)}</span>
                     </div>
@@ -875,39 +856,38 @@ export default function LorryHireEditForm() {
                     onBlur={() => setTimeout(() => setShowToBranchDropdown(false), 250)}
                     onKeyDown={handleToBranchKeyDown}
                     placeholder="Search or type Branch..."
-                    className={`h-9 text-xs font-bold text-slate-800 rounded-[8px] relative z-10 bg-transparent ${errors.toBranch ? 'border-red-500' : 'border-[#64748b59]'}`}
+                    className={`h-9 text-sm font-medium text-slate-800 rounded-[8px] relative z-10 bg-transparent ${errors.toBranch ? 'border-red-500' : 'border-[#64748b59]'}`}
                   />
                 </div>
                 {renderError('toBranch')}
 
-                {showToBranchDropdown && toBranchSuggestions.length > 0 && (
-                  <div className="absolute z-50 mt-1 w-full bg-white rounded-lg border border-gray-200 p-1.5 shadow-lg max-h-56 overflow-y-auto">
-                    {toBranchSuggestions.map((suggestion, index) => (
-                      <div
-                        key={suggestion.value}
-                        onClick={() => {
-                          setFormData(prev => ({ ...prev, toBranch: suggestion.value }));
-                          setToBranchSearch(suggestion.label);
-                          setShowToBranchDropdown(false);
-                          setToBranchHighlightIndex(-1);
-                          setErrors(prev => ({ ...prev, toBranch: '' }));
-                        }}
-                        onMouseEnter={() => setToBranchHighlightIndex(index)}
-                        className={`px-3 py-2 text-xs rounded-md cursor-pointer transition-colors ${toBranchHighlightIndex === index ? 'bg-brand-primary/10 text-brand-primary font-bold' : 'text-gray-700 hover:bg-gray-50'}`}
-                      >
-                        {suggestion.label}
-                      </div>
-                    ))}
-                  </div>
-                )}
+                <PortalDropdown open={showToBranchDropdown && toBranchSuggestions.length > 0} anchorRef={toBranchAnchorRef} maxHeight={224}>
+                  {toBranchSuggestions.map((suggestion, index) => (
+                    <div
+                      key={suggestion.value}
+                      onMouseDown={(e) => {
+                        e.preventDefault();
+                        setFormData(prev => ({ ...prev, toBranch: suggestion.value }));
+                        setToBranchSearch(suggestion.label);
+                        setShowToBranchDropdown(false);
+                        setToBranchHighlightIndex(-1);
+                        setErrors(prev => ({ ...prev, toBranch: '' }));
+                      }}
+                      onMouseEnter={() => setToBranchHighlightIndex(index)}
+                      className={`px-2.5 py-2 text-[13px] rounded-lg cursor-pointer transition-colors ${toBranchHighlightIndex === index ? 'bg-brand-primary/[0.08] text-brand-primary font-semibold' : 'text-slate-800 font-medium hover:bg-slate-100/80'}`}
+                    >
+                      {suggestion.label}
+                    </div>
+                  ))}
+                </PortalDropdown>
               </div>
 
               {/* Truck Dropdown */}
               <div className="space-y-1 relative">
-                <Label className="text-xs font-bold text-slate-800">Truck No <span className="text-red-500">*</span></Label>
-                <div className="relative">
+                <Label className="text-xs font-semibold text-slate-800">Truck No <span className="text-red-500">*</span></Label>
+                <div ref={truckAnchorRef} className="relative">
                   {truckSearch && truckSuggestions.length > 0 && truckSuggestions[0].label.toLowerCase().startsWith(truckSearch.toLowerCase()) && (
-                    <div className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-xs text-gray-400 select-none font-medium z-0 pl-[1px]">
+                    <div className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-sm text-slate-300 select-none font-medium z-0 pl-[1px]">
                       <span className="opacity-0">{truckSuggestions[0].label.slice(0, truckSearch.length)}</span>
                       <span>{truckSuggestions[0].label.slice(truckSearch.length)}</span>
                     </div>
@@ -922,52 +902,51 @@ export default function LorryHireEditForm() {
                     onBlur={() => setTimeout(() => setShowTruckDropdown(false), 250)}
                     onKeyDown={handleTruckKeyDown}
                     placeholder="Search or type Truck..."
-                    className={`h-9 text-xs font-bold text-slate-800 rounded-[8px] relative z-10 bg-transparent ${errors.truckNo ? 'border-red-500' : 'border-[#64748b59]'}`}
+                    className={`h-9 text-sm font-medium text-slate-800 rounded-[8px] uppercase placeholder:normal-case relative z-10 bg-transparent ${errors.truckNo ? 'border-red-500' : 'border-[#64748b59]'}`}
                   />
                 </div>
                 {renderError('truckNo')}
 
-                {showTruckDropdown && truckSuggestions.length > 0 && (
-                  <div className="absolute z-50 mt-1 w-full bg-white rounded-lg border border-gray-200 p-1.5 shadow-lg max-h-56 overflow-y-auto">
-                    {truckSuggestions.map((suggestion, index) => (
-                      <div
-                        key={suggestion.value}
-                        onClick={() => {
-                          let newDriver = formData.driver;
-                          let newDriverSearch = driverSearch;
-                          const truckDriver = suggestion.original?.driver;
-                          if (truckDriver) {
-                            const did = typeof truckDriver === 'object' ? truckDriver._id : truckDriver;
-                            const driverObj = drivers.find(d => d._id === did);
-                            if (driverObj) {
-                              newDriver = driverObj._id;
-                              newDriverSearch = driverObj.name;
-                            }
+                <PortalDropdown open={showTruckDropdown && truckSuggestions.length > 0} anchorRef={truckAnchorRef} maxHeight={224}>
+                  {truckSuggestions.map((suggestion, index) => (
+                    <div
+                      key={suggestion.value}
+                      onMouseDown={(e) => {
+                        e.preventDefault();
+                        let newDriver = formData.driver;
+                        let newDriverSearch = driverSearch;
+                        const truckDriver = suggestion.original?.driver;
+                        if (truckDriver) {
+                          const did = typeof truckDriver === 'object' ? truckDriver._id : truckDriver;
+                          const driverObj = drivers.find(d => d._id === did);
+                          if (driverObj) {
+                            newDriver = driverObj._id;
+                            newDriverSearch = driverObj.name;
                           }
+                        }
 
-                          setFormData(prev => ({ ...prev, truckNo: suggestion.value, driver: newDriver }));
-                          setTruckSearch(suggestion.label);
-                          setDriverSearch(newDriverSearch);
-                          setShowTruckDropdown(false);
-                          setTruckHighlightIndex(-1);
-                          setErrors(prev => ({ ...prev, truckNo: '' }));
-                        }}
-                        onMouseEnter={() => setTruckHighlightIndex(index)}
-                        className={`px-3 py-2 text-xs rounded-md cursor-pointer transition-colors ${truckHighlightIndex === index ? 'bg-brand-primary/10 text-brand-primary font-bold' : 'text-gray-700 hover:bg-gray-50'}`}
-                      >
-                        {suggestion.label}
-                      </div>
-                    ))}
-                  </div>
-                )}
+                        setFormData(prev => ({ ...prev, truckNo: suggestion.value, driver: newDriver }));
+                        setTruckSearch(suggestion.label);
+                        setDriverSearch(newDriverSearch);
+                        setShowTruckDropdown(false);
+                        setTruckHighlightIndex(-1);
+                        setErrors(prev => ({ ...prev, truckNo: '' }));
+                      }}
+                      onMouseEnter={() => setTruckHighlightIndex(index)}
+                      className={`px-2.5 py-2 text-[13px] rounded-lg cursor-pointer transition-colors ${truckHighlightIndex === index ? 'bg-brand-primary/[0.08] text-brand-primary font-semibold' : 'text-slate-800 font-medium hover:bg-slate-100/80'}`}
+                    >
+                      {suggestion.label}
+                    </div>
+                  ))}
+                </PortalDropdown>
               </div>
 
               {/* Driver Dropdown */}
               <div className="space-y-1 relative">
-                <Label className="text-xs font-bold text-slate-800">Driver Name</Label>
-                <div className="relative">
+                <Label className="text-xs font-semibold text-slate-800">Driver Name</Label>
+                <div ref={driverAnchorRef} className="relative">
                   {driverSearch && driverSuggestions.length > 0 && driverSuggestions[0].label.toLowerCase().startsWith(driverSearch.toLowerCase()) && (
-                    <div className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-xs text-gray-400 select-none font-medium z-0 pl-[1px]">
+                    <div className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-sm text-slate-300 select-none font-medium z-0 pl-[1px]">
                       <span className="opacity-0">{driverSuggestions[0].label.slice(0, driverSearch.length)}</span>
                       <span>{driverSuggestions[0].label.slice(driverSearch.length)}</span>
                     </div>
@@ -982,64 +961,65 @@ export default function LorryHireEditForm() {
                     onBlur={() => setTimeout(() => setShowDriverDropdown(false), 250)}
                     onKeyDown={handleDriverKeyDown}
                     placeholder="Search or type Driver..."
-                    className={`h-9 text-xs font-bold text-slate-800 rounded-[8px] relative z-10 bg-transparent ${errors.driver ? 'border-red-500' : 'border-[#64748b59]'}`}
+                    className={`h-9 text-sm font-medium text-slate-800 rounded-[8px] relative z-10 bg-transparent ${errors.driver ? 'border-red-500' : 'border-[#64748b59]'}`}
                   />
                 </div>
                 {renderError('driver')}
 
-                {showDriverDropdown && driverSuggestions.length > 0 && (
-                  <div className="absolute z-50 mt-1 w-full bg-white rounded-lg border border-gray-200 p-1.5 shadow-lg max-h-56 overflow-y-auto">
-                    {driverSuggestions.map((suggestion, index) => (
-                      <div
-                        key={suggestion.value}
-                        onClick={() => {
-                          setFormData(prev => ({ ...prev, driver: suggestion.value }));
-                          setDriverSearch(suggestion.label);
-                          setShowDriverDropdown(false);
-                          setDriverHighlightIndex(-1);
-                          setErrors(prev => ({ ...prev, driver: '' }));
-                        }}
-                        onMouseEnter={() => setDriverHighlightIndex(index)}
-                        className={`px-3 py-2 text-xs rounded-md cursor-pointer transition-colors ${driverHighlightIndex === index ? 'bg-brand-primary/10 text-brand-primary font-bold' : 'text-gray-700 hover:bg-gray-50'}`}
-                      >
-                        {suggestion.label}
-                      </div>
-                    ))}
-                  </div>
-                )}
+                <PortalDropdown open={showDriverDropdown && driverSuggestions.length > 0} anchorRef={driverAnchorRef} maxHeight={224}>
+                  {driverSuggestions.map((suggestion, index) => (
+                    <div
+                      key={suggestion.value}
+                      onMouseDown={(e) => {
+                        e.preventDefault();
+                        setFormData(prev => ({ ...prev, driver: suggestion.value }));
+                        setDriverSearch(suggestion.label);
+                        setShowDriverDropdown(false);
+                        setDriverHighlightIndex(-1);
+                        setErrors(prev => ({ ...prev, driver: '' }));
+                      }}
+                      onMouseEnter={() => setDriverHighlightIndex(index)}
+                      className={`px-2.5 py-2 text-[13px] rounded-lg cursor-pointer transition-colors ${driverHighlightIndex === index ? 'bg-brand-primary/[0.08] text-brand-primary font-semibold' : 'text-slate-800 font-medium hover:bg-slate-100/80'}`}
+                    >
+                      {suggestion.label}
+                    </div>
+                  ))}
+                </PortalDropdown>
               </div>
             </div>
           </div>
 
           {/* Section 2: Attached Challans Information */}
-          <div className="relative z-10 !overflow-visible">
-            <div className="flex items-center justify-between pb-2 mb-3.5 border-b border-slate-100">
+          <div className="relative z-10 !overflow-visible pt-1">
+            <div className="flex items-center justify-between pb-1 mb-2 border-b border-slate-100">
               <div className="flex items-center gap-2">
-                <span className="w-1.5 h-3.5 bg-brand-primary rounded-full inline-block"></span>
-                <span className="text-[11px] font-bold text-slate-700 tracking-wider uppercase">
+                <span className="w-1 h-2.5 bg-brand-primary/70 rounded-full inline-block"></span>
+                <span className="booking-section-title font-semibold text-slate-400 uppercase tracking-[0.08em]">
                   2. Attached Challans Information
                 </span>
               </div>
-              <span className="text-xs font-bold text-slate-500">
+              <span className="text-[11px] font-semibold text-slate-500">
                 {selectedChallans.length} {selectedChallans.length === 1 ? 'Challan' : 'Challans'} Attached
               </span>
             </div>
 
             {selectedChallans.length > 0 ? (
-              <div className="border border-slate-200/90 rounded-xl overflow-x-auto shadow-xs bg-white">
+              <div className="border border-slate-300/90 rounded-lg overflow-hidden bg-white">
+                <div className="overflow-x-auto">
                 <table className="w-full text-xs text-left">
-                  <thead className="bg-gray-50 text-slate-700 font-bold border-b border-slate-200 uppercase tracking-wider">
-                    <tr>
-                      <th className="p-3 border-r border-slate-200 font-bold">Challan No</th>
-                      <th className="p-3 border-r border-slate-200 font-bold">Station</th>
-                      <th className="p-3 border-r border-slate-200 text-center font-bold">LRs</th>
-                      <th className="p-3 border-r border-slate-200 text-center font-bold">Packages</th>
-                      <th className="p-3 border-r border-slate-200 text-center font-bold">Weight (KG)</th>
-                      <th className="p-3 border-r border-slate-200 text-center font-bold">Freight</th>
-                      <th className="p-3 border-r border-slate-200 text-center font-bold text-orange-600">To Pay</th>
-                      <th className="p-3 border-r border-slate-200 text-center font-bold text-emerald-600">Paid</th>
-                      <th className="p-3 border-r border-slate-200 text-center font-bold text-blue-600">T.B.B</th>
-                      <th className="p-3 text-center w-14 font-bold">Action</th>
+                  <thead className="bg-brand-primary/[0.06] border-b border-brand-primary/20 booking-table-header font-semibold uppercase tracking-wider text-slate-600">
+                    <tr className="divide-x divide-slate-200/80">
+                      <th className="p-3 font-semibold">Challan No</th>
+                      <th className="p-3 font-semibold">Station</th>
+                      <th className="p-3 font-semibold">CEWB No</th>
+                      <th className="p-3 text-center font-semibold">LRs</th>
+                      <th className="p-3 text-center font-semibold">Packages</th>
+                      <th className="p-3 text-center font-semibold">Weight (KG)</th>
+                      <th className="p-3 text-center font-semibold">Freight</th>
+                      <th className="p-3 text-center font-semibold text-orange-600">To Pay</th>
+                      <th className="p-3 text-center font-semibold text-emerald-600">Paid</th>
+                      <th className="p-3 text-center font-semibold text-blue-600">T.B.B</th>
+                      <th className="p-3 text-center w-14 font-semibold">Action</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100 text-gray-700 font-semibold">
@@ -1054,8 +1034,13 @@ export default function LorryHireEditForm() {
                       
                       return (
                         <tr key={c._id} className="hover:bg-gray-50/70 transition-colors">
-                          <td className="p-3 font-bold text-brand-primary border-r border-slate-100">CH-{c.challanNumber}</td>
+                          <td className="p-3 font-bold text-brand-primary border-r border-slate-100 uppercase">
+                            {c.branch?.code || 'CH'}-{c.challanNumber}
+                          </td>
                           <td className="p-3 font-bold text-brand-primary uppercase border-r border-slate-100">{c.memoDestinationBranch?.name || c.memoDestinationBranch?.code || c.memoDestinationBranch || 'N/A'}</td>
+                          <td className={`p-3 border-r border-slate-100 tabular-nums ${c.cewbNo ? 'font-mono text-emerald-700 font-semibold' : 'text-slate-400'}`}>
+                            {c.cewbNo || '-'}
+                          </td>
                           <td className="p-3 font-bold text-slate-800 text-center border-r border-slate-100">{c.bookings?.length || 0}</td>
                           <td className="p-3 text-center border-r border-slate-100 font-semibold text-slate-700">{totalPackages}</td>
                           <td className="p-3 text-center border-r border-slate-100 font-semibold text-slate-700">{totalWeight} KG</td>
@@ -1085,10 +1070,10 @@ export default function LorryHireEditForm() {
                       );
                     })}
                   </tbody>
-                  <tfoot className="bg-brand-primary/5 text-gray-700 font-bold border-t-2 border-brand-primary/20">
-                    <tr>
-                      <td colSpan={2} className="p-3 text-left uppercase text-xs">
-                        Total Challans: <span className="text-brand-primary text-sm font-black">{selectedChallans.length}</span>
+                  <tfoot className="bg-brand-primary/5 text-gray-700 font-bold border-t border-brand-primary/20">
+                    <tr className="divide-x divide-slate-200/80">
+                      <td colSpan={3} className="p-3 text-left uppercase text-xs">
+                        Total Challans: <span className="text-brand-primary text-sm font-bold">{selectedChallans.length}</span>
                       </td>
                       <td className="p-3 text-center font-bold text-slate-800 text-sm">
                         {selectedChallans.reduce((acc, c) => acc + (c.bookings?.length || 0), 0)}
@@ -1115,9 +1100,10 @@ export default function LorryHireEditForm() {
                     </tr>
                   </tfoot>
                 </table>
+                </div>
               </div>
             ) : (
-              <div className="text-center py-8 text-gray-400 text-xs font-medium border border-dashed border-slate-200 rounded-xl bg-slate-50/50">
+              <div className="text-center py-6 text-slate-400 text-xs font-medium border border-dashed border-slate-200 rounded-lg bg-slate-50/50">
                 {(!formData.fromBranch || !formData.toBranch) 
                   ? "Select From Branch and To Branch or use Super Auto-Fill to search Challan." 
                   : "No Challans added yet. Search and add Challan using the box above."}
@@ -1126,76 +1112,76 @@ export default function LorryHireEditForm() {
           </div>
 
           {/* Section 3: Amount & Financial Details */}
-          <div className="relative z-10 !overflow-visible">
-            <div className="flex items-center gap-2 pb-2 mb-3.5 border-b border-slate-100">
-              <span className="w-1.5 h-3.5 bg-brand-primary rounded-full inline-block"></span>
-              <span className="text-xs font-bold text-slate-700 tracking-wide">
+          <div className="relative z-10 !overflow-visible pt-1">
+            <div className="flex items-center gap-2 pb-1 mb-2 border-b border-slate-100">
+              <span className="w-1 h-2.5 bg-brand-primary/70 rounded-full inline-block"></span>
+              <span className="booking-section-title font-semibold text-slate-400 uppercase tracking-[0.08em]">
                 3. Amount & Financial Details
               </span>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-start">
               <div className="space-y-1">
-                <Label className="text-xs font-bold text-slate-800">Total Amount</Label>
+                <Label className="text-xs font-semibold text-slate-800">Total Amount</Label>
                 <Input
                   type="number"
                   name="totalAmount"
                   value={formData.totalAmount}
                   onChange={handleChange}
                   placeholder="0.00"
-                  className="h-9 text-xs font-bold text-slate-900 rounded-[8px] border-[#64748b59] px-3"
+                  className="h-9 text-sm font-medium text-slate-900 rounded-[8px] border-[#64748b59] px-3"
                 />
               </div>
 
               <div className="space-y-1">
-                <Label className="text-xs font-bold text-slate-800">Advance Amount</Label>
+                <Label className="text-xs font-semibold text-slate-800">Advance Amount</Label>
                 <Input
                   type="number"
                   name="advanceAmount"
                   value={formData.advanceAmount}
                   onChange={handleChange}
                   placeholder="0.00"
-                  className="h-9 text-xs font-bold text-slate-900 rounded-[8px] border-[#64748b59] px-3"
+                  className="h-9 text-sm font-medium text-slate-900 rounded-[8px] border-[#64748b59] px-3"
                 />
               </div>
 
               <div className="space-y-1">
-                <Label className="text-xs font-bold text-slate-800">Commission</Label>
+                <Label className="text-xs font-semibold text-slate-800">Commission</Label>
                 <Input
                   type="number"
                   name="commission"
                   value={formData.commission}
                   onChange={handleChange}
                   placeholder="0.00"
-                  className="h-9 text-xs font-bold text-slate-900 rounded-[8px] border-[#64748b59] px-3"
+                  className="h-9 text-sm font-medium text-slate-900 rounded-[8px] border-[#64748b59] px-3"
                 />
               </div>
 
               <div className="space-y-1">
-                <Label className="text-xs font-bold text-slate-800">Hamali</Label>
+                <Label className="text-xs font-semibold text-slate-800">Hamali</Label>
                 <Input
                   type="number"
                   name="hamali"
                   value={formData.hamali}
                   onChange={handleChange}
                   placeholder="0.00"
-                  className="h-9 text-xs font-bold text-slate-900 rounded-[8px] border-[#64748b59] px-3"
+                  className="h-9 text-sm font-medium text-slate-900 rounded-[8px] border-[#64748b59] px-3"
                 />
               </div>
 
               <div className="space-y-1">
-                <Label className="text-xs font-bold text-slate-800">Balance Amount</Label>
-                <div className="h-9 rounded-lg border border-emerald-300 bg-emerald-50 text-emerald-900 flex items-center px-3 font-bold text-sm tracking-wide">
+                <Label className="text-xs font-semibold text-slate-800">Balance Amount</Label>
+                <div className="h-9 rounded-[8px] border border-emerald-300 bg-emerald-50 text-emerald-900 flex items-center px-3 font-bold text-sm tracking-wide tabular-nums">
                   {'\u20B9'}{Number(calculateBalance() || 0).toFixed(2)}
                 </div>
               </div>
 
               {/* Balance Paid By Dropdown */}
               <div className="space-y-1 relative sm:col-span-1 lg:col-span-1">
-                <Label className="text-xs font-bold text-slate-800">Balance Paid By</Label>
-                <div className="relative">
+                <Label className="text-xs font-semibold text-slate-800">Balance Paid By</Label>
+                <div ref={balancePaidByAnchorRef} className="relative">
                   {balancePaidBySearch && balancePaidBySuggestions.length > 0 && balancePaidBySuggestions[0].label.toLowerCase().startsWith(balancePaidBySearch.toLowerCase()) && (
-                    <div className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-xs text-gray-400 select-none font-medium z-0 pl-[1px]">
+                    <div className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-sm text-slate-300 select-none font-medium z-0 pl-[1px]">
                       <span className="opacity-0">{balancePaidBySuggestions[0].label.slice(0, balancePaidBySearch.length)}</span>
                       <span>{balancePaidBySuggestions[0].label.slice(balancePaidBySearch.length)}</span>
                     </div>
@@ -1210,67 +1196,66 @@ export default function LorryHireEditForm() {
                     onBlur={() => setTimeout(() => setShowBalancePaidByDropdown(false), 250)}
                     onKeyDown={handleBalancePaidByKeyDown}
                     placeholder="Search or type Branch..."
-                    className="h-9 text-xs font-bold text-slate-800 rounded-[8px] relative z-10 bg-transparent border-[#64748b59]"
+                    className="h-9 text-sm font-medium text-slate-800 rounded-[8px] relative z-10 bg-transparent border-[#64748b59]"
                   />
                 </div>
 
-                {showBalancePaidByDropdown && balancePaidBySuggestions.length > 0 && (
-                  <div className="absolute z-50 mt-1 w-full bg-white rounded-lg border border-gray-200 p-1.5 shadow-lg max-h-56 overflow-y-auto">
-                    {balancePaidBySuggestions.map((suggestion, index) => (
-                      <div
-                        key={suggestion.value}
-                        onClick={() => {
-                          setFormData(prev => ({ ...prev, balancePaidBy: suggestion.value }));
-                          setBalancePaidBySearch(suggestion.label);
-                          setShowBalancePaidByDropdown(false);
-                          setBalancePaidByHighlightIndex(-1);
-                        }}
-                        onMouseEnter={() => setBalancePaidByHighlightIndex(index)}
-                        className={`px-3 py-2 text-xs rounded-md cursor-pointer transition-colors ${balancePaidByHighlightIndex === index ? 'bg-brand-primary/10 text-brand-primary font-bold' : 'text-gray-700 hover:bg-gray-50'}`}
-                      >
-                        {suggestion.label}
-                      </div>
-                    ))}
-                  </div>
-                )}
+                <PortalDropdown open={showBalancePaidByDropdown && balancePaidBySuggestions.length > 0} anchorRef={balancePaidByAnchorRef} maxHeight={224}>
+                  {balancePaidBySuggestions.map((suggestion, index) => (
+                    <div
+                      key={suggestion.value}
+                      onMouseDown={(e) => {
+                        e.preventDefault();
+                        setFormData(prev => ({ ...prev, balancePaidBy: suggestion.value }));
+                        setBalancePaidBySearch(suggestion.label);
+                        setShowBalancePaidByDropdown(false);
+                        setBalancePaidByHighlightIndex(-1);
+                      }}
+                      onMouseEnter={() => setBalancePaidByHighlightIndex(index)}
+                      className={`px-2.5 py-2 text-[13px] rounded-lg cursor-pointer transition-colors ${balancePaidByHighlightIndex === index ? 'bg-brand-primary/[0.08] text-brand-primary font-semibold' : 'text-slate-800 font-medium hover:bg-slate-100/80'}`}
+                    >
+                      {suggestion.label}
+                    </div>
+                  ))}
+                </PortalDropdown>
               </div>
 
               {/* Remark / Notes right next to Balance Paid By */}
               <div className="space-y-1 sm:col-span-2 lg:col-span-2">
-                <Label className="text-xs font-bold text-slate-800">Remark / Notes (Optional)</Label>
+                <Label className="text-xs font-semibold text-slate-800">Remark / Notes (Optional)</Label>
                 <Input
                   name="remark"
                   value={formData.remark}
                   onChange={handleChange}
                   placeholder="Enter remarks or notes..."
-                  className="h-9 text-xs font-medium text-slate-800 rounded-[8px] border-[#64748b59] placeholder:text-slate-300 w-full"
+                  className="h-9 text-sm font-medium text-slate-800 rounded-[8px] border-[#64748b59] placeholder:text-slate-300 w-full"
                 />
               </div>
             </div>
           </div>
 
-        </div>
-
-        {/* Action Buttons - Synced with LR Style */}
-        <div className="flex items-center justify-end gap-2 pt-1">
-          <Link href="/admin/lorry-hire">
+          {/* Action Buttons inside Unified Card */}
+          <div className="pt-2.5 border-t border-slate-100 flex items-center justify-end gap-2">
+            <Link href="/admin/lorry-hire">
+              <Button 
+                type="button" 
+                variant="outline"
+                className="h-9 px-4 rounded-[8px] border border-slate-300 hover:bg-slate-50 text-xs font-semibold text-slate-700 shadow-none transition-colors"
+              >
+                Cancel
+              </Button>
+            </Link>
             <Button 
-              type="button" 
-              variant="outline"
-              className="h-9 px-4 rounded-[8px] border border-gray-300 hover:bg-gray-50 text-xs font-semibold text-slate-700 shadow-xs transition-colors"
+              type="submit" 
+              disabled={isLoading} 
+              className="h-9 px-5 rounded-[8px] bg-brand-primary hover:bg-brand-primary-dark text-white text-xs font-semibold shadow-none transition-all flex items-center gap-1.5"
             >
-              Cancel
+              {isLoading ? <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" /> : <Save className="w-4 h-4" />}
+              {isLoading ? 'Updating...' : 'Update Voucher'}
+              <kbd className="hidden sm:inline-block ml-1 px-1.5 py-0.5 text-[10px] font-mono bg-white/20 rounded text-white">↵ Enter</kbd>
             </Button>
-          </Link>
-          <Button 
-            type="submit" 
-            disabled={isLoading} 
-            className="h-9 px-5 rounded-[8px] bg-brand-primary hover:bg-brand-primary-dark text-white text-xs font-bold shadow-md transition-all flex items-center gap-1.5"
-          >
-            {isLoading ? <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" /> : <Save className="w-4 h-4" />}
-            {isLoading ? 'Updating...' : 'Update Voucher'}
-            <kbd className="hidden sm:inline-block ml-1 px-1.5 py-0.5 text-[10px] font-mono bg-white/20 rounded text-white">↵ Enter</kbd>
-          </Button>
+          </div>
+          </div>
         </div>
       </form>
     </div>

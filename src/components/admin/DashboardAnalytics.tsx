@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { formatCurrency } from '@/lib/currencyUtils';
 import { 
   AreaChart, 
   Area, 
@@ -145,11 +146,11 @@ export function DashboardAnalytics({
           <CardHeader className="flex flex-row items-center justify-between pb-3 border-b border-slate-100 bg-slate-50/50 px-5 sm:px-6">
             <div className="flex items-center gap-2">
               <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
-              <CardTitle className="text-sm sm:text-base font-black text-slate-800 tracking-tight">
+              <CardTitle className="text-sm sm:text-base font-semibold text-slate-800 tracking-tight">
                 Booking Activity &mdash; Last 7 Days
               </CardTitle>
             </div>
-            <span className="text-[10.5px] font-extrabold uppercase tracking-wider text-brand-primary bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-md shadow-2xs">
+            <span className="text-[10.5px] font-semibold uppercase tracking-wider text-brand-primary bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-md shadow-2xs">
               Live Data
             </span>
           </CardHeader>
@@ -168,13 +169,13 @@ export function DashboardAnalytics({
                     dataKey="day" 
                     axisLine={false} 
                     tickLine={false} 
-                    tick={{ fill: '#64748b', fontSize: 11, fontWeight: 700 }}
+                    tick={{ fill: '#64748b', fontSize: 11, fontWeight: 500 }}
                     dy={8}
                   />
                   <YAxis 
                     axisLine={false} 
                     tickLine={false} 
-                    tick={{ fill: '#64748b', fontSize: 11, fontWeight: 600 }}
+                    tick={{ fill: '#64748b', fontSize: 11, fontWeight: 500 }}
                     allowDecimals={false}
                   />
                   <Tooltip
@@ -184,7 +185,7 @@ export function DashboardAnalytics({
                       border: '1px solid #e2e8f0',
                       boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)',
                       fontSize: '12px',
-                      fontWeight: '600'
+                      fontWeight: '500'
                     }}
                     formatter={(val: any) => [`${val} LRs Booked`, 'Bookings']}
                     labelFormatter={(lbl, items) => {
@@ -211,11 +212,11 @@ export function DashboardAnalytics({
           <CardHeader className="flex flex-row items-center justify-between pb-3 border-b border-slate-100 bg-slate-50/50 px-5">
             <div className="flex items-center gap-2">
               <Zap className="w-4 h-4 text-brand-primary" />
-              <CardTitle className="text-sm sm:text-base font-black text-slate-800 tracking-tight">
+              <CardTitle className="text-sm sm:text-base font-semibold text-slate-800 tracking-tight">
                 Quick Access
               </CardTitle>
             </div>
-            <span className="text-[10.5px] font-extrabold uppercase tracking-wider text-slate-500 bg-white border border-slate-200 px-2 py-0.5 rounded-md shadow-2xs">
+            <span className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-500 bg-white border border-slate-200 px-2 py-0.5 rounded-md shadow-2xs">
               Shortcuts
             </span>
           </CardHeader>
@@ -233,10 +234,10 @@ export function DashboardAnalytics({
                       <Icon className="w-4 h-4" />
                     </div>
                     <div className="min-w-0">
-                      <p className="text-xs font-black text-slate-800 group-hover:text-slate-900 truncate">
+                      <p className="text-xs sm:text-[13px] font-semibold text-slate-800 group-hover:text-slate-900 truncate">
                         {action.title}
                       </p>
-                      <p className="text-[10.5px] font-medium text-slate-500 truncate">
+                      <p className="text-[11.5px] font-medium text-slate-500 truncate">
                         {action.subtitle}
                       </p>
                     </div>
@@ -258,11 +259,11 @@ export function DashboardAnalytics({
           <CardHeader className="flex flex-row items-center justify-between pb-3 border-b border-slate-100 bg-slate-50/50 px-5">
             <div className="flex items-center gap-2">
               <PieChart className="w-4 h-4 text-brand-primary" />
-              <CardTitle className="text-sm sm:text-base font-black text-slate-800 tracking-tight">
+              <CardTitle className="text-sm sm:text-base font-semibold text-slate-800 tracking-tight">
                 Today &mdash; Rate Type Split
               </CardTitle>
             </div>
-            <span className="text-[11px] font-black text-slate-700 bg-white border border-slate-200 px-2.5 py-0.5 rounded-md shadow-2xs">
+            <span className="text-[11px] font-semibold text-slate-700 bg-white border border-slate-200 px-2.5 py-0.5 rounded-md shadow-2xs">
               {rateTypeSplit.total} LRs
             </span>
           </CardHeader>
@@ -271,7 +272,7 @@ export function DashboardAnalytics({
             {rateTypeSplit.total === 0 ? (
               <div className="h-[200px] flex flex-col items-center justify-center text-center text-slate-400">
                 <PieChart className="w-10 h-10 text-slate-300 mb-2" />
-                <p className="text-xs font-bold text-slate-600">No Bookings Recorded Today</p>
+                <p className="text-xs font-medium text-slate-600">No Bookings Recorded Today</p>
                 <p className="text-[11px] text-slate-400 mt-0.5">Rate breakdown will appear as LRs are created.</p>
               </div>
             ) : (
@@ -279,11 +280,11 @@ export function DashboardAnalytics({
                 {/* Paid Row */}
                 <div className="space-y-1">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-extrabold text-emerald-800 flex items-center gap-1.5">
+                    <span className="font-semibold text-emerald-800 flex items-center gap-1.5">
                       <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block shadow-xs"></span>
                       Paid (Advance)
                     </span>
-                    <span className="font-black text-slate-900">
+                    <span className="font-semibold text-slate-900">
                       {rateTypeSplit.paid.count} LRs &bull; {rateTypeSplit.paid.pct}%
                     </span>
                   </div>
@@ -293,19 +294,19 @@ export function DashboardAnalytics({
                       style={{ width: `${rateTypeSplit.paid.pct}%` }}
                     />
                   </div>
-                  <div className="text-[11px] text-slate-500 font-bold text-right">
-                    ₹{rateTypeSplit.paid.amount.toLocaleString('en-IN')}
+                  <div className="text-[11px] text-slate-500 font-medium text-right">
+                    {formatCurrency(rateTypeSplit.paid.amount)}
                   </div>
                 </div>
 
                 {/* To-Pay Row */}
                 <div className="space-y-1">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-extrabold text-amber-800 flex items-center gap-1.5">
+                    <span className="font-semibold text-amber-800 flex items-center gap-1.5">
                       <span className="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block shadow-xs"></span>
                       To-Pay (COD)
                     </span>
-                    <span className="font-black text-slate-900">
+                    <span className="font-semibold text-slate-900">
                       {rateTypeSplit.toPay.count} LRs &bull; {rateTypeSplit.toPay.pct}%
                     </span>
                   </div>
@@ -315,19 +316,19 @@ export function DashboardAnalytics({
                       style={{ width: `${rateTypeSplit.toPay.pct}%` }}
                     />
                   </div>
-                  <div className="text-[11px] text-slate-500 font-bold text-right">
-                    ₹{rateTypeSplit.toPay.amount.toLocaleString('en-IN')}
+                  <div className="text-[11px] text-slate-500 font-medium text-right">
+                    {formatCurrency(rateTypeSplit.toPay.amount)}
                   </div>
                 </div>
 
                 {/* TBB Row */}
                 <div className="space-y-1">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-extrabold text-teal-800 flex items-center gap-1.5">
+                    <span className="font-semibold text-teal-800 flex items-center gap-1.5">
                       <span className="w-2.5 h-2.5 rounded-full bg-brand-primary inline-block shadow-xs"></span>
                       TBB (Account / Bill)
                     </span>
-                    <span className="font-black text-slate-900">
+                    <span className="font-semibold text-slate-900">
                       {rateTypeSplit.tbb.count} LRs &bull; {rateTypeSplit.tbb.pct}%
                     </span>
                   </div>
@@ -337,8 +338,8 @@ export function DashboardAnalytics({
                       style={{ width: `${rateTypeSplit.tbb.pct}%` }}
                     />
                   </div>
-                  <div className="text-[11px] text-slate-500 font-bold text-right">
-                    ₹{rateTypeSplit.tbb.amount.toLocaleString('en-IN')}
+                  <div className="text-[11px] text-slate-500 font-medium text-right">
+                    {formatCurrency(rateTypeSplit.tbb.amount)}
                   </div>
                 </div>
               </>
@@ -351,11 +352,11 @@ export function DashboardAnalytics({
           <CardHeader className="flex flex-row items-center justify-between pb-3 border-b border-slate-100 bg-slate-50/50 px-5">
             <div className="flex items-center gap-2">
               <MapPin className="w-4 h-4 text-brand-primary" />
-              <CardTitle className="text-sm sm:text-base font-black text-slate-800 tracking-tight">
+              <CardTitle className="text-sm sm:text-base font-semibold text-slate-800 tracking-tight">
                 Top Destinations &mdash; This Month
               </CardTitle>
             </div>
-            <span className="text-[10.5px] font-extrabold uppercase tracking-wider text-slate-500 bg-white border border-slate-200 px-2.5 py-0.5 rounded-md shadow-2xs">
+            <span className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-500 bg-white border border-slate-200 px-2.5 py-0.5 rounded-md shadow-2xs">
               Top 5
             </span>
           </CardHeader>
@@ -364,7 +365,7 @@ export function DashboardAnalytics({
             {topDestinations.length === 0 ? (
               <div className="h-[200px] flex flex-col items-center justify-center text-center text-slate-400">
                 <MapPin className="w-10 h-10 text-slate-300 mb-2" />
-                <p className="text-xs font-bold text-slate-600">No Destination Bookings This Month</p>
+                <p className="text-xs font-medium text-slate-600">No Destination Bookings This Month</p>
                 <p className="text-[11px] text-slate-400 mt-0.5">Ranked destination volume will show here automatically.</p>
               </div>
             ) : (
@@ -375,14 +376,14 @@ export function DashboardAnalytics({
                   <div key={idx} className="space-y-1.5">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2.5 min-w-0">
-                        <span className={`w-5 h-5 rounded-full flex items-center justify-center text-[10.5px] font-black border shrink-0 ${style.circle}`}>
+                        <span className={`w-5 h-5 rounded-full flex items-center justify-center text-[10.5px] font-semibold border shrink-0 ${style.circle}`}>
                           {idx + 1}
                         </span>
-                        <span className="text-xs font-black text-slate-800 tracking-wide truncate uppercase">
+                        <span className="text-xs font-semibold text-slate-800 tracking-wide truncate uppercase">
                           {dest.name}
                         </span>
                       </div>
-                      <span className={`text-xs font-black shrink-0 ${style.text}`}>
+                      <span className={`text-xs font-semibold shrink-0 ${style.text}`}>
                         {dest.count}
                       </span>
                     </div>
@@ -405,11 +406,11 @@ export function DashboardAnalytics({
           <CardHeader className="flex flex-row items-center justify-between pb-3 border-b border-slate-100 bg-slate-50/50 px-5">
             <div className="flex items-center gap-2">
               <FileSpreadsheet className="w-4 h-4 text-amber-600" />
-              <CardTitle className="text-sm sm:text-base font-black text-slate-800 tracking-tight">
+              <CardTitle className="text-sm sm:text-base font-semibold text-slate-800 tracking-tight">
                 Challan Dispatch &mdash; 7 Days
               </CardTitle>
             </div>
-            <span className="text-[11px] font-black text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-0.5 rounded-md shadow-2xs">
+            <span className="text-[11px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-0.5 rounded-md shadow-2xs">
               {totalWeekChallans} Challans
             </span>
           </CardHeader>
@@ -423,13 +424,13 @@ export function DashboardAnalytics({
                     dataKey="day" 
                     axisLine={false} 
                     tickLine={false} 
-                    tick={{ fill: '#64748b', fontSize: 10.5, fontWeight: 700 }}
+                    tick={{ fill: '#64748b', fontSize: 10.5, fontWeight: 500 }}
                     dy={6}
                   />
                   <YAxis 
                     axisLine={false} 
                     tickLine={false} 
-                    tick={{ fill: '#64748b', fontSize: 10.5, fontWeight: 600 }}
+                    tick={{ fill: '#64748b', fontSize: 10.5, fontWeight: 500 }}
                     allowDecimals={false}
                   />
                   <Tooltip
@@ -440,7 +441,7 @@ export function DashboardAnalytics({
                       border: '1px solid #fde68a',
                       boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)',
                       fontSize: '12px',
-                      fontWeight: '600'
+                      fontWeight: '500'
                     }}
                     formatter={(val: any) => [`${val} Challans`, 'Dispatched']}
                     labelFormatter={(lbl, items) => {

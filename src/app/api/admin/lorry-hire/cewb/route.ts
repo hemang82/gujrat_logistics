@@ -37,10 +37,15 @@ export async function POST(request: Request) {
       const specific = (lorryHire.challans as any[]).find(c => c._id.toString() === challanId);
       if (!specific) return NextResponse.json({ error: 'Challan not found in this LorryHire' }, { status: 404 });
       if (specific.cewbNo) return NextResponse.json({ error: 'CEWB already generated for this Challan' }, { status: 400 });
+      if ((specific.status || 'pending') !== 'pending') {
+        return NextResponse.json({ error: 'CEWB can only be generated when the challan status is Pending' }, { status: 400 });
+      }
       targetChallans.push(specific);
     } else {
-      targetChallans = (lorryHire.challans as any[]).filter(c => !c.cewbNo);
-      if (targetChallans.length === 0) return NextResponse.json({ error: 'All challans already have CEWB or no challans exist' }, { status: 400 });
+      targetChallans = (lorryHire.challans as any[]).filter(
+        c => !c.cewbNo && (c.status || 'pending') === 'pending'
+      );
+      if (targetChallans.length === 0) return NextResponse.json({ error: 'No pending challans without CEWB found' }, { status: 400 });
     }
 
     // Fetch vehicle string
