@@ -30,6 +30,7 @@ import {
 const SAMPLE_VALUES: Record<string, string> = {
   lrNumber: '1012',
   bookingDate: '03/12/2026',
+  bookingTime: '06:13:15',
   fromBranch: 'ASLALI (ASLA)',
   toBranch: 'VAPI (VAPI)',
   consignorName: 'SHREE RAM TEXTILES PVT LTD',
@@ -41,7 +42,7 @@ const SAMPLE_VALUES: Record<string, string> = {
   invoiceNo: 'INV-4092',
   totalWeight: '250 Kg',
   gstPayableBy: 'Consignee',
-  deliveryType: 'Godown Delivery',
+  deliveryType: 'GD',
   deliveryAt: 'VAPI (VAPI)',
   freightAmount: '₹2,850.00',
   otherCharges: '₹60.00',

@@ -25,6 +25,7 @@ export interface CompanyPrintSettings {
 export const DEFAULT_PRINT_FIELDS: PrintFieldConfig[] = [
   { key: 'lrNumber', label: 'LR / C.N. No', x: 73, y: 4.5, fontSize: 13, bold: true, visible: true },
   { key: 'bookingDate', label: 'Date', x: 73, y: 7.4, fontSize: 10, bold: true, visible: true },
+  { key: 'bookingTime', label: 'Time (HH:mm:ss)', x: 52, y: 27.5, fontSize: 9, bold: false, visible: false },
   { key: 'fromBranch', label: 'From Branch', x: 14, y: 9.8, fontSize: 10, bold: true, visible: true },
   { key: 'toBranch', label: 'To Branch', x: 58, y: 9.8, fontSize: 10, bold: true, visible: true },
   { key: 'consignorName', label: 'Consignor', x: 14, y: 12.1, fontSize: 10, bold: true, visible: true },
@@ -40,6 +41,18 @@ export const DEFAULT_PRINT_FIELDS: PrintFieldConfig[] = [
   { key: 'deliveryAt', label: 'Delivery At', x: 18, y: 27.3, fontSize: 10, bold: true, visible: true },
   { key: 'freightAmount', label: 'Freight', x: 78, y: 18.5, fontSize: 10, bold: true, visible: true },
   { key: 'otherCharges', label: 'Other Charges', x: 78, y: 21.0, fontSize: 9, bold: false, visible: true },
+  { key: 'pf', label: 'PF Charges (Value)', x: 86, y: 18.0, fontSize: 9, bold: false, visible: false },
+  { key: 'pfLabel', label: 'PF Charges (Key)', x: 74, y: 18.0, fontSize: 9, bold: false, visible: false },
+  { key: 'hamali', label: 'Labour / Hamali (Value)', x: 86, y: 19.5, fontSize: 9, bold: false, visible: false },
+  { key: 'hamaliLabel', label: 'Labour / Hamali (Key)', x: 74, y: 19.5, fontSize: 9, bold: false, visible: false },
+  { key: 'ddCharge', label: 'DD Charge (Value)', x: 86, y: 21.0, fontSize: 9, bold: false, visible: false },
+  { key: 'ddChargeLabel', label: 'DD Charge (Key)', x: 74, y: 21.0, fontSize: 9, bold: false, visible: false },
+  { key: 'localCollection', label: 'Local Collection (Value)', x: 86, y: 22.5, fontSize: 9, bold: false, visible: false },
+  { key: 'localCollectionLabel', label: 'Local Collection (Key)', x: 74, y: 22.5, fontSize: 9, bold: false, visible: false },
+  { key: 'biltyCharge', label: 'Bilty Charge (Value)', x: 86, y: 24.0, fontSize: 9, bold: false, visible: false },
+  { key: 'biltyChargeLabel', label: 'Bilty Charge (Key)', x: 74, y: 24.0, fontSize: 9, bold: false, visible: false },
+  { key: 'freightLabel', label: 'Freight (Key)', x: 74, y: 16.5, fontSize: 9, bold: false, visible: false },
+  { key: 'gstLabel', label: 'GST (Key)', x: 74, y: 25.5, fontSize: 9, bold: false, visible: false },
   { key: 'totalAmount', label: 'G. Total', x: 77, y: 27.1, fontSize: 13, bold: true, visible: true },
   { key: 'paymentCondition', label: 'Payment Mode', x: 86, y: 27.3, fontSize: 9, bold: true, visible: false },
   { key: 'ewayBillNo', label: 'E-Way Bill No', x: 14, y: 24.5, fontSize: 8.5, bold: false, visible: false },
@@ -108,10 +121,25 @@ export function getBookingFieldValueMap(booking: any): Record<string, string> {
           .join(', ')
       : booking?.material?.itemName || '-';
 
+  const formatDeliveryShort = (val?: string): string => {
+    const raw = String(val || '').trim().toLowerCase();
+    if (!raw || raw.includes('godown')) return 'GD';
+    if (raw.includes('door')) return 'DD';
+    if (raw.includes('cross')) return 'CD';
+    return (
+      raw
+        .split(/\s+/)
+        .filter(Boolean)
+        .map((w) => w[0]?.toUpperCase())
+        .join('') || 'GD'
+    );
+  };
+
   const otherCharges =
     (parseFloat(booking?.charges?.pf || 0) || 0) +
     (parseFloat(booking?.charges?.hamali || 0) || 0) +
     (parseFloat(booking?.charges?.ddCharge || 0) || 0) +
+    (parseFloat(booking?.charges?.localCollection || 0) || 0) +
     (parseFloat(booking?.charges?.biltyCharge ?? 10) || 0);
 
   const gstPayableBy =
@@ -121,9 +149,21 @@ export function getBookingFieldValueMap(booking: any): Record<string, string> {
         : 'Consignee'
       : 'N/A';
 
+  const timeSource = booking?.createdAt || booking?.bookingDate;
+  const bookingTime = timeSource
+    ? new Date(timeSource).toLocaleTimeString('en-GB', {
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: false,
+        timeZone: 'Asia/Kolkata',
+      })
+    : '';
+
   return {
     lrNumber: `${booking?.lrNumber || ''}`,
     bookingDate: booking?.bookingDate ? formatDate(booking.bookingDate) : '',
+    bookingTime,
     fromBranch: `${booking?.bookingBranch?.name || booking?.branch?.name || ''}`,
     toBranch: `${booking?.destinationBranch?.name || booking?.deliveryLocation || ''}`,
     consignorName: `${booking?.consignor?.name || ''}`,
@@ -135,10 +175,23 @@ export function getBookingFieldValueMap(booking: any): Record<string, string> {
     invoiceNo: `${booking?.invoiceNo || ''}`,
     totalWeight: `${totalWeight} Kg`,
     gstPayableBy,
-    deliveryType: `${booking?.deliveryType || 'Godown'}`,
+    deliveryType: formatDeliveryShort(booking?.deliveryType),
     deliveryAt: `${booking?.destinationBranch?.name || booking?.deliveryLocation || ''}`,
     freightAmount: `₹${parseFloat(booking?.charges?.freightAmount || 0).toFixed(2)}`,
+    freightLabel: 'Freight',
     otherCharges: `₹${otherCharges.toFixed(2)}`,
+    pf: `₹${(parseFloat(booking?.charges?.pf || 0) || 0).toFixed(2)}`,
+    pfLabel: 'PF',
+    hamali: `₹${(parseFloat(booking?.charges?.hamali || 0) || 0).toFixed(2)}`,
+    hamaliLabel: 'Hamali',
+    ddCharge: `₹${(parseFloat(booking?.charges?.ddCharge || 0) || 0).toFixed(2)}`,
+    ddChargeLabel: 'DD Ch.',
+    localCollection: `₹${(parseFloat(booking?.charges?.localCollection || 0) || 0).toFixed(2)}`,
+    localCollectionLabel: 'Local Coll.',
+    biltyCharge: `₹${(parseFloat(booking?.charges?.biltyCharge ?? 10) || 0).toFixed(2)}`,
+    biltyChargeLabel: 'Bilty Ch.',
+    gstAmount: `₹${parseFloat(booking?.charges?.gstAmount || 0).toFixed(2)}`,
+    gstLabel: `GST (${booking?.charges?.gstRate || 0}%)`,
     totalAmount: `₹${parseFloat(booking?.charges?.totalAmount || 0).toFixed(2)}`,
     paymentCondition: `${(booking?.paymentCondition || '').replace('_', ' ').toUpperCase()}`,
     ewayBillNo: booking?.ewayBillNo ? `EWB: ${booking.ewayBillNo}` : '',

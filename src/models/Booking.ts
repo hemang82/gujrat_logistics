@@ -35,6 +35,7 @@ export interface IBooking extends Document {
     surCharge: number;
     pf?: number;
     ddCharge?: number;
+    localCollection?: number;
     biltyCharge?: number;
     gstRate: number;
     gstAmount: number;
@@ -119,6 +120,7 @@ const BookingSchema = new Schema<IBooking>(
       surCharge: { type: Number, default: 0 },
       pf: { type: Number, default: 0 },
       ddCharge: { type: Number, default: 0 },
+      localCollection: { type: Number, default: 0 },
       biltyCharge: { type: Number, default: 10 },
       gstRate: { type: Number, default: 0 },
       gstAmount: { type: Number, default: 0 },

@@ -313,6 +313,10 @@ export default async function BookingDetailsPage({ params }: { params: Promise<{
                     <td className="py-1.5 px-3 text-right font-semibold text-slate-800 tabular-nums">{formatCurrency(booking.charges?.ddCharge || 0)}</td>
                   </tr>
                   <tr>
+                    <td className="py-1.5 px-3 text-slate-500 font-medium">Local Collection</td>
+                    <td className="py-1.5 px-3 text-right font-semibold text-slate-800 tabular-nums">{formatCurrency(booking.charges?.localCollection || 0)}</td>
+                  </tr>
+                  <tr>
                     <td className="py-1.5 px-3 text-slate-500 font-medium">Bilty Charge</td>
                     <td className="py-1.5 px-3 text-right font-semibold text-slate-800 tabular-nums">{formatCurrency(booking.charges?.biltyCharge || 10)}</td>
                   </tr>

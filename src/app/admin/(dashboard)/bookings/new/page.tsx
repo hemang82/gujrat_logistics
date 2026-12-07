@@ -726,6 +726,7 @@ function NewBookingForm() {
     pf: '0.00',
     labour: '0.00',
     ddCharge: '0.00',
+    localCollection: '0.00',
     biltyCharge: '10.00',
     gstRate: '0',
   });
@@ -844,6 +845,7 @@ function NewBookingForm() {
           pf: booking.charges?.pf?.toString() || '0.00',
           labour: booking.charges?.hamali?.toString() || '0.00',
           ddCharge: booking.charges?.ddCharge?.toString() || '0.00',
+          localCollection: booking.charges?.localCollection?.toString() || '0.00',
           biltyCharge: booking.charges?.biltyCharge?.toString() || '10.00',
           gstRate: booking.charges?.gstRate?.toString() || '0',
         }));
@@ -1040,7 +1042,7 @@ function NewBookingForm() {
       value = value.replace(/\D/g, '').slice(0, 10); // only 10 digits
     } else if (name === 'consignorGst' || name === 'consigneeGst') {
       value = value.replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
-    } else if (['value', 'freightAmount', 'pf', 'labour', 'ddCharge', 'biltyCharge', 'gstRate', 'ewayBillNo', 'grNo'].includes(name)) {
+    } else if (['value', 'freightAmount', 'pf', 'labour', 'ddCharge', 'localCollection', 'biltyCharge', 'gstRate', 'ewayBillNo', 'grNo'].includes(name)) {
       if (name === 'grNo') {
         value = value.replace(/[^a-zA-Z0-9-]/g, '').toUpperCase(); // alphanumerics and dashes for manual LR
       } else if (name === 'ewayBillNo') {
@@ -1260,10 +1262,11 @@ function NewBookingForm() {
     const pf = parseFloat(formData.pf) || 0;
     const labour = parseFloat(formData.labour) || 0;
     const ddCharge = parseFloat(formData.ddCharge) || 0;
+    const localCollection = parseFloat(formData.localCollection) || 0;
     const biltyCharge = parseFloat(formData.biltyCharge) || 0;
     const gstRate = parseFloat(formData.gstRate) || 0;
 
-    const subTotal = freight + pf + labour + ddCharge + biltyCharge;
+    const subTotal = freight + pf + labour + ddCharge + localCollection + biltyCharge;
     const gstAmount = (subTotal * gstRate) / 100;
     const total = subTotal + gstAmount;
 
@@ -1398,6 +1401,7 @@ function NewBookingForm() {
         surCharge: 0,
         pf: parseFloat(formData.pf) || 0,
         ddCharge: parseFloat(formData.ddCharge) || 0,
+        localCollection: parseFloat(formData.localCollection) || 0,
         biltyCharge: parseFloat(formData.biltyCharge) || 0,
         gstRate: parseFloat(formData.gstRate) || 0,
         gstAmount: gstAmount,
@@ -1460,6 +1464,20 @@ function NewBookingForm() {
   };
 
 
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        const savePrintBtn = document.getElementById('save-print-share-btn') as HTMLButtonElement | null;
+        if (savePrintBtn && !savePrintBtn.disabled) {
+          savePrintBtn.click();
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
   if (user && !canAdd) {
     return (
       <div className="p-8 mt-10 max-w-md mx-auto bg-red-50 border border-red-200 rounded-xl text-center shadow-sm">
@@ -1491,10 +1509,27 @@ function NewBookingForm() {
               handleFetchEwayBill();
               return;
             }
-            // If focus is directly on the submit buttons, allow normal submit; otherwise prevent auto form submission
+            // If focus is directly on the submit buttons, allow normal submit; otherwise move focus to next input (ERP Enter navigation)
             if (!target || (!target.closest('#save-print-share-btn') && !target.closest('#save-print-share-edit-btn') && target.tagName !== 'BUTTON')) {
               if (target && target.tagName !== 'TEXTAREA') {
                 e.preventDefault();
+                // Only advance if no autocomplete portal dropdown is currently open
+                const openPortal = document.querySelector('[data-portal-dropdown="true"]');
+                if (!openPortal) {
+                  const form = e.currentTarget;
+                  const focusables = Array.from(
+                    form.querySelectorAll<HTMLElement>(
+                      'input:not([disabled]):not([type="hidden"]):not([tabindex="-1"]), select:not([disabled]), textarea:not([disabled])'
+                    )
+                  ).filter((el) => el.offsetParent !== null);
+                  const idx = focusables.indexOf(target);
+                  if (idx >= 0 && idx < focusables.length - 1) {
+                    focusables[idx + 1].focus();
+                    if (focusables[idx + 1] instanceof HTMLInputElement) {
+                      (focusables[idx + 1] as HTMLInputElement).select();
+                    }
+                  }
+                }
               }
             }
           }
@@ -1516,7 +1551,7 @@ function NewBookingForm() {
               <div className="max-w-md">
                 <Label className="text-xs font-semibold text-slate-700 mb-1.5 block">Logistic Company <span className="text-red-500">*</span></Label>
                 <select 
-                  className={`flex h-9 w-full items-center justify-between rounded-lg border bg-white px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary ${errors.selectedLogisticId ? 'border-red-500' : 'border-[#64748b59]'}`}
+                  className={`flex h-9 w-full items-center justify-between rounded-lg border bg-white px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary ${errors.selectedLogisticId ? 'border-red-500' : 'border-slate-400'}`}
                   value={selectedLogisticId}
                   onChange={(e) => {
                     setSelectedLogisticId(e.target.value);
@@ -1571,7 +1606,7 @@ function NewBookingForm() {
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                   <div className="space-y-1 relative  sm:max-w-[95%]">
                     <Label className="text-xs font-semibold text-slate-800">LR No <span className="text-red-500">*</span></Label>
-                    <Input name="grNo" value={formData.grNo} onChange={handleChange} placeholder="Please enter LR No" className={`h-9 rounded-[8px] text-sm font-medium text-slate-800 uppercase ${errors.grNo ? 'border-red-500' : 'border-[#64748b59]'}`} />
+                    <Input name="grNo" value={formData.grNo} onChange={handleChange} placeholder="Please enter LR No" className={`h-9 rounded-[8px] text-sm font-medium text-slate-800 uppercase ${errors.grNo ? 'border-red-500' : 'border-slate-400'}`} />
                     {renderError('grNo')}
                   </div>
                   <div className="space-y-1 relative sm:max-w-[95%]">
@@ -1580,7 +1615,7 @@ function NewBookingForm() {
                       <Input name="branch" value={(() => {
                         const b = branches.find(b => b._id === formData.branch);
                         return b ? `${b.name} (${b.code})` : formData.branch;
-                      })()} readOnly className="h-9 rounded-[8px] border border-[#64748b59] bg-gray-50 text-gray-500 cursor-not-allowed text-sm font-medium" />
+                      })()} readOnly className="h-9 rounded-[8px] border border-slate-400 bg-gray-50 text-gray-500 cursor-not-allowed text-sm font-medium" />
                     ) : (
                       <BranchAutocomplete
                         name="branch"
@@ -1598,7 +1633,7 @@ function NewBookingForm() {
                     <DatePicker
                       value={formData.bookingDate}
                       onChange={(dateStr) => setFormData(prev => ({ ...prev, bookingDate: dateStr }))}
-                      className="h-9 rounded-[8px] border border-[#64748b59] text-sm"
+                      className="h-9 rounded-[8px] border border-slate-400 text-sm"
                     />
                     {renderError('bookingDate')}
                   </div>
@@ -1699,12 +1734,12 @@ function NewBookingForm() {
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                   <div className="space-y-1 sm:max-w-[95%]">
                     <Label className="text-xs font-semibold text-slate-800">LR No</Label>
-                    <Input name="grNo" value={formData.grNo || grNo} readOnly disabled tabIndex={-1} className="h-9 rounded-[8px] border border-[#64748b59] bg-slate-100/70 text-slate-400 cursor-not-allowed select-none font-medium text-sm" />
+                    <Input name="grNo" value={formData.grNo || grNo} readOnly disabled tabIndex={-1} className="h-9 rounded-[8px] border border-slate-400 bg-slate-100/70 text-slate-400 cursor-not-allowed select-none font-medium text-sm" />
                   </div>
                   <div className="space-y-1 relative sm:max-w-[95%]">
                     <Label className="text-xs font-semibold text-slate-800">Branch <span className="text-red-500">*</span></Label>
                     {user?.role === 'branch' ? (
-                      <Input name="branch" value={branchesList.find(b => b.value === formData.branch)?.label || formData.branch} readOnly disabled tabIndex={-1} className="h-9 rounded-[8px] border border-[#64748b59] bg-slate-100/70 text-slate-400 cursor-not-allowed select-none text-sm font-medium" />
+                      <Input name="branch" value={branchesList.find(b => b.value === formData.branch)?.label || formData.branch} readOnly disabled tabIndex={-1} className="h-9 rounded-[8px] border border-slate-400 bg-slate-100/70 text-slate-400 cursor-not-allowed select-none text-sm font-medium" />
                     ) : (
                       <BranchAutocomplete
                         name="branch"
@@ -1722,7 +1757,7 @@ function NewBookingForm() {
                     <DatePicker
                       value={formData.bookingDate}
                       onChange={(dateStr) => setFormData(prev => ({ ...prev, bookingDate: dateStr }))}
-                      className="h-9 rounded-[8px] border border-[#64748b59] text-sm"
+                      className="h-9 rounded-[8px] border border-slate-400 text-sm"
                     />
                     {renderError('bookingDate')}
                   </div>
@@ -1806,7 +1841,7 @@ function NewBookingForm() {
                           }}
                           maxLength={12}
                           placeholder={ewbList.length > 0 ? "Enter another 12-digit EWB..." : "e.g. 123456789012"} 
-                          className={`h-9 rounded-[8px] font-medium text-sm w-full text-slate-800 pr-20 border-[#64748b59] ${errors.ewayBillNo ? 'border-red-500 focus-visible:border-red-500 focus-visible:ring-2 focus-visible:ring-red-500/20' : ''}`} 
+                          className={`h-9 rounded-[8px] font-medium text-sm w-full text-slate-800 pr-20 border-slate-400 ${errors.ewayBillNo ? 'border-red-500 focus-visible:border-red-500 focus-visible:ring-2 focus-visible:ring-red-500/20' : ''}`} 
                           autoFocus={showAddEwbInput}
                         />
                         <div className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center gap-1">
@@ -1931,7 +1966,7 @@ function NewBookingForm() {
                       onBlur={() => setTimeout(() => setShowConsignorDropdown(false), 250)}
                       onKeyDown={handleConsignorKeyDown}
                       placeholder="ABC Corporation"
-                      className={`h-9 text-sm font-medium text-slate-800 rounded-[8px] relative z-10 bg-transparent ${errors.consignorName ? 'border-red-500' : 'border-[#64748b59]'}`}
+                      className={`h-9 text-sm font-medium text-slate-800 rounded-[8px] relative z-10 bg-transparent ${errors.consignorName ? 'border-red-500' : 'border-slate-400'}`}
                     />
                   </div>
                   {renderError('consignorName')}
@@ -1982,12 +2017,12 @@ function NewBookingForm() {
                 </div>
                 <div className="sm:col-span-1 space-y-1 sm:max-w-[96%]">
                   <Label className="text-xs font-semibold text-slate-800 whitespace-nowrap">Consignor GST</Label>
-                  <Input name="consignorGst" value={formData.consignorGst} onChange={handleChange} placeholder="24ABCDE1234F1Z1" className="h-9 text-xs sm:text-sm font-medium text-slate-800 rounded-[8px] border border-[#64748b59] uppercase px-2.5" />
+                  <Input name="consignorGst" value={formData.consignorGst} onChange={handleChange} placeholder="24ABCDE1234F1Z1" className="h-9 text-xs sm:text-sm font-medium text-slate-800 rounded-[8px] border border-slate-400 uppercase px-2.5" />
                   {renderError('consignorGst')}
                 </div>
                 <div className="sm:col-span-1 space-y-1 sm:max-w-[96%]">
                   <Label className="text-xs font-semibold text-slate-800 whitespace-nowrap">Contact Phone</Label>
-                  <Input name="consignorPhone" value={formData.consignorPhone} onChange={handleChange} placeholder="9876543210" className="h-9 text-xs sm:text-sm font-medium text-slate-800 rounded-[8px] border border-[#64748b59] px-2.5" />
+                  <Input name="consignorPhone" value={formData.consignorPhone} onChange={handleChange} placeholder="9876543210" className="h-9 text-xs sm:text-sm font-medium text-slate-800 rounded-[8px] border border-slate-400 px-2.5" />
                   {renderError('consignorPhone')}
                 </div>
               </div>
@@ -2014,7 +2049,7 @@ function NewBookingForm() {
                       onBlur={() => setTimeout(() => setShowConsigneeDropdown(false), 250)}
                       onKeyDown={handleConsigneeKeyDown}
                       placeholder="XYZ Enterprises"
-                      className={`h-9 text-sm font-medium text-slate-800 rounded-[8px] relative z-10 bg-transparent ${errors.consigneeName ? 'border-red-500' : 'border-[#64748b59]'}`}
+                      className={`h-9 text-sm font-medium text-slate-800 rounded-[8px] relative z-10 bg-transparent ${errors.consigneeName ? 'border-red-500' : 'border-slate-400'}`}
                     />
                   </div>
                   {renderError('consigneeName')}
@@ -2065,12 +2100,12 @@ function NewBookingForm() {
                 </div>
                 <div className="sm:col-span-1 space-y-1 sm:max-w-[96%]">
                   <Label className="text-xs font-semibold text-slate-800 whitespace-nowrap">Consignee GST</Label>
-                  <Input name="consigneeGst" value={formData.consigneeGst} onChange={handleChange} placeholder="24ABCDE1234F1Z1" className="h-9 text-xs sm:text-sm font-medium text-slate-800 rounded-[8px] border border-[#64748b59] uppercase px-2.5" />
+                  <Input name="consigneeGst" value={formData.consigneeGst} onChange={handleChange} placeholder="24ABCDE1234F1Z1" className="h-9 text-xs sm:text-sm font-medium text-slate-800 rounded-[8px] border border-slate-400 uppercase px-2.5" />
                   {renderError('consigneeGst')}
                 </div>
                 <div className="sm:col-span-1 space-y-1 sm:max-w-[96%]">
                   <Label className="text-xs font-semibold text-slate-800 whitespace-nowrap">Contact Phone</Label>
-                  <Input name="consigneePhone" value={formData.consigneePhone} onChange={handleChange} placeholder="9876543210" className="h-9 text-xs sm:text-sm font-medium text-slate-800 rounded-[8px] border border-[#64748b59] px-2.5" />
+                  <Input name="consigneePhone" value={formData.consigneePhone} onChange={handleChange} placeholder="9876543210" className="h-9 text-xs sm:text-sm font-medium text-slate-800 rounded-[8px] border border-slate-400 px-2.5" />
                   {renderError('consigneePhone')}
                 </div>
               </div>
@@ -2110,7 +2145,7 @@ function NewBookingForm() {
                         value={item.packages}
                         onChange={(e) => handleItemChange(index, 'packages', e.target.value)}
                         placeholder="Qty"
-                        className={`h-9 text-sm font-medium text-slate-800 rounded-[8px] text-center ${errors[`item_${index}_packages`] ? 'border-red-500' : 'border-[#64748b59]'}`}
+                        className={`h-9 text-sm font-medium text-slate-800 rounded-[8px] text-center ${errors[`item_${index}_packages`] ? 'border-red-500' : 'border-slate-400'}`}
                       />
                     </div>
                     <div className={`col-span-2 relative  ${activePackagingIndex === index ? "z-50" : "z-10"}`} ref={el => { packagingDropdownRefs.current[index] = el; }}>
@@ -2130,7 +2165,7 @@ function NewBookingForm() {
                           onBlur={() => setTimeout(() => setActivePackagingIndex(null), 200)}
                           onKeyDown={(e) => handlePackagingKeyDown(index, e)}
                           placeholder="Bora / Bag / Roll"
-                          className="h-9 text-sm font-medium text-slate-800 rounded-[8px] relative z-10 bg-transparent pr-7 border border-[#64748b59] focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/15"
+                          className="h-9 text-sm font-medium text-slate-800 rounded-[8px] relative z-10 bg-transparent pr-7 border border-slate-400 focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/15"
                           autoComplete="off"
                         />
                         <PortalDropdown open={activePackagingIndex === index && packagingSuggestions.length > 0} anchorRef={{ current: packagingInputAnchorRefs.current[index] }} maxHeight={224}>
@@ -2163,7 +2198,7 @@ function NewBookingForm() {
                           onBlur={() => setTimeout(() => setActiveDescriptionIndex(null), 200)}
                           onKeyDown={(e) => handleDescriptionKeyDown(index, e)}
                           placeholder="Hardware / Cycle / Kirana"
-                          className={`h-9 text-sm font-medium text-slate-800 rounded-[8px] relative z-10 bg-transparent ${errors[`item_${index}_description`] ? 'border-red-500' : 'border-[#64748b59]'}`}
+                          className={`h-9 text-sm font-medium text-slate-800 rounded-[8px] relative z-10 bg-transparent ${errors[`item_${index}_description`] ? 'border-red-500' : 'border-slate-400'}`}
                           autoComplete="off"
                         />
                         <PortalDropdown open={activeDescriptionIndex === index && descriptionSuggestions.length > 0} anchorRef={{ current: descriptionInputAnchorRefs.current[index] }} maxHeight={224}>
@@ -2185,7 +2220,7 @@ function NewBookingForm() {
                         value={item.weight}
                         onChange={(e) => handleItemChange(index, 'weight', e.target.value)}
                         placeholder="0.00"
-                        className="h-9 text-sm font-medium text-slate-800 rounded-[8px] border border-[#64748b59]"
+                        className="h-8 text-xs sm:text-sm font-medium text-slate-800 rounded-[6px] border border-slate-400 text-right tabular-nums"
                       />
                     </div>
                     <div className="col-span-1 relative ">
@@ -2207,7 +2242,7 @@ function NewBookingForm() {
                         value={item.rate}
                         onChange={(e) => handleItemChange(index, 'rate', e.target.value)}
                         placeholder="Rate"
-                        className="h-9 text-sm font-medium text-slate-800 rounded-[8px] border border-[#64748b59]"
+                        className="h-8 text-xs sm:text-sm font-medium text-slate-800 rounded-[6px] border border-slate-400 text-right tabular-nums"
                       />
                     </div>
                     <div className="col-span-2 relative flex items-end lg:items-center gap-1.5">
@@ -2217,7 +2252,7 @@ function NewBookingForm() {
                           value={item.amount}
                           onChange={(e) => handleItemChange(index, 'amount', e.target.value)}
                           placeholder="Amount"
-                          className="h-9 text-sm font-medium text-slate-800 rounded-[8px] border border-[#64748b59]"
+                          className="h-8 text-xs sm:text-sm font-medium text-slate-800 rounded-[6px] border border-slate-400 text-right tabular-nums"
                         />
                       </div>
                       {items.length > 1 && (
@@ -2266,12 +2301,12 @@ function NewBookingForm() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div className="space-y-1 sm:max-w-[95%]">
                     <Label className="text-xs font-semibold text-slate-800">Invoice No</Label>
-                    <Input name="invoiceNo" value={formData.invoiceNo} onChange={handleChange} placeholder="e.g. INV-101" className="h-9 text-sm font-medium text-slate-800 rounded-[8px] border border-[#64748b59]" />
+                    <Input name="invoiceNo" value={formData.invoiceNo} onChange={handleChange} placeholder="e.g. INV-101" className="h-8 text-xs sm:text-sm font-medium text-slate-800 rounded-[6px] border border-slate-400 text-right tabular-nums" />
                     {renderError('invoiceNo')}
                   </div>
                   <div className="space-y-1 sm:max-w-[95%]">
                     <Label className="text-xs font-semibold text-slate-800">Value</Label>
-                    <Input name="value" value={formData.value} onChange={handleChange} placeholder="Goods Value" className="h-9 text-sm font-medium text-slate-800 rounded-[8px] border border-[#64748b59]" />
+                    <Input name="value" value={formData.value} onChange={handleChange} placeholder="Goods Value" className="h-8 text-xs sm:text-sm font-medium text-slate-800 rounded-[6px] border border-slate-400 text-right tabular-nums" />
                     {renderError('value')}
                   </div>
                   <div className="space-y-1 sm:max-w-[95%]">
@@ -2289,7 +2324,7 @@ function NewBookingForm() {
                   </div>
                   <div className="space-y-1 sm:max-w-[95%]">
                     <Label className="text-xs font-semibold text-slate-800">Pvt. Marka</Label>
-                    <Input name="pvtMarka" value={formData.pvtMarka} onChange={handleChange} placeholder="e.g. 50" className="h-9 text-sm font-medium text-slate-800 rounded-[8px] border border-[#64748b59]" />
+                    <Input name="pvtMarka" value={formData.pvtMarka} onChange={handleChange} placeholder="e.g. 50" className="h-8 text-xs sm:text-sm font-medium text-slate-800 rounded-[6px] border border-slate-400 text-right tabular-nums" />
                     {renderError('pvtMarka')}
                   </div>
                   <div className="space-y-1 sm:max-w-[95%]">
@@ -2314,7 +2349,7 @@ function NewBookingForm() {
                       value={formData.gstRate}
                       onChange={handleChange}
                       placeholder="e.g. 5 or 12"
-                      className="h-9 text-sm font-medium text-slate-800 rounded-[8px] border border-[#64748b59] w-full"
+                      className="h-8 text-xs sm:text-sm font-medium text-slate-800 rounded-[6px] border border-slate-400 focus-visible:border-[2.5px] focus-visible:border-brand-primary focus-visible:ring-0 w-full"
                     />
                   </div>
                 </div>
@@ -2335,28 +2370,32 @@ function NewBookingForm() {
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                     <div className="space-y-1 sm:max-w-[95%]">
                       <Label className="text-xs font-semibold text-slate-800">Freight</Label>
-                      <Input name="freightAmount" value={formData.freightAmount} onChange={handleChange} placeholder="0.00" className="h-9 text-sm font-medium text-slate-800 rounded-[8px] border border-[#64748b59]" />
+                      <Input name="freightAmount" value={formData.freightAmount} onChange={handleChange} placeholder="0.00" className="h-8 text-xs sm:text-sm font-medium text-slate-800 rounded-[6px] border border-slate-400 text-right tabular-nums" />
                     </div>
                     <div className="space-y-1 sm:max-w-[95%]">
                       <Label className="text-xs font-semibold text-slate-800">PF</Label>
-                      <Input name="pf" value={formData.pf} onChange={handleChange} placeholder="0.00" className="h-9 text-sm font-medium text-slate-800 rounded-[8px] border border-[#64748b59]" />
+                      <Input name="pf" value={formData.pf} onChange={handleChange} placeholder="0.00" className="h-8 text-xs sm:text-sm font-medium text-slate-800 rounded-[6px] border border-slate-400 text-right tabular-nums" />
                     </div>
                     <div className="space-y-1 sm:max-w-[95%]">
-                      <Label className="text-xs font-semibold text-slate-800">Labour</Label>
-                      <Input name="labour" value={formData.labour} onChange={handleChange} placeholder="0.00" className="h-9 text-sm font-medium text-slate-800 rounded-[8px] border border-[#64748b59]" />
+                      <Label className="text-xs font-semibold text-slate-800">Labour (Hamali)</Label>
+                      <Input name="labour" value={formData.labour} onChange={handleChange} placeholder="0.00" className="h-8 text-xs sm:text-sm font-medium text-slate-800 rounded-[6px] border border-slate-400 text-right tabular-nums" />
                     </div>
                     <div className="space-y-1 sm:max-w-[95%]">
                       <Label className="text-xs font-semibold text-slate-800">
                         {isManual ? 'Tempo Chg.' : 'DD Chg.'}
                       </Label>
-                      <Input name="ddCharge" value={formData.ddCharge} onChange={handleChange} placeholder="0.00" className="h-9 text-sm font-medium text-slate-800 rounded-[8px] border border-[#64748b59]" />
+                      <Input name="ddCharge" value={formData.ddCharge} onChange={handleChange} placeholder="0.00" className="h-8 text-xs sm:text-sm font-medium text-slate-800 rounded-[6px] border border-slate-400 text-right tabular-nums" />
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-0.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-0.5">
+                    <div className="space-y-1 sm:max-w-[95%]">
+                      <Label className="text-xs font-semibold text-slate-800">Local Collection</Label>
+                      <Input name="localCollection" value={formData.localCollection} onChange={handleChange} placeholder="0.00" className="h-8 text-xs sm:text-sm font-medium text-slate-800 rounded-[6px] border border-slate-400 text-right tabular-nums" />
+                    </div>
                     <div className="space-y-1 sm:max-w-[95%]">
                       <Label className="text-xs font-semibold text-slate-800">Bilty Chg.</Label>
-                      <Input name="biltyCharge" value={formData.biltyCharge} onChange={handleChange} placeholder="10.00" className="h-9 text-sm font-medium text-slate-800 rounded-[8px] border border-[#64748b59]" />
+                      <Input name="biltyCharge" value={formData.biltyCharge} onChange={handleChange} placeholder="10.00" className="h-8 text-xs sm:text-sm font-medium text-slate-800 rounded-[6px] border border-slate-400 text-right tabular-nums" />
                     </div>
                     <div className="space-y-1 sm:max-w-[95%]">
                       <Label className="text-xs font-semibold text-slate-800">Total Amount</Label>
@@ -2669,7 +2708,7 @@ function NewBookingForm() {
                         }
                       }}
                       placeholder="ex. Ahmedabad"
-                      className={`h-10 text-sm font-semibold text-slate-900 rounded-[8px] ${quickBranchErrors.name ? 'border-red-500' : 'border-[#64748b59]'}`}
+                      className={`h-10 text-sm font-semibold text-slate-900 rounded-[8px] ${quickBranchErrors.name ? 'border-red-500' : 'border-slate-400'}`}
                     />
                     {quickBranchErrors.name && <p className="text-red-500 text-xs font-semibold mt-1">{quickBranchErrors.name}</p>}
                   </div>
@@ -2703,7 +2742,7 @@ function NewBookingForm() {
                         onBlur={() => setTimeout(() => setShowAreaDropdown(false), 200)}
                         placeholder="Type area (e.g. Varachha)..."
                         autoComplete="off"
-                        className="h-10 pr-8 text-sm font-semibold text-slate-900 rounded-[8px] border-[#64748b59]"
+                        className="h-10 pr-8 text-sm font-semibold text-slate-900 rounded-[8px] border-slate-400"
                       />
                       {isSearchingArea && (
                         <div className="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center pointer-events-none">
@@ -2750,7 +2789,7 @@ function NewBookingForm() {
                         onChange={(e) => handleQuickPincodeChange(e.target.value)}
                         placeholder="ex. 380015"
                         maxLength={6}
-                        className={`h-10 pr-8 text-sm font-semibold text-slate-900 rounded-[8px] border-[#64748b59] ${quickBranchErrors.pincode ? 'border-red-500' : ''}`}
+                        className={`h-10 pr-8 text-sm font-semibold text-slate-900 rounded-[8px] border-slate-400 ${quickBranchErrors.pincode ? 'border-red-500' : ''}`}
                       />
                       {isFetchingQuickPincode && (
                         <div className="absolute right-2.5 top-1/2 -translate-y-1/2 w-4 h-4 border-2 border-brand-primary border-t-transparent rounded-full animate-spin"></div>
@@ -2800,7 +2839,7 @@ function NewBookingForm() {
                           }
                         }}
                         placeholder="Search State..."
-                        className={`h-10 text-sm font-semibold text-slate-900 rounded-[8px] ${quickBranchErrors.state ? 'border-red-500' : 'border-[#64748b59]'}`}
+                        className={`h-10 text-sm font-semibold text-slate-900 rounded-[8px] ${quickBranchErrors.state ? 'border-red-500' : 'border-slate-400'}`}
                       />
                     </div>
                     {quickBranchErrors.state && <p className="text-red-500 text-xs font-semibold mt-1">{quickBranchErrors.state}</p>}
@@ -2813,7 +2852,7 @@ function NewBookingForm() {
                       value={quickBranchData.city}
                       onChange={(e) => setQuickBranchData(prev => ({ ...prev, city: e.target.value }))}
                       placeholder="e.g. Ahmedabad"
-                      className="h-10 text-sm font-semibold text-slate-900 rounded-[8px] border border-[#64748b59]"
+                      className="h-10 text-sm font-semibold text-slate-900 rounded-[8px] border border-slate-400"
                     />
                   </div>
                 </div>

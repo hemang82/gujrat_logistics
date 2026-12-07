@@ -150,6 +150,7 @@ export default function EditBookingPage() {
     pf: '0.00',
     labour: '0.00',
     ddCharge: '0.00',
+    localCollection: '0.00',
     biltyCharge: '10.00',
     gstRate: '0',
   });
@@ -341,7 +342,7 @@ export default function EditBookingPage() {
       value = value.replace(/\D/g, '').slice(0, 10);
     } else if (name === 'consignorGst' || name === 'consigneeGst') {
       value = value.replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
-    } else if (['value', 'freightAmount', 'pf', 'labour', 'ddCharge', 'biltyCharge', 'gstRate', 'ewayBillNo', 'grNo'].includes(name)) {
+    } else if (['value', 'freightAmount', 'pf', 'labour', 'ddCharge', 'localCollection', 'biltyCharge', 'gstRate', 'ewayBillNo', 'grNo'].includes(name)) {
       if (name === 'grNo') {
         value = value.replace(/[^a-zA-Z0-9-]/g, '').toUpperCase();
       } else if (name === 'ewayBillNo') {
@@ -419,6 +420,7 @@ export default function EditBookingPage() {
           pf: booking.charges?.pf?.toString() || '0.00',
           labour: booking.charges?.hamali?.toString() || '0.00',
           ddCharge: booking.charges?.ddCharge?.toString() || '0.00',
+          localCollection: booking.charges?.localCollection?.toString() || '0.00',
           biltyCharge: booking.charges?.biltyCharge?.toString() || '10.00',
           gstRate: booking.charges?.gstRate?.toString() || '0',
         });
@@ -636,10 +638,11 @@ export default function EditBookingPage() {
     const pf = parseFloat(formData.pf) || 0;
     const labour = parseFloat(formData.labour) || 0;
     const ddCharge = parseFloat(formData.ddCharge) || 0;
+    const localCollection = parseFloat(formData.localCollection) || 0;
     const biltyCharge = parseFloat(formData.biltyCharge) || 0;
     const gstRate = parseFloat(formData.gstRate) || 0;
 
-    const subTotal = freight + pf + labour + ddCharge + biltyCharge;
+    const subTotal = freight + pf + labour + ddCharge + localCollection + biltyCharge;
     const gstAmount = (subTotal * gstRate) / 100;
     const total = subTotal + gstAmount;
 
@@ -758,6 +761,7 @@ export default function EditBookingPage() {
         surCharge: 0,
         pf: parseFloat(formData.pf) || 0,
         ddCharge: parseFloat(formData.ddCharge) || 0,
+        localCollection: parseFloat(formData.localCollection) || 0,
         biltyCharge: parseFloat(formData.biltyCharge) || 0,
         gstRate: parseFloat(formData.gstRate) || 0,
         gstAmount: gstAmount,
@@ -1505,7 +1509,7 @@ export default function EditBookingPage() {
                       <Input name="pf" value={formData.pf} onChange={handleChange} placeholder="0.00" className="h-9 text-sm font-medium text-slate-800 rounded-[8px] border border-[#64748b59]" />
                     </div>
                     <div className="space-y-1 sm:max-w-[95%]">
-                      <Label className="text-xs font-semibold text-slate-800">Labour</Label>
+                      <Label className="text-xs font-semibold text-slate-800">Labour (Hamali)</Label>
                       <Input name="labour" value={formData.labour} onChange={handleChange} placeholder="0.00" className="h-9 text-sm font-medium text-slate-800 rounded-[8px] border border-[#64748b59]" />
                     </div>
                     <div className="space-y-1 sm:max-w-[95%]">
@@ -1516,7 +1520,11 @@ export default function EditBookingPage() {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-0.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-0.5">
+                    <div className="space-y-1 sm:max-w-[95%]">
+                      <Label className="text-xs font-semibold text-slate-800">Local Collection</Label>
+                      <Input name="localCollection" value={formData.localCollection} onChange={handleChange} placeholder="0.00" className="h-9 text-sm font-medium text-slate-800 rounded-[8px] border border-[#64748b59]" />
+                    </div>
                     <div className="space-y-1 sm:max-w-[95%]">
                       <Label className="text-xs font-semibold text-slate-800">Bilty Chg.</Label>
                       <Input name="biltyCharge" value={formData.biltyCharge} onChange={handleChange} placeholder="10.00" className="h-9 text-sm font-medium text-slate-800 rounded-[8px] border border-[#64748b59]" />

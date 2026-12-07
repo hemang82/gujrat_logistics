@@ -79,6 +79,7 @@ const LRCopy = ({
     (parseFloat(booking.charges?.pf || 0) || 0) +
     (parseFloat(booking.charges?.hamali || 0) || 0) +
     (parseFloat(booking.charges?.ddCharge || 0) || 0) +
+    (parseFloat(booking.charges?.localCollection || 0) || 0) +
     (parseFloat(booking.charges?.biltyCharge ?? 10) || 0);
 
   const totalPkgs = booking.items?.length > 0
@@ -110,19 +111,19 @@ const LRCopy = ({
           )}
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
-              <h1 className={`text-[15px] font-extrabold uppercase tracking-wide m-0 leading-none truncate ${theme.accentText}`}>
+              <h1 className={`text-[16.5px] font-extrabold uppercase tracking-wide m-0 leading-none truncate ${theme.accentText}`}>
                 {logisticName}
               </h1>
-              <span className={`px-1.5 py-0.5 rounded text-[8px] font-bold uppercase tracking-wider leading-none shrink-0 ${theme.badge}`}>
+              <span className={`px-1.5 py-0.5 rounded text-[8.5px] font-bold uppercase tracking-wider leading-none shrink-0 ${theme.badge}`}>
                 {copyType}
               </span>
             </div>
             {companyAddress && (
-              <p className="text-[8.5px] text-slate-700 font-medium m-0 mt-0.5 leading-tight truncate">
+              <p className="text-[9.5px] text-slate-700 font-medium m-0 mt-0.5 leading-tight truncate">
                 {companyAddress}
               </p>
             )}
-            <p className="text-[8.5px] text-slate-700 font-semibold m-0 leading-tight truncate">
+            <p className="text-[9.5px] text-slate-700 font-semibold m-0 leading-tight truncate">
               {companyPhone ? `Mo.: ${companyPhone}` : 'Transport Contractors & Fleet Owners'}
               {booking.paymentCondition ? ` • ${booking.paymentCondition.replace('_', ' ').toUpperCase()}` : ''}
             </p>
@@ -133,12 +134,12 @@ const LRCopy = ({
         <div className="flex items-center gap-1.5 shrink-0">
           <div className={`border ${theme.border} bg-white rounded px-2 py-0.5 min-w-[118px]`}>
             <div className="flex items-center justify-between gap-2 leading-tight">
-              <span className="text-[8.5px] text-slate-500 font-semibold uppercase">LR No:</span>
-              <span className={`text-[14px] font-black leading-none tabular-nums ${theme.accentText}`}>{booking.lrNumber}</span>
+              <span className="text-[9px] text-slate-500 font-semibold uppercase">LR No:</span>
+              <span className={`text-[15px] font-black leading-none tabular-nums ${theme.accentText}`}>{booking.lrNumber}</span>
             </div>
             <div className="flex items-center justify-between gap-2 border-t border-slate-200 pt-0.5 mt-0.5 leading-tight">
-              <span className="text-[8.5px] text-slate-500 font-semibold uppercase">Date:</span>
-              <span className="text-[9.5px] text-slate-800 font-bold tabular-nums">{formatDate(booking.bookingDate)}</span>
+              <span className="text-[9px] text-slate-500 font-semibold uppercase">Date:</span>
+              <span className="text-[10.5px] text-slate-800 font-bold tabular-nums">{formatDate(booking.bookingDate)}</span>
             </div>
           </div>
           <div className="flex flex-col items-center shrink-0">
@@ -148,7 +149,7 @@ const LRCopy = ({
       </div>
 
       {/* Band 2: 2-Column From/Consignor & To/Consignee (Phone then GST below Phone) */}
-      <div className={`grid grid-cols-2 border-b ${theme.border} text-[9.5px] leading-tight`}>
+      <div className={`grid grid-cols-2 border-b ${theme.border} text-[10.5px] leading-tight`}>
         {/* Left: From + Consignor + Ph + GST */}
         <div className={`border-r ${theme.gridBorder} divide-y ${theme.divideColor} min-w-0`}>
           <div className={`px-1.5 py-0.5 ${theme.tint} truncate`}>
@@ -163,10 +164,10 @@ const LRCopy = ({
           </div>
           <div className="px-1.5 py-0.5 flex items-center justify-between gap-2">
             <span className="text-slate-700 tabular-nums truncate">
-              <b className="text-slate-600 text-[8.5px] uppercase">Ph:</b> {booking.consignor.phone || 'N/A'}
+              <b className="text-slate-600 text-[9.5px] uppercase">Ph:</b> {booking.consignor.phone || 'N/A'}
             </span>
             <span className="text-slate-700 truncate">
-              <b className="text-slate-600 text-[8.5px] uppercase">GST No:</b> <span className="font-semibold">{booking.consignor.gstNumber || 'N/A'}</span>
+              <b className="text-slate-600 text-[9.5px] uppercase">GST No:</b> <span className="font-semibold">{booking.consignor.gstNumber || 'N/A'}</span>
             </span>
           </div>
         </div>
@@ -185,10 +186,10 @@ const LRCopy = ({
           </div>
           <div className="px-1.5 py-0.5 flex items-center justify-between gap-2">
             <span className="text-slate-700 tabular-nums truncate">
-              <b className="text-slate-600 text-[8.5px] uppercase">Ph:</b> {booking.consignee.phone || 'N/A'}
+              <b className="text-slate-600 text-[9.5px] uppercase">Ph:</b> {booking.consignee.phone || 'N/A'}
             </span>
             <span className="text-slate-700 truncate">
-              <b className="text-slate-600 text-[8.5px] uppercase">GST No:</b> <span className="font-semibold">{booking.consignee.gstNumber || 'N/A'}</span>
+              <b className="text-slate-600 text-[9.5px] uppercase">GST No:</b> <span className="font-semibold">{booking.consignee.gstNumber || 'N/A'}</span>
             </span>
           </div>
         </div>
@@ -207,15 +208,15 @@ const LRCopy = ({
             )}
             <table className="w-full text-left border-collapse relative z-10">
               <thead>
-                <tr className={`${theme.tint} border-b ${theme.gridBorder} text-[8.5px] font-bold text-slate-700 uppercase`}>
+                <tr className={`${theme.tint} border-b ${theme.gridBorder} text-[9.5px] font-bold text-slate-700 uppercase`}>
                   <th className={`py-0.5 px-1 border-r ${theme.gridBorder} text-center w-10`}>Pkgs</th>
                   <th className={`py-0.5 px-1 border-r ${theme.gridBorder} text-center w-14`}>Pkg</th>
-                  <th className={`py-0.5 px-1 border-r ${theme.gridBorder}`}>Description <span className="font-normal normal-case text-[7.5px]">(Said to Contain)</span></th>
+                  <th className={`py-0.5 px-1 border-r ${theme.gridBorder}`}>Description <span className="font-normal normal-case text-[8px]">(Said to Contain)</span></th>
                   <th className={`py-0.5 px-1 border-r ${theme.gridBorder} text-right w-12`}>Rate</th>
                   <th className="py-0.5 px-1 text-right w-16">Amount</th>
                 </tr>
               </thead>
-              <tbody className="text-[9px]">
+              <tbody className="text-[10.5px]">
                 {booking.items?.length > 0 ? (
                   booking.items.slice(0, 4).map((item: any, i: number) => (
                     <tr key={i} className={`border-b ${theme.gridBorder} last:border-b-0 leading-tight`}>
@@ -252,39 +253,63 @@ const LRCopy = ({
         </div>
 
         {/* Col 3: Party Invoice No | Goods Value | Weight | GST Payable By | Delivery Type */}
-        <div className={`flex-[1.1] border-r ${theme.gridBorder} flex flex-col divide-y ${theme.divideColor} text-[9px] leading-tight`}>
+        <div className={`flex-[1.1] border-r ${theme.gridBorder} flex flex-col divide-y ${theme.divideColor} text-[9.5px] leading-tight`}>
           <div className="flex items-center">
-            <span className={`${theme.tint} px-1.5 py-0.5 font-bold text-slate-700 w-[72px] border-r ${theme.gridBorder} shrink-0 text-[8px] leading-none`}>Invoice No</span>
+            <span className={`${theme.tint} px-1.5 py-0.5 font-bold text-slate-700 w-[74px] border-r ${theme.gridBorder} shrink-0 text-[9px] leading-none`}>Invoice No</span>
             <span className="px-1.5 py-0.5 font-bold text-slate-900 truncate">{booking.invoiceNo || 'N/A'}</span>
           </div>
           <div className="flex items-center">
-            <span className={`${theme.tint} px-1.5 py-0.5 font-bold text-slate-700 w-[72px] border-r ${theme.gridBorder} shrink-0 text-[8px] leading-none`}>Goods Val</span>
+            <span className={`${theme.tint} px-1.5 py-0.5 font-bold text-slate-700 w-[74px] border-r ${theme.gridBorder} shrink-0 text-[9px] leading-none`}>Goods Val</span>
             <span className="px-1.5 py-0.5 font-bold text-slate-900 tabular-nums truncate">₹{booking.value || '0.00'}</span>
           </div>
           <div className="flex items-center">
-            <span className={`${theme.tint} px-1.5 py-0.5 font-bold text-slate-700 w-[72px] border-r ${theme.gridBorder} shrink-0 text-[8px] leading-none`}>Weight</span>
+            <span className={`${theme.tint} px-1.5 py-0.5 font-bold text-slate-700 w-[74px] border-r ${theme.gridBorder} shrink-0 text-[9px] leading-none`}>Weight</span>
             <span className="px-1.5 py-0.5 font-bold text-slate-900 tabular-nums truncate">{totalWeight} Kg</span>
           </div>
           <div className="flex items-center">
-            <span className={`${theme.tint} px-1.5 py-0.5 font-bold text-slate-700 w-[72px] border-r ${theme.gridBorder} shrink-0 text-[8px] leading-none`}>GST Payable</span>
+            <span className={`${theme.tint} px-1.5 py-0.5 font-bold text-slate-700 w-[74px] border-r ${theme.gridBorder} shrink-0 text-[9px] leading-none`}>GST Payable</span>
             <span className="px-1.5 py-0.5 font-semibold text-slate-800 truncate">{gstPayableBy}</span>
           </div>
           <div className="flex items-center flex-1">
-            <span className={`${theme.tint} px-1.5 py-0.5 font-bold text-slate-700 w-[72px] border-r ${theme.gridBorder} shrink-0 text-[8px] leading-none h-full flex items-center`}>Del. Type</span>
-            <span className="px-1.5 py-0.5 font-semibold text-slate-800 truncate">{booking.deliveryType || 'Godown'}</span>
+            <span className={`${theme.tint} px-1.5 py-0.5 font-bold text-slate-700 w-[74px] border-r ${theme.gridBorder} shrink-0 text-[9px] leading-none h-full flex items-center`}>Del. Type</span>
+            <span className="px-1.5 py-0.5 font-semibold text-slate-800 truncate">
+              {(() => {
+                const raw = String(booking.deliveryType || '').toLowerCase();
+                if (!raw || raw.includes('godown')) return 'GD';
+                if (raw.includes('door')) return 'DD';
+                if (raw.includes('cross')) return 'CD';
+                return booking.deliveryType;
+              })()}
+            </span>
           </div>
         </div>
 
         {/* Col 4: Charges + G. Total */}
-        <div className="flex-[1.05] flex flex-col justify-between text-[9px] leading-tight">
+        <div className="flex-[1.05] flex flex-col justify-between text-[10.5px] leading-tight">
           <div className={`divide-y ${theme.divideColor}`}>
             <div className="flex justify-between py-0.5 px-1.5">
               <span className="text-slate-600 font-medium">Freight:</span>
               <span className="font-bold text-slate-900 tabular-nums">₹{parseFloat(booking.charges?.freightAmount || 0).toFixed(2)}</span>
             </div>
             <div className="flex justify-between py-0.5 px-1.5">
-              <span className="text-slate-600 font-medium">Other / Bilty:</span>
-              <span className="font-bold text-slate-900 tabular-nums">₹{otherCharges.toFixed(2)}</span>
+              <span className="text-slate-600 font-medium">PF Charges:</span>
+              <span className="font-bold text-slate-900 tabular-nums">₹{parseFloat(booking.charges?.pf || 0).toFixed(2)}</span>
+            </div>
+            <div className="flex justify-between py-0.5 px-1.5">
+              <span className="text-slate-600 font-medium">Labour:</span>
+              <span className="font-bold text-slate-900 tabular-nums">₹{parseFloat(booking.charges?.hamali || 0).toFixed(2)}</span>
+            </div>
+            <div className="flex justify-between py-0.5 px-1.5">
+              <span className="text-slate-600 font-medium">DD Charge:</span>
+              <span className="font-bold text-slate-900 tabular-nums">₹{parseFloat(booking.charges?.ddCharge || 0).toFixed(2)}</span>
+            </div>
+            <div className="flex justify-between py-0.5 px-1.5">
+              <span className="text-slate-600 font-medium">Local Coll.:</span>
+              <span className="font-bold text-slate-900 tabular-nums">₹{parseFloat(booking.charges?.localCollection || 0).toFixed(2)}</span>
+            </div>
+            <div className="flex justify-between py-0.5 px-1.5">
+              <span className="text-slate-600 font-medium">Bilty Chg.:</span>
+              <span className="font-bold text-slate-900 tabular-nums">₹{(parseFloat(booking.charges?.biltyCharge ?? 10) || 0).toFixed(2)}</span>
             </div>
             <div className="flex justify-between py-0.5 px-1.5">
               <span className="text-slate-600 font-medium">GST ({booking.charges?.gstRate || 0}%):</span>
@@ -309,24 +334,33 @@ const LRCopy = ({
       </div>
 
       {/* Band 4: Footer (T&C E.&O.E. | Consignee Signature with Rubber Stamp | PAN/GST & For Company) */}
-      <div className={`px-2 py-1 flex justify-between items-end ${theme.tint} text-[8px] text-slate-600 leading-tight gap-2`}>
+      <div className={`px-2 py-1 flex justify-between items-end ${theme.tint} text-[8.5px] text-slate-600 leading-tight gap-2`}>
         <div className="max-w-[44%]">
           <p className="m-0 font-medium">
             Not responsible for leakage, breakage, damage or shortage. Subject to Jurisdiction only. <b className="text-slate-700">E.&amp;O.E.</b>
           </p>
         </div>
         <div className="text-center shrink-0">
-          <div className="border-t border-slate-400 pt-0.5 px-2 text-[8px] font-bold text-slate-700">
+          <div className="text-[9.5px] font-bold text-slate-800 tabular-nums mb-0.5 leading-none">
+            {new Date().toLocaleTimeString('en-GB', {
+              hour: '2-digit',
+              minute: '2-digit',
+              second: '2-digit',
+              hour12: false,
+              timeZone: 'Asia/Kolkata',
+            })}
+          </div>
+          <div className="border-t border-slate-400 pt-0.5 px-2 text-[9px] font-bold text-slate-700">
             Consignee Signature with Rubber Stamp
           </div>
         </div>
         <div className="text-right shrink-0">
           {(companyPan || companyGst) && (
-            <p className={`m-0 text-[7.5px] font-bold leading-none mb-0.5 ${theme.accentText}`}>
+            <p className={`m-0 text-[8.5px] font-bold leading-none mb-0.5 ${theme.accentText}`}>
               {companyPan ? `PAN: ${companyPan}` : ''}{companyPan && companyGst ? ' • ' : ''}{companyGst ? `GST: ${companyGst}` : ''}
             </p>
           )}
-          <p className="m-0 text-[8.5px] font-extrabold text-slate-800 uppercase">
+          <p className="m-0 text-[9.5px] font-extrabold text-slate-800 uppercase">
             For, {logisticName}
           </p>
         </div>
