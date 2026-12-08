@@ -176,9 +176,9 @@ export function DatePicker({
         disabled={disabled}
         onClick={handleToggle}
         className={cn(
-          "flex w-full h-9 items-center justify-between text-left font-medium text-slate-800 bg-white rounded-lg border border-slate-300/80 shadow-none hover:border-slate-400 focus-visible:outline-none focus-visible:border-brand-primary focus-visible:ring-2 focus-visible:ring-brand-primary/20 px-2.5 text-xs cursor-pointer select-none transition-colors disabled:opacity-50 disabled:cursor-not-allowed",
+          "flex w-full h-9 items-center justify-between text-left font-medium text-slate-800 bg-white rounded-[5px] border border-slate-300/85 shadow-none hover:border-slate-400/80 focus:outline-none focus:bg-[#F0FDFA] focus:border-2 focus:border-brand-primary focus:shadow-[0_0_0_3px_rgba(15,118,110,0.14)] focus-visible:outline-none focus-visible:bg-[#F0FDFA] focus-visible:border-2 focus-visible:border-brand-primary focus-visible:shadow-[0_0_0_3px_rgba(15,118,110,0.14)] focus-visible:ring-0 px-2.5 text-xs cursor-pointer select-none transition-colors disabled:opacity-50 disabled:cursor-not-allowed",
           !date && "text-slate-500 font-normal",
-          isOpen && "border-brand-primary ring-2 ring-brand-primary/15",
+          isOpen && "bg-[#F0FDFA] border-2 border-brand-primary shadow-[0_0_0_3px_rgba(15,118,110,0.14)] ring-0",
           className
         )}
       >
@@ -226,7 +226,7 @@ export function DatePicker({
               left: `${coords.left}px`,
               width: "276px",
             }}
-            className="z-[9999] bg-white rounded-xl border border-slate-200 shadow-xl p-2.5"
+            className="z-[9999] bg-white rounded-[4px] border border-slate-300 shadow-sm p-2.5"
           >
             {/* Custom SaaS Header: Clickable Month/Year to toggle Month-Year Grid */}
             <div className="flex items-center justify-between px-1 pb-2 mb-1 border-b border-slate-100">

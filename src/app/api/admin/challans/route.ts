@@ -10,6 +10,7 @@ import Branch from '@/models/Branch';
 import { resolveBranchId } from '@/lib/resolveBranch';
 import User from '@/models/User';
 import { EwayBillService } from '@/services/ewaybillService';
+import { getLogisticIdForCreate } from '@/lib/apiAuth';
 
 export const dynamic = 'force-dynamic';
 
@@ -39,6 +40,8 @@ export async function GET(request: Request) {
 
     if ((session.user as any).role === 'logistic') {
       query.logisticId = (session.user as any).id;
+    } else if ((session.user as any).role === 'superadmin' && searchParams.get('logisticId')) {
+      query.logisticId = searchParams.get('logisticId');
     } else if ((session.user as any).logisticId) {
       query.logisticId = (session.user as any).logisticId;
       if ((session.user as any).role === 'branch' && (session.user as any).branch) {
@@ -167,10 +170,8 @@ export async function POST(request: Request) {
     // Auto-generate sequential challan number if not provided
     let challanNumber = data.challanNumber;
     
-    // Always use logistic scope for numbering
-    const logisticId = (session.user as any).role === 'logistic' 
-      ? (session.user as any).id 
-      : (session.user as any).logisticId;
+    // Always use logistic scope for numbering (preserves Super Admin's selected logisticId)
+    const logisticId = await getLogisticIdForCreate(data.logisticId);
 
     if (!challanNumber) {
       // Find the highest existing numeric challan number for this SPECIFIC branch

@@ -245,14 +245,14 @@ export default function ChallansListPage() {
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="bg-brand-primary/[0.06] text-slate-800 text-[11px] font-semibold uppercase tracking-wider border-b border-brand-primary/20 divide-x divide-brand-primary/15 whitespace-nowrap">
-                  <th className="py-2.5 px-3.5 w-14 whitespace-nowrap text-center">Sr.</th>
-                  <th className="py-2.5 px-3.5">Challan No</th>
-                  <th className="py-2.5 px-3.5">Date</th>
-                  <th className="py-2.5 px-3.5">Route (From ➔ To)</th>
-                  <th className="py-2.5 px-3.5">Truck / Driver</th>
-                  <th className="py-2.5 px-3.5">Status</th>
-                  <th className="py-2.5 px-3.5">CEWB (Part-B)</th>
-                  <th className="py-2.5 px-3.5 text-center">Actions</th>
+                  <th className="py-2 px-1.5 xl:px-2.5 w-10 whitespace-nowrap text-center">Sr.</th>
+                  <th className="py-2 px-2 xl:px-3">Challan No</th>
+                  <th className="py-2 px-2 xl:px-3">Date</th>
+                  <th className="py-2 px-2 xl:px-3">Route</th>
+                  <th className="py-2 px-2 xl:px-3">Truck / Driver</th>
+                  <th className="py-2 px-2 xl:px-3">Status</th>
+                  <th className="py-2 px-2 xl:px-3">CEWB (Part-B)</th>
+                  <th className="py-2 px-2 xl:px-3 text-center">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200/80 text-[13px]">
@@ -267,31 +267,31 @@ export default function ChallansListPage() {
                 ) : (
                   challans.map((ch, index) => (
                     <tr key={ch._id} className="odd:bg-white even:bg-slate-50/40 hover:bg-emerald-50/40 transition-colors divide-x divide-slate-200/60 whitespace-nowrap">
-                      <td className="py-2.5 px-3.5 text-xs text-slate-600 font-medium text-center tabular-nums">
+                      <td className="py-1.5 px-1.5 xl:px-2.5 text-xs text-slate-600 font-medium text-center tabular-nums">
                         {(page - 1) * limit + index + 1}
                       </td>
-                      <td className="py-2.5 px-3.5 font-semibold text-brand-primary uppercase">
+                      <td className="py-1.5 px-2 xl:px-3 font-semibold text-brand-primary uppercase">
                         <Link href={`/admin/challans/${ch._id}`} className="hover:underline">
                           {ch.branch?.code || 'GL'}-{ch.challanNumber}
                         </Link>
                       </td>
-                      <td className="py-2.5 px-3.5 text-slate-700 font-medium tabular-nums">
+                      <td className="py-1.5 px-2 xl:px-3 text-slate-700 font-medium tabular-nums">
                         {formatDate(ch.challanDate)}
                       </td>
-                      <td className="py-2.5 px-3.5 text-slate-700 font-medium capitalize">
+                      <td className="py-1.5 px-2 xl:px-3 text-slate-700 font-medium capitalize max-w-[120px] xl:max-w-[160px] truncate">
                         <span className="text-slate-700">{ch.branch?.name || ch.branch || 'N/A'}</span>
-                        <span className="mx-1.5 text-slate-400">➔</span>
+                        <span className="mx-1 text-slate-400">➔</span>
                         <span>{ch.memoDestinationBranch?.name || ch.memoDestinationBranch || 'N/A'}</span>
                       </td>
-                      <td className="py-2.5 px-3.5 text-[13px] whitespace-nowrap">
+                      <td className="py-1.5 px-2 xl:px-3 text-[13px] max-w-[170px] xl:max-w-[230px] truncate" title={`${ch.truckNo?.vehicleNumber || ch.truckNo || 'N/A'} | Driver: ${ch.driverName?.name || ch.driverName || 'N/A'}`}>
                         <span className="font-semibold text-slate-900">{ch.truckNo?.vehicleNumber || ch.truckNo || 'N/A'}</span>
-                        <span className="mx-1.5 text-slate-300">|</span>
+                        <span className="mx-1 text-slate-300">|</span>
                         <span className="text-slate-600 font-normal">Driver: {ch.driverName?.name || ch.driverName || 'N/A'}</span>
                       </td>
-                      <td className="py-2 px-3.5">
+                      <td className="py-1.5 px-2 xl:px-3">
                         <StatusBadge status={ch.status} />
                       </td>
-                      <td className="py-2 px-3.5">
+                      <td className="py-1.5 px-2 xl:px-3">
                         {ch.cewbNo ? (
                           <div className="inline-flex items-center gap-1.5 h-7 bg-emerald-50 border border-emerald-200 rounded-md px-2">
                             <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 shrink-0" />

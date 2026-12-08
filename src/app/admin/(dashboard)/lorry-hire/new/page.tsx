@@ -1,10 +1,10 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import Link from 'next/link';
-import { ArrowLeft, Save, Trash2, Search, Loader2 } from 'lucide-react';
+import { ArrowLeft, Save, Trash2, Search, Loader2, ShieldCheck } from 'lucide-react';
 
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -12,8 +12,10 @@ import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { DatePicker } from '@/components/ui/date-picker';
+import { ThemeSelect } from '@/components/ui/theme-select';
 import { useUserStore } from '@/store/useUserStore';
 import { PortalDropdown } from '@/components/ui/portal-dropdown';
+import { advanceToNextField } from '@/lib/form-nav';
 
 export default function LorryHireForm() {
   const router = useRouter();
@@ -22,8 +24,10 @@ export default function LorryHireForm() {
 
   const [isLoading, setIsLoading] = useState(false);
   const [voucherNo, setVoucherNo] = useState('Loading...');
+  const [logisticCompanies, setLogisticCompanies] = useState<any[]>([]);
+  const [selectedLogisticId, setSelectedLogisticId] = useState<string>('');
   
-  const canAdd = user?.role !== 'superadmin' && user?.role !== 'logistic' && user?.permissions?.challans?.canAdd !== false;
+  const canAdd = user?.role === 'superadmin' || user?.role === 'logistic' || user?.permissions?.challans?.canAdd !== false;
 
   useEffect(() => {
     if (user && !canAdd) {
@@ -109,16 +113,31 @@ export default function LorryHireForm() {
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   useEffect(() => {
+    if (user?.role === 'superadmin') {
+      fetch('/api/admin/logistics?limit=100')
+        .then(res => res.json())
+        .then(data => {
+          const list = Array.isArray(data) ? data : (data.logistics || data.users || []);
+          setLogisticCompanies(list);
+        })
+        .catch(() => {});
+    }
+  }, [user?.role]);
+
+  useEffect(() => {
+    if (user?.role === 'superadmin' && !selectedLogisticId) return;
     fetchMasters();
-  }, []);
+  }, [user?.role, selectedLogisticId]);
 
   const fetchMasters = async () => {
     try {
+      const lq = user?.role === 'superadmin' && selectedLogisticId ? `&logisticId=${selectedLogisticId}` : '';
+      const lqFirst = user?.role === 'superadmin' && selectedLogisticId ? `?logisticId=${selectedLogisticId}` : '';
       const [branchRes, vehicleRes, challanRes, driverRes] = await Promise.all([
-        fetch('/api/admin/branches?limit=1000'),
-        fetch('/api/admin/vehicles'),
-        fetch('/api/admin/challans?status=pending&limit=1000'),
-        fetch('/api/admin/drivers?limit=1000')
+        fetch(`/api/admin/branches?limit=1000${lq}`),
+        fetch(`/api/admin/vehicles${lqFirst}`),
+        fetch(`/api/admin/challans?status=pending&limit=1000${lq}`),
+        fetch(`/api/admin/drivers?limit=1000${lq}`)
       ]);
       
       const branchData = await branchRes.json();
@@ -618,10 +637,13 @@ export default function LorryHireForm() {
     return total - advance - comm + hamaliAmt;
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const submitLorryHire = useCallback(async () => {
     const newErrors: Record<string, string> = {};
 
+    if (user?.role === 'superadmin' && !selectedLogisticId) {
+      toast.error('Please select a Logistic Company first');
+      return;
+    }
     if (!formData.fromBranch) newErrors.fromBranch = 'Please select From Branch from the dropdown list';
     if (!formData.toBranch) newErrors.toBranch = 'Please select To Branch from the dropdown list';
     if (!formData.truckNo) newErrors.truckNo = 'Please select Truck No from the dropdown list';
@@ -661,7 +683,8 @@ export default function LorryHireForm() {
         balanceAmount: calculateBalance(),
         balancePaidBy: formData.balancePaidBy || null,
         status: formData.status,
-        remark: formData.remark
+        remark: formData.remark,
+        logisticId: selectedLogisticId || undefined
       };
 
       const res = await fetch('/api/admin/lorry-hire', {
@@ -680,7 +703,21 @@ export default function LorryHireForm() {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [formData, selectedChallans, selectedLogisticId, user?.role, router]);
+
+  // Ctrl + S to quick-save Lorry Hire
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        if (!isLoading) {
+          submitLorryHire();
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [submitLorryHire, isLoading]);
 
   const renderError = (field: string) => {
     if (errors[field]) {
@@ -693,7 +730,7 @@ export default function LorryHireForm() {
     <div className="w-full pb-2">
       <form
         id="lorry-hire-form"
-        onSubmit={handleSubmit}
+        onSubmit={(e) => e.preventDefault()}
         onKeyDown={(e) => {
           if (e.key === 'Enter') {
             const target = e.target as HTMLElement;
@@ -706,15 +743,15 @@ export default function LorryHireForm() {
         className="space-y-3"
       >
         {/* Unified Single Sheet Card Container */}
-        <div className="bg-white border border-slate-300/90 shadow-none rounded-xl relative z-10 !overflow-visible">
+        <div className="bg-white border border-slate-300/85 shadow-none rounded-[5px] relative z-10 !overflow-visible">
           {/* Unified Header */}
-          <div className="flex items-center justify-between px-4 py-2 border-b border-slate-200 bg-white rounded-t-xl">
+          <div className="flex items-center justify-between px-4 py-2 border-b border-slate-200 bg-white rounded-t-[5px]">
             <div className="flex items-center gap-3">
               <Button
                 type="button"
                 onClick={() => router.back()}
                 variant="outline"
-                className="h-8 w-8 p-0 rounded-lg shrink-0 text-slate-600 hover:text-brand-primary hover:bg-brand-primary/10 transition-colors border border-slate-200 shadow-none"
+                className="h-8 w-8 p-0 rounded-[5px] shrink-0 text-slate-600 hover:text-brand-primary hover:bg-brand-primary/10 transition-colors border border-slate-200 shadow-none cursor-pointer"
                 title="Go Back"
               >
                 <ArrowLeft className="w-4 h-4" />
@@ -724,7 +761,48 @@ export default function LorryHireForm() {
                 <p className="text-[11px] text-slate-500 leading-tight mt-0.5">Create a new voucher and assign challans</p>
               </div>
             </div>
+            <div className="hidden sm:flex items-center gap-2 text-[11px] font-medium text-slate-400">
+              <span>Enter Next Field</span>
+              <span>•</span>
+              <span>Ctrl + S Save</span>
+            </div>
           </div>
+
+          {user?.role === 'superadmin' && (
+            <div className="mx-4 mt-3 p-3 rounded-[5px] border border-brand-primary/25 bg-brand-primary/[0.03] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="w-4 h-4 text-brand-primary shrink-0" />
+                <div>
+                  <p className="text-xs font-semibold text-slate-800">Super Admin Mode — Logistic Company <span className="text-red-500">*</span></p>
+                  <p className="text-[11px] text-slate-500">Select a logistic company to load its branches, vehicles, drivers &amp; challans</p>
+                </div>
+              </div>
+              <div className="w-full sm:w-72">
+                <ThemeSelect
+                  name="logisticId"
+                  value={selectedLogisticId}
+                  onChange={(e: any) => {
+                    const val = e.target.value;
+                    setSelectedLogisticId(val);
+                    setSelectedChallans([]);
+                    setFormData(prev => ({ ...prev, fromBranch: '', toBranch: '', truckNo: '', driver: '', balancePaidBy: '' }));
+                    setFromBranchSearch('');
+                    setToBranchSearch('');
+                    setBalancePaidBySearch('');
+                  }}
+                  options={[
+                    { value: '', label: 'Select Logistic Company...' },
+                    ...logisticCompanies.map((c: any) => ({
+                      value: c._id,
+                      label: c.companyName || c.name || c.email
+                    }))
+                  ]}
+                  className="h-10 rounded-[5px] border-slate-300/85 text-sm bg-white"
+                />
+              </div>
+            </div>
+          )}
+
           <div className="px-4 py-2.5 space-y-3">
           
           {/* Section 1: Hire & Route Information */}

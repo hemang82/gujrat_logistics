@@ -11,6 +11,7 @@ import Branch from '@/models/Branch';
 import Vehicle from '@/models/Vehicle';
 import User from '@/models/User';
 import { EwayBillService } from '@/services/ewaybillService';
+import { getLogisticIdForCreate } from '@/lib/apiAuth';
 
 // Helper to generate next Lorry Hire Voucher No
 async function generateNextVoucherNo() {
@@ -46,6 +47,8 @@ export async function GET(request: Request) {
 
     if ((session.user as any).role === 'logistic') {
       query.logisticId = (session.user as any).id;
+    } else if ((session.user as any).role === 'superadmin' && searchParams.get('logisticId')) {
+      query.logisticId = searchParams.get('logisticId');
     } else if ((session.user as any).logisticId) {
       query.logisticId = (session.user as any).logisticId;
       const userRole = (session.user as any).role;
@@ -158,8 +161,8 @@ export async function POST(request: Request) {
       finalStatus = 'completed';
     }
 
-    const logisticId = (session.user as any).role === 'logistic' ? session.user.id : (session.user as any).logisticId;
-    const userDoc = await User.findById(logisticId);
+    const logisticId = await getLogisticIdForCreate(body.logisticId);
+    const userDoc = logisticId ? await User.findById(logisticId) : null;
     const hasEwbAccess = userDoc?.ewbApiAccess || false;
 
     const newDoc = new LorryHire({

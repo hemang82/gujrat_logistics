@@ -164,7 +164,8 @@ export async function POST(req: Request) {
     // Auto-generate LR number starting from 10001 if not provided
     // Use database max to avoid race conditions / duplicate errors
     let finalLrNumber = data.lrNumber;
-    const logisticQuery = await getLogisticQuery() || {};
+    const resolvedLogisticId = await getLogisticIdForCreate(data.logisticId);
+    const logisticQuery = resolvedLogisticId ? { logisticId: resolvedLogisticId } : (await getLogisticQuery() || {});
     
     if (!finalLrNumber) {
       // Find the highest existing numeric LR number for this branch
@@ -206,7 +207,7 @@ export async function POST(req: Request) {
     const newBooking = new Booking({
       ...data,
       lrNumber: finalLrNumber,
-      logisticId: await getLogisticIdForCreate(),
+      logisticId: resolvedLogisticId,
       createdBy: session?.user?.id,
       status: 'pending',
       trackingHistory
@@ -215,7 +216,7 @@ export async function POST(req: Request) {
     await newBooking.save();
 
     // Auto-save Consignor and Consignee as Clients
-    const logisticId = await getLogisticIdForCreate();
+    const logisticId = resolvedLogisticId;
     const handleClientAutoSave = async (clientData: any) => {
       if (!clientData || !clientData.name || clientData.name.trim() === '') return;
       try {

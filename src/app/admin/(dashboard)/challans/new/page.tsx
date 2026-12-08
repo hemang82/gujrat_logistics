@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -12,11 +12,12 @@ import { invalidateLiveCache } from '@/lib/liveCache';
 import { ThemeSelect } from '@/components/ui/theme-select';
 import { SearchSelect } from '@/components/ui/search-select';
 import { DatePicker } from '@/components/ui/date-picker';
-import { ArrowLeft, Plus, Trash2, X, Loader2, Truck, User, Building2 } from 'lucide-react';
+import { ArrowLeft, Plus, Trash2, X, Loader2, Truck, User, Building2, ShieldCheck } from 'lucide-react';
 import { useUserStore } from '@/store/useUserStore';
 import { BranchAutocomplete } from '@/components/ui/branch-autocomplete';
 import { PortalDropdown } from '@/components/ui/portal-dropdown';
 import { AGENT_TYPES } from '@/config/constants';
+import { advanceToNextField, formatBranchOptions } from '@/lib/form-nav';
 
 export default function AddChallanPage() {
   const router = useRouter();
@@ -43,7 +44,13 @@ export default function AddChallanPage() {
   };
   
   // Lists loaded from APIs
-  const [branchesList, setBranchesList] = useState<{ value: string; label: string }[]>([]);
+  const [logisticCompanies, setLogisticCompanies] = useState<{ _id: string; name: string }[]>([]);
+  const [selectedLogisticId, setSelectedLogisticId] = useState<string>('');
+  const [branchesList, setBranchesList] = useState<{ value: string; label: string; code?: string }[]>([]);
+  const logisticCompanyOptions = useMemo(
+    () => logisticCompanies.map((c) => ({ value: c._id, label: c.name })),
+    [logisticCompanies]
+  );
   const [vehiclesList, setVehiclesList] = useState<{ value: string; label: string; status?: string; assignedDriverId?: string; driverName?: string; driverPhone?: string }[]>([]);
   const [driversList, setDriversList] = useState<{ value: string; label: string; phone?: string; status?: string }[]>([]);
   const [agentsList, setAgentsList] = useState<{ value: string; label: string }[]>([]);
@@ -174,7 +181,9 @@ export default function AddChallanPage() {
   // Auto-load next challan number based on selected branch
   useEffect(() => {
     if (!formData.branch) return;
-    fetch(`/api/admin/challans?limit=1000&branch=${formData.branch}`)
+    if (user?.role === 'superadmin' && !selectedLogisticId) return;
+    const lq = user?.role === 'superadmin' && selectedLogisticId ? `&logisticId=${selectedLogisticId}` : '';
+    fetch(`/api/admin/challans?limit=1000&branch=${formData.branch}${lq}`)
       .then(res => res.json())
       .then(data => {
         if (data && data.challans && data.challans.length > 0) {
@@ -191,24 +200,34 @@ export default function AddChallanPage() {
         }
       })
       .catch(() => setFormData(prev => ({ ...prev, challanNumber: '801' })));
-  }, [formData.branch]);
+  }, [formData.branch, user?.role, selectedLogisticId]);
 
-  // Load Dropdowns (Branches, Vehicles, Drivers, Agents, Bookings)
+  // Load Dropdowns (Branches, Vehicles, Drivers, Agents, Bookings) scoped by Super Admin logisticId if applicable
   useEffect(() => {
-    fetch('/api/admin/branches?limit=100')
+    if (user?.role === 'superadmin') {
+      fetch('/api/admin/logistics?limit=100')
+        .then(res => res.json())
+        .then(data => {
+          const list = Array.isArray(data) ? data : (data.logistics || data.users || []);
+          setLogisticCompanies(list);
+        })
+        .catch(() => {});
+    }
+  }, [user?.role]);
+
+  useEffect(() => {
+    const lq = user?.role === 'superadmin' && selectedLogisticId ? `&logisticId=${encodeURIComponent(selectedLogisticId)}` : '';
+
+    fetch(`/api/admin/branches?limit=100${lq}`)
       .then(res => res.json())
       .then(data => {
         if (data && data.branches) {
-          const list = data.branches.map((b: any) => ({
-            value: b._id,
-            label: b.name
-          }));
-          setBranchesList(list);
+          setBranchesList(formatBranchOptions(data.branches));
         }
       });
 
     // 3. Load Vehicles
-    fetch('/api/admin/vehicles?limit=100')
+    fetch(`/api/admin/vehicles?limit=100${lq}`)
       .then(res => res.json())
       .then(data => {
         if (data && Array.isArray(data)) {
@@ -225,7 +244,7 @@ export default function AddChallanPage() {
       });
 
     // 4. Load Drivers
-    fetch('/api/admin/drivers?limit=100')
+    fetch(`/api/admin/drivers?limit=100${lq}`)
       .then(res => res.json())
       .then(data => {
         if (data && Array.isArray(data)) {
@@ -240,7 +259,7 @@ export default function AddChallanPage() {
       });
 
     // 5. Load Agents
-    fetch('/api/admin/agents?limit=100')
+    fetch(`/api/admin/agents?limit=100${lq}`)
       .then(res => res.json())
       .then(data => {
         if (data && Array.isArray(data)) {
@@ -252,14 +271,14 @@ export default function AddChallanPage() {
         }
       });
     // 5. Load All Pending Bookings for LR Autocomplete
-    fetch('/api/admin/bookings?status=pending&limit=1000')
+    fetch(`/api/admin/bookings?status=pending&limit=1000${lq}`)
       .then(res => res.json())
       .then(data => {
         const list = Array.isArray(data) ? data : (data.bookings || []);
         setAllPendingBookings(list);
       })
       .catch(err => console.error('Error fetching pending bookings', err));
-  }, []);
+  }, [user?.role, selectedLogisticId]);
 
   // Auto-load LRs when Default mode is active and branch filter changes
   useEffect(() => {
@@ -576,10 +595,13 @@ export default function AddChallanPage() {
     return true;
   };
 
-  // Enter inside form inputs must not auto-submit Challan; only clicking/activating Submit submits.
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  // Enter inside form inputs advances to next field; only explicit button click or Ctrl+S submits Challan.
+  const submitChallan = async () => {
+    if (user?.role === 'superadmin' && !selectedLogisticId) {
+      setErrors(prev => ({ ...prev, selectedLogisticId: 'Please select a Logistic Company' }));
+      toast.error('Please select a Logistic Company first.');
+      return;
+    }
     if (!validateForm()) return;
 
     setIsLoading(true);
@@ -591,6 +613,7 @@ export default function AddChallanPage() {
       advanceAmount: parseFloat(formData.advanceAmount) || 0,
       commission: parseFloat(formData.commission) || 0,
       ...(dispatchLocation ? { dispatchLocation } : {}),
+      ...(user?.role === 'superadmin' && selectedLogisticId ? { logisticId: selectedLogisticId } : {}),
     };
 
     try {
@@ -615,6 +638,17 @@ export default function AddChallanPage() {
       setIsLoading(false);
     }
   };
+
+  useEffect(() => {
+    const onGlobalSave = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        if (!isLoading) submitChallan();
+      }
+    };
+    window.addEventListener('keydown', onGlobalSave);
+    return () => window.removeEventListener('keydown', onGlobalSave);
+  });
 
   const handleReset = () => {
     setFormData(prev => ({
@@ -908,49 +942,99 @@ export default function AddChallanPage() {
     <div className="w-full pb-2">
       <form
         id="challan-form"
-        onSubmit={handleSubmit}
+        onSubmit={(e) => e.preventDefault()}
         onKeyDown={(e) => {
           if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) {
             const target = e.target as HTMLElement;
-            if (target && target.tagName === 'TEXTAREA') {
+            if (!target || target.tagName === 'TEXTAREA') return;
+            if (target.closest('[role="dialog"]') || target.closest('.fixed.inset-0') || target.tagName === 'BUTTON' || target.closest('button')) {
               return;
             }
-            if (target && (target.closest('[role="dialog"]') || target.closest('.fixed.inset-0') || target.tagName === 'BUTTON' || target.closest('button'))) {
-              return;
-            }
+            // Let custom autocomplete Enter handlers select first when dropdown is open
+            const openPortal = document.querySelector('[data-portal-dropdown="true"]');
+            if (openPortal) return;
             e.preventDefault();
+            advanceToNextField(target);
           }
         }}
-        className="space-y-3"
+        noValidate
+        className="space-y-2.5"
       >
+
+        {/* Superadmin Logistic Selection */}
+        {user?.role === 'superadmin' && (
+          <Card className="border border-blue-200/80 shadow-none rounded-xl overflow-visible mb-2.5 bg-blue-50/30">
+            <CardHeader className="border-b border-blue-100/80 py-1.5 px-3.5">
+              <CardTitle className="text-xs font-semibold text-blue-700 flex items-center gap-2">
+                <ShieldCheck className="w-4 h-4" />
+                Super Admin: Select Logistic Company
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="p-2.5">
+              <div className="max-w-md">
+                <Label className="booking-field-label font-semibold text-slate-800 mb-1 block">Logistic Company <span className="text-red-500">*</span></Label>
+                <ThemeSelect
+                  name="selectedLogisticId"
+                  value={selectedLogisticId}
+                  options={logisticCompanyOptions}
+                  placeholder="Select a company to create Challan for"
+                  error={!!errors.selectedLogisticId}
+                  className="h-10 text-sm xl:text-[15px]"
+                  onChange={(e) => {
+                    setSelectedLogisticId(e.target.value);
+                    setFormData(prev => ({ ...prev, branch: '', lrToBranch: '', memoDestinationBranch: '', truckNo: '', driverName: '', agent: '' }));
+                    setErrors(prev => {
+                      const next = { ...prev };
+                      delete next.selectedLogisticId;
+                      return next;
+                    });
+                  }}
+                />
+                {errors.selectedLogisticId && (
+                  <p className="text-xs text-red-500 mt-1">{errors.selectedLogisticId}</p>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+        )}
         
         {/* Unified Single Sheet Card Container */}
-        <div className="bg-white border border-slate-300/90 shadow-none rounded-xl relative z-10 !overflow-visible">
+        <div className="bg-white border border-slate-200/90 shadow-none rounded-xl relative z-10 !overflow-visible">
           {/* Unified Header */}
-          <div className="flex items-center justify-between px-4 py-2 border-b border-slate-200 bg-white rounded-t-xl">
+          <div className="flex flex-wrap items-center justify-between px-4 py-1.5 border-b border-slate-100 bg-white rounded-t-xl gap-2">
             <div className="flex items-center gap-3">
               <Button
                 type="button"
                 onClick={() => router.back()}
                 variant="outline"
-                className="h-8 w-8 p-0 rounded-lg shrink-0 text-slate-600 hover:text-brand-primary hover:bg-brand-primary/10 transition-colors border border-slate-200 shadow-none"
+                className="h-8 w-8 p-0 rounded-lg shrink-0 text-slate-500 hover:text-brand-primary hover:bg-brand-primary/10 transition-colors border border-slate-200 shadow-none"
                 title="Go Back"
               >
                 <ArrowLeft className="w-4 h-4" />
               </Button>
               <div>
                 <h1 className="text-sm sm:text-base font-semibold text-slate-800 leading-tight">Add New Challan</h1>
-                <p className="text-[11px] text-slate-500 leading-tight mt-0.5">Load lorry receipts onto truck transport sheet</p>
               </div>
             </div>
+            <div className="hidden sm:flex items-center gap-2 text-[11px] text-slate-400 font-medium">
+              <span className="px-1.5 py-0.5 rounded bg-slate-50 border border-slate-200/80 text-slate-500 font-mono">
+                Enter
+              </span>
+              <span>Next Field</span>
+              <span className="text-slate-300">•</span>
+              <span className="px-1.5 py-0.5 rounded bg-slate-50 border border-slate-200/80 text-slate-500 font-mono">
+                Ctrl + S
+              </span>
+              <span>Save Challan</span>
+            </div>
           </div>
-          <div className="px-4 py-2.5 space-y-3">
+          <div className="px-4 py-2 space-y-2.5">
           
           {/* Section 1: Fillup Information */}
           <div className="relative z-40 !overflow-visible">
-            <div className="flex items-center gap-2 pb-1 mb-2 border-b border-slate-100">
-              <span className="w-1 h-2.5 bg-brand-primary/70 rounded-full inline-block"></span>
-                <span className="booking-section-title font-semibold text-slate-400 uppercase tracking-[0.08em]">
+            <div className="flex items-center gap-1.5 pb-0.5 mb-1.5 border-b border-slate-100/80">
+              <span className="w-1 h-2.5 bg-brand-primary/40 rounded-full inline-block"></span>
+              <span className="booking-section-title font-semibold text-slate-400 uppercase tracking-[0.08em]">
                 1. Fillup Information
               </span>
             </div>
@@ -958,44 +1042,42 @@ export default function AddChallanPage() {
             {/* Row 1: Primary Document Details (4 Balanced Columns) */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <div className="space-y-1">
-                <Label className="text-xs font-semibold text-slate-800">Branch</Label>
+                <Label className="booking-field-label font-semibold text-slate-800">Branch</Label>
                 {userBranch ? (
-                  <Input name="branch" value={user?.branchName || getBranchLabel(formData.branch) || formData.branch} readOnly disabled tabIndex={-1} className="h-9 text-sm bg-slate-100/70 text-slate-500 cursor-not-allowed select-none rounded-[8px] font-medium border border-[#64748b59]" />
+                  <Input name="branch" value={user?.branchName || getBranchLabel(formData.branch) || formData.branch} readOnly disabled tabIndex={-1} className="h-10 text-sm xl:text-[15px] bg-slate-100 text-slate-600 cursor-not-allowed select-none rounded-[5px] font-medium border border-slate-200" />
                 ) : (
-                  <ThemeSelect
+                  <BranchAutocomplete
                     name="branch"
                     value={formData.branch}
                     onChange={handleChange as any}
-                    options={[
-                      { value: '', label: 'Select Branch' },
-                      ...branchesList
-                    ]}
-                    className="flex h-9 w-full rounded-[8px] border border-gray-200 px-3 text-sm focus-visible:outline-none"
+                    options={branchesList}
+                    placeholder="Select Branch"
+                    className="h-10 text-sm xl:text-[15px]"
                   />
                 )}
               </div>
               <div className="space-y-1">
-                <Label className="text-xs font-semibold text-slate-800">Challan number (CH Number)</Label>
-                <Input name="challanNumber" value={formData.challanNumber} readOnly disabled tabIndex={-1} placeholder="e.g. 819" className="h-9 text-sm font-bold rounded-[8px] bg-slate-100/70 text-brand-primary/80 cursor-not-allowed select-none border border-[#64748b59]" />
+                <Label className="booking-field-label font-semibold text-slate-800">Challan No</Label>
+                <Input name="challanNumber" value={formData.challanNumber} readOnly disabled tabIndex={-1} placeholder="" className="h-10 text-sm xl:text-[15px] font-semibold rounded-[5px] bg-slate-100 text-slate-600 cursor-not-allowed select-none border border-slate-200" />
                 {renderError('challanNumber')}
               </div>
               <div className="space-y-1">
-                <Label className="text-xs font-semibold text-slate-800">LR Type</Label>
+                <Label className="booking-field-label font-semibold text-slate-800">LR Type</Label>
                 <ThemeSelect
                   name="bookingCrossing"
                   value={formData.bookingCrossing}
                   onChange={handleChange as any}
                   options={[
-                    { value: '', label: 'Select Type...' },
+                    { value: '', label: 'Select Type' },
                     { value: 'Booking', label: 'Booking' },
                     { value: 'Crossing', label: 'Crossing' }
                   ]}
                   disabled
-                  className="flex h-9 w-full rounded-[8px] border border-[#64748b59] px-3 text-sm focus-visible:outline-none bg-slate-100/70 text-slate-500 font-medium cursor-not-allowed select-none !opacity-100"
+                  className="flex h-10 w-full rounded-[5px] border border-slate-200 px-2.5 text-sm xl:text-[15px] focus-visible:outline-none bg-slate-100 text-slate-600 font-medium cursor-not-allowed select-none !opacity-100"
                 />
               </div>
               <div className="space-y-1">
-                <Label className="text-xs font-semibold text-slate-800">Challan Date <span className="text-red-500">*</span></Label>
+                <Label className="booking-field-label font-semibold text-slate-800">Challan Date <span className="text-red-500">*</span></Label>
                 <DatePicker 
                   value={formData.challanDate} 
                   onChange={(date) => {
@@ -1006,44 +1088,44 @@ export default function AddChallanPage() {
                       setErrors(newErrors);
                     }
                   }}
-                  className={`!h-9 rounded-[8px] text-sm ${errors.challanDate ? 'border-red-500' : 'border-gray-200'}`}
+                  className={`h-10 rounded-[5px] text-sm xl:text-[15px] ${errors.challanDate ? 'border-red-500' : 'border-slate-300/85'}`}
                 />
                 {renderError('challanDate')}
               </div>
             </div>
 
             {/* Row 2: Target & Loading Filter Controls (3 Proportional Columns) */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2.5">
               <div className="space-y-1">
-                <Label className="text-xs font-semibold text-slate-800">All / Branchwise</Label>
+                <Label className="booking-field-label font-semibold text-slate-800">All / Branchwise</Label>
                 <ThemeSelect
                   name="allBranchwise"
                   value={formData.allBranchwise}
                   onChange={handleChange as any}
                   options={[
-                    { value: '', label: 'Select Target...' },
+                    { value: '', label: 'Select Target' },
                     { value: 'All', label: 'All Branches' },
                     { value: 'Branchwise', label: 'Specific Branch' }
                   ]}
-                  className="flex h-9 w-full rounded-[8px] border border-gray-200 px-3 text-sm focus-visible:outline-none"
+                  className="flex h-10 w-full rounded-[5px] border border-slate-300/85 px-2.5 text-sm xl:text-[15px] focus-visible:outline-none"
                 />
               </div>
               <div className="space-y-1">
-                <Label className="text-xs font-semibold text-slate-800">Adding Method</Label>
+                <Label className="booking-field-label font-semibold text-slate-800">Adding Method</Label>
                 <ThemeSelect
                   name="selectiveDefault"
                   value={formData.selectiveDefault}
                   onChange={handleChange as any}
                   options={[
-                    { value: '', label: 'Select Method...' },
+                    { value: '', label: 'Select Method' },
                     { value: 'Selective', label: 'Selective (Manual)' },
                     { value: 'Default', label: 'Default (Pending)' }
                   ]}
-                  className="flex h-9 w-full rounded-[8px] border border-gray-200 px-3 text-sm focus-visible:outline-none"
+                  className="flex h-10 w-full rounded-[5px] border border-slate-300/85 px-2.5 text-sm xl:text-[15px] focus-visible:outline-none"
                 />
               </div>
               <div className="space-y-1">
-                <Label className="text-xs font-semibold text-slate-800">
+                <Label className="booking-field-label font-semibold text-slate-800">
                   LR To Branch
                 </Label>
                 <div className="relative">
@@ -1052,9 +1134,9 @@ export default function AddChallanPage() {
                     value={formData.lrToBranch}
                     onChange={handleChange as any}
                     options={branchesList}
-                    placeholder={formData.allBranchwise === 'All' ? 'Disabled for All Branches' : 'Search LR to Branch...'}
+                    placeholder={formData.allBranchwise === 'All' ? 'Disabled' : 'Select Branch'}
                     disabled={formData.allBranchwise === 'All'}
-                    className={formData.allBranchwise === 'All' ? 'bg-slate-100/70 text-slate-400 cursor-not-allowed select-none' : ''}
+                    className={`h-10 text-sm xl:text-[15px] ${formData.allBranchwise === 'All' ? 'bg-slate-100 border-slate-200 text-slate-500 cursor-not-allowed select-none' : ''}`}
                   />
                 </div>
               </div>
@@ -1086,7 +1168,7 @@ export default function AddChallanPage() {
             {/* Top Scanning Row: LR Search Input + Add Button */}
             <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-start">
               <div className="sm:col-span-5 md:col-span-4 space-y-1">
-                <Label className="text-xs font-semibold text-slate-800">
+                <Label className="booking-field-label font-semibold text-slate-800">
                   LR Number <span className="text-red-500">*</span>
                 </Label>
                 <div ref={lrAnchorRef} className="relative">
@@ -1165,8 +1247,8 @@ export default function AddChallanPage() {
                         setLrSuggestions(filtered);
                         setShowLrDropdown(filtered.length > 0);
                       }}
-                      placeholder="Type or Scan LR Number..." 
-                      className="h-9 text-sm border-[#64748b59] focus-visible:ring-brand-primary/50 rounded-[8px] font-medium"
+                      placeholder="" 
+                      className="h-10 text-sm xl:text-[15px] border-slate-300/85 rounded-[5px] font-medium"
                       autoComplete="off"
                     />
                     <Button 
@@ -1183,13 +1265,13 @@ export default function AddChallanPage() {
                           if (truckInput) truckInput.focus();
                         }
                       }}
-                      className="h-9 px-4 bg-brand-primary hover:bg-brand-primary-dark text-white rounded-[8px] font-bold text-xs shadow-xs shrink-0 cursor-pointer"
+                      className="h-10 px-4 bg-brand-primary hover:bg-brand-primary-dark text-white rounded-[5px] font-semibold text-sm shadow-none shrink-0 cursor-pointer"
                     >
                       + Add
                     </Button>
                   </div>
                   {/* LR Autocomplete Dropdown */}
-                  <PortalDropdown open={showLrDropdown && lrSuggestions.length > 0} anchorRef={lrAnchorRef} maxHeight={240} className="min-w-[340px]">
+                  <PortalDropdown open={showLrDropdown && lrSuggestions.length > 0} anchorRef={lrAnchorRef} maxHeight={240} minWidth={340}>
                     {lrSuggestions.map((suggestion: any, index: number) => {
                       const isHighlighted = index === lrHighlightIndex;
                       return (
@@ -1199,8 +1281,8 @@ export default function AddChallanPage() {
                             e.preventDefault();
                             handleSelectLrSuggestion(suggestion);
                           }}
-                          className={`flex flex-col px-2.5 py-2 rounded-lg cursor-pointer transition-colors ${
-                            isHighlighted ? 'bg-brand-primary/[0.08] text-brand-primary' : 'hover:bg-slate-100/80 text-slate-800'
+                          className={`flex flex-col px-3 py-1.5 rounded-[3px] cursor-pointer transition-colors ${
+                            isHighlighted ? 'bg-slate-100 text-slate-900' : 'hover:bg-slate-100 text-slate-800'
                           }`}
                         >
                           <div className="flex items-center justify-between gap-2">
@@ -1223,20 +1305,20 @@ export default function AddChallanPage() {
               {/* Scanned Preview Info Fields (Clean 6-part Grid) */}
               <div className="sm:col-span-7 md:col-span-8 grid grid-cols-2 sm:grid-cols-6 gap-2.5">
                 <div className="space-y-1 sm:col-span-2">
-                  <Label className="text-xs font-semibold text-slate-800">Consignor</Label>
-                  <Input readOnly disabled tabIndex={-1} value={scannedLr?.consignorName || ''} placeholder="-" className="h-9 text-xs sm:text-sm bg-slate-100/70 text-slate-500 cursor-not-allowed select-none rounded-[8px] font-medium" />
+                  <Label className="booking-field-label font-semibold text-slate-800">Consignor</Label>
+                  <Input readOnly disabled tabIndex={-1} value={scannedLr?.consignorName || ''} placeholder="" className="h-10 text-sm bg-slate-100 border-slate-200 text-slate-600 cursor-not-allowed select-none rounded-[5px] font-medium" />
                 </div>
                 <div className="space-y-1 sm:col-span-2">
-                  <Label className="text-xs font-semibold text-slate-800">Consignee</Label>
-                  <Input readOnly disabled tabIndex={-1} value={scannedLr?.consigneeName || ''} placeholder="-" className="h-9 text-xs sm:text-sm bg-slate-100/70 text-slate-500 cursor-not-allowed select-none rounded-[8px] font-medium" />
+                  <Label className="booking-field-label font-semibold text-slate-800">Consignee</Label>
+                  <Input readOnly disabled tabIndex={-1} value={scannedLr?.consigneeName || ''} placeholder="" className="h-10 text-sm bg-slate-100 border-slate-200 text-slate-600 cursor-not-allowed select-none rounded-[5px] font-medium" />
                 </div>
                 <div className="space-y-1 sm:col-span-1">
-                  <Label className="text-xs font-semibold text-slate-800">Pkg</Label>
-                  <Input readOnly disabled tabIndex={-1} value={scannedLr?.pkg || ''} placeholder="0" className="h-9 text-xs sm:text-sm bg-slate-100/70 text-slate-500 cursor-not-allowed select-none rounded-[8px] font-medium text-center" />
+                  <Label className="booking-field-label font-semibold text-slate-800">Pkg</Label>
+                  <Input readOnly disabled tabIndex={-1} value={scannedLr?.pkg || ''} placeholder="" className="h-10 text-sm bg-slate-100 border-slate-200 text-slate-600 cursor-not-allowed select-none rounded-[5px] font-medium text-center tabular-nums" />
                 </div>
                 <div className="space-y-1 sm:col-span-1">
-                  <Label className="text-xs font-semibold text-slate-800">Weight</Label>
-                  <Input readOnly disabled tabIndex={-1} value={scannedLr?.weight ? `${scannedLr.weight} kg` : ''} placeholder="0 kg" className="h-9 text-xs sm:text-sm bg-slate-100/70 text-slate-500 cursor-not-allowed select-none rounded-[8px] font-medium text-center" />
+                  <Label className="booking-field-label font-semibold text-slate-800">Weight</Label>
+                  <Input readOnly disabled tabIndex={-1} value={scannedLr?.weight ? `${scannedLr.weight} kg` : ''} placeholder="" className="h-10 text-sm bg-slate-100 border-slate-200 text-slate-600 cursor-not-allowed select-none rounded-[5px] font-medium text-center tabular-nums" />
                 </div>
               </div>
             </div>
@@ -1247,7 +1329,7 @@ export default function AddChallanPage() {
               <>
               <div className="overflow-x-auto border border-slate-300/90 rounded-lg overflow-hidden mt-2 bg-white">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-brand-primary/[0.06] border-b border-brand-primary/20 booking-table-header font-semibold uppercase tracking-wider text-slate-600">
+                  <thead className="bg-slate-50/90 border-b border-slate-200/80 booking-table-header font-bold uppercase tracking-wider text-slate-700">
                     <tr className="divide-x divide-slate-200/80">
                       <th className="p-3 w-12 text-center">Sr.</th>
                       <th className="p-3 w-10 text-center">
@@ -1424,9 +1506,9 @@ export default function AddChallanPage() {
             )}
 
             {/* Section 3: Vehicle, Driver & Route Details */}
-            <div className="pt-2">
-              <div className="flex items-center gap-2 pb-1 mb-2 border-b border-slate-100">
-                <span className="w-1 h-2.5 bg-brand-primary/70 rounded-full inline-block"></span>
+            <div className="pt-1.5">
+              <div className="flex items-center gap-1.5 pb-0.5 mb-1.5 border-b border-slate-100/80">
+                <span className="w-1 h-2.5 bg-brand-primary/40 rounded-full inline-block"></span>
                 <span className="booking-section-title font-semibold text-slate-400 uppercase tracking-[0.08em]">
                   3. Vehicle, Driver & Route Details
                 </span>
@@ -1436,65 +1518,39 @@ export default function AddChallanPage() {
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                 {/* Truck No */}
                 <div className="space-y-1">
-                  <Label className="text-xs font-semibold text-slate-800">Truck No</Label>
+                  <Label className="booking-field-label font-semibold text-slate-800">Truck No</Label>
                   <div className="relative">
-                    <div ref={truckAnchorRef} className="flex gap-1.5 relative">
-                      {/* Ghost text for Tab auto-complete suggestion */}
-                      {truckNoSearch && truckSuggestions.length > 0 && truckSuggestions[0].label.toLowerCase().startsWith(truckNoSearch.toLowerCase()) && (
-                        <div className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-sm text-slate-300 select-none font-medium z-0 uppercase pl-[1px]">
-                          <span className="opacity-0">{truckSuggestions[0].label.slice(0, truckNoSearch.length)}</span>
-                          <span>{truckSuggestions[0].label.slice(truckNoSearch.length)}</span>
-                        </div>
-                      )}
-                      <Input
-                        id="challan-truck-input"
-                        name="truckNo"
-                        value={truckNoSearch}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          setTruckNoSearch(val);
-                          setShowTruckDropdown(true);
-                          const matched = vehiclesList.find(v => v.label.toLowerCase() === val.toLowerCase());
-                          if (matched) {
-                            setFormData(prev => ({
-                              ...prev,
-                              truckNo: matched.value,
-                              driverName: matched.assignedDriverId || prev.driverName
-                            }));
-                            if (matched.driverName) setDriverSearch(matched.driverName);
-                          } else {
-                            setFormData(prev => ({ ...prev, truckNo: '' }));
-                          }
-                        }}
-                        onKeyDown={(e) => {
-                          // Tab key: auto-complete inline suggestion if typed, else Tab naturally moves to Driver input
-                          if (e.key === 'Tab' && truckNoSearch && truckSuggestions.length > 0 && truckSuggestions[0].label.toLowerCase().startsWith(truckNoSearch.toLowerCase())) {
-                            const selectedTruck = truckSuggestions[0];
-                            setTruckNoSearch(selectedTruck.label);
-                            setFormData(prev => ({
-                              ...prev,
-                              truckNo: selectedTruck.value,
-                              driverName: selectedTruck.assignedDriverId || prev.driverName
-                            }));
-                            if (selectedTruck.driverName) setDriverSearch(selectedTruck.driverName);
-                            setShowTruckDropdown(false);
-                            // Do NOT e.preventDefault() so cursor naturally moves to Driver Name input!
-                            return;
-                          }
-
-                          if (!showTruckDropdown || truckSuggestions.length === 0) return;
-
-                          if (e.key === 'ArrowDown') {
-                            e.preventDefault();
-                            setTruckHighlightIndex(prev => prev < truckSuggestions.length - 1 ? prev + 1 : 0);
-                          } else if (e.key === 'ArrowUp') {
-                            e.preventDefault();
-                            setTruckHighlightIndex(prev => prev > 0 ? prev - 1 : truckSuggestions.length - 1);
-                          } else if (e.key === 'Enter') {
-                            e.preventDefault();
-                            const idx = truckHighlightIndex >= 0 ? truckHighlightIndex : 0;
-                            const selectedTruck = truckSuggestions[idx];
-                            if (selectedTruck) {
+                    <div className="flex gap-1.5">
+                      <div ref={truckAnchorRef} className="relative flex-1 bg-white focus-within:bg-[#F0FDFA] rounded-[5px] transition-colors">
+                        {truckNoSearch && truckSuggestions.length > 0 && truckSuggestions[0].label.toLowerCase().startsWith(truckNoSearch.toLowerCase()) && (
+                          <div className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-sm text-slate-300 select-none font-medium z-0 uppercase pl-[1px]">
+                            <span className="opacity-0">{truckSuggestions[0].label.slice(0, truckNoSearch.length)}</span>
+                            <span>{truckSuggestions[0].label.slice(truckNoSearch.length)}</span>
+                          </div>
+                        )}
+                        <Input
+                          id="challan-truck-input"
+                          name="truckNo"
+                          value={truckNoSearch}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setTruckNoSearch(val);
+                            setShowTruckDropdown(true);
+                            const matched = vehiclesList.find(v => v.label.toLowerCase() === val.toLowerCase());
+                            if (matched) {
+                              setFormData(prev => ({
+                                ...prev,
+                                truckNo: matched.value,
+                                driverName: matched.assignedDriverId || prev.driverName
+                              }));
+                              if (matched.driverName) setDriverSearch(matched.driverName);
+                            } else {
+                              setFormData(prev => ({ ...prev, truckNo: '' }));
+                            }
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Tab' && truckNoSearch && truckSuggestions.length > 0 && truckSuggestions[0].label.toLowerCase().startsWith(truckNoSearch.toLowerCase())) {
+                              const selectedTruck = truckSuggestions[0];
                               setTruckNoSearch(selectedTruck.label);
                               setFormData(prev => ({
                                 ...prev,
@@ -1503,25 +1559,51 @@ export default function AddChallanPage() {
                               }));
                               if (selectedTruck.driverName) setDriverSearch(selectedTruck.driverName);
                               setShowTruckDropdown(false);
+                              return;
                             }
-                          } else if (e.key === 'Escape') {
-                            setShowTruckDropdown(false);
-                          }
-                        }}
-                        onFocus={() => setShowTruckDropdown(true)}
-                        onBlur={() => setTimeout(() => setShowTruckDropdown(false), 200)}
-                        placeholder="Select Truck from Master..."
-                        className="h-9 text-sm font-medium text-slate-800 rounded-[8px] border-[#64748b59] uppercase placeholder:normal-case w-full relative z-10 bg-transparent"
-                        autoComplete="off"
-                      />
+
+                            if (!showTruckDropdown || truckSuggestions.length === 0) return;
+
+                            if (e.key === 'ArrowDown') {
+                              e.preventDefault();
+                              setTruckHighlightIndex(prev => prev < truckSuggestions.length - 1 ? prev + 1 : 0);
+                            } else if (e.key === 'ArrowUp') {
+                              e.preventDefault();
+                              setTruckHighlightIndex(prev => prev > 0 ? prev - 1 : truckSuggestions.length - 1);
+                            } else if (e.key === 'Enter') {
+                              e.preventDefault();
+                              const idx = truckHighlightIndex >= 0 ? truckHighlightIndex : 0;
+                              const selectedTruck = truckSuggestions[idx];
+                              if (selectedTruck) {
+                                setTruckNoSearch(selectedTruck.label);
+                                setFormData(prev => ({
+                                  ...prev,
+                                  truckNo: selectedTruck.value,
+                                  driverName: selectedTruck.assignedDriverId || prev.driverName
+                                }));
+                                if (selectedTruck.driverName) setDriverSearch(selectedTruck.driverName);
+                                setShowTruckDropdown(false);
+                                advanceToNextField(e.currentTarget);
+                              }
+                            } else if (e.key === 'Escape') {
+                              setShowTruckDropdown(false);
+                            }
+                          }}
+                          onFocus={(e) => { setShowTruckDropdown(true); e.currentTarget.select(); }}
+                          onBlur={() => setTimeout(() => setShowTruckDropdown(false), 120)}
+                          placeholder=""
+                          className="h-10 text-sm xl:text-[15px] font-medium text-slate-800 rounded-[5px] border-slate-300/85 uppercase w-full relative z-10 bg-transparent focus:bg-transparent focus-visible:bg-transparent"
+                          autoComplete="off"
+                        />
+                      </div>
                       <Button
                         type="button"
                         tabIndex={-1}
                         onClick={() => setIsVehicleModalOpen(true)}
-                        className="h-9 px-2.5 bg-brand-primary/10 hover:bg-brand-primary/20 text-brand-primary rounded-[8px] font-bold text-xs shrink-0 border border-brand-primary/20"
+                        className="h-10 w-10 p-0 bg-slate-50 hover:bg-brand-primary/10 text-brand-primary rounded-[5px] font-bold shrink-0 border border-slate-300/85 hover:border-brand-primary/40 shadow-none"
                         title="Add New Truck"
                       >
-                        <Plus className="w-3.5 h-3.5" />
+                        <Plus className="w-4 h-4" />
                       </Button>
                     </div>
                     <PortalDropdown open={showTruckDropdown && truckSuggestions.length > 0} anchorRef={truckAnchorRef} maxHeight={224}>
@@ -1539,17 +1621,19 @@ export default function AddChallanPage() {
                             if (truck.driverName) setDriverSearch(truck.driverName);
                             setShowTruckDropdown(false);
                           }}
-                          className={`px-2.5 py-2 text-[13px] rounded-lg cursor-pointer transition-colors ${
-                            idx === truckHighlightIndex
-                              ? 'bg-brand-primary/[0.08] text-brand-primary font-semibold'
-                              : 'hover:bg-slate-100/80 text-slate-800 font-medium'
+                          className={`px-3 py-1.5 text-[13px] rounded-[3px] cursor-pointer transition-colors ${
+                            formData.truckNo === truck.value
+                              ? 'bg-brand-primary/10 text-brand-primary font-semibold'
+                              : idx === truckHighlightIndex
+                              ? 'bg-slate-100 text-slate-900 font-medium'
+                              : 'hover:bg-slate-100 text-slate-800 font-normal'
                           }`}
                         >
                           <div className="flex justify-between items-center gap-2">
-                            <span className="font-semibold">{truck.label}</span>
+                            <span className="truncate">{truck.label}</span>
                             {truck.driverName && (
                               <span className="text-[11px] font-normal text-slate-500 truncate">
-                                Driver: {truck.driverName}
+                                {truck.driverName}
                               </span>
                             )}
                           </div>
@@ -1561,76 +1645,76 @@ export default function AddChallanPage() {
 
                 {/* Driver Name */}
                 <div className="space-y-1">
-                  <Label className="text-xs font-semibold text-slate-800">Driver Name</Label>
+                  <Label className="booking-field-label font-semibold text-slate-800">Driver Name</Label>
                   <div className="relative">
-                    <div ref={driverAnchorRef} className="flex gap-1.5 relative">
-                      {/* Ghost text for Tab auto-complete suggestion */}
-                      {driverSearch && driverSuggestions.length > 0 && driverSuggestions[0].label.toLowerCase().startsWith(driverSearch.toLowerCase()) && (
-                        <div className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-sm text-slate-300 select-none font-medium z-0 pl-[1px]">
-                          <span className="opacity-0">{driverSuggestions[0].label.slice(0, driverSearch.length)}</span>
-                          <span>{driverSuggestions[0].label.slice(driverSearch.length)}</span>
-                        </div>
-                      )}
-                      <Input
-                        name="driverName"
-                        value={driverSearch}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          setDriverSearch(val);
-                          setShowDriverDropdown(true);
-                          const matched = driversList.find(d => d.label.toLowerCase() === val.toLowerCase());
-                          if (matched) {
-                            setFormData(prev => ({ ...prev, driverName: matched.value }));
-                          } else {
-                            setFormData(prev => ({ ...prev, driverName: '' }));
-                          }
-                        }}
-                        onKeyDown={(e) => {
-                          // Tab key: auto-complete inline suggestion if typed, else Tab naturally moves to next field
-                          if (e.key === 'Tab' && driverSearch && driverSuggestions.length > 0 && driverSuggestions[0].label.toLowerCase().startsWith(driverSearch.toLowerCase())) {
-                            const selectedDriver = driverSuggestions[0];
-                            setDriverSearch(selectedDriver.label);
-                            setFormData(prev => ({ ...prev, driverName: selectedDriver.value }));
-                            setShowDriverDropdown(false);
-                            // Do NOT e.preventDefault() so cursor naturally moves to next input field!
-                            return;
-                          }
-
-                          if (!showDriverDropdown || driverSuggestions.length === 0) return;
-
-                          if (e.key === 'ArrowDown') {
-                            e.preventDefault();
-                            setDriverHighlightIndex(prev => prev < driverSuggestions.length - 1 ? prev + 1 : 0);
-                          } else if (e.key === 'ArrowUp') {
-                            e.preventDefault();
-                            setDriverHighlightIndex(prev => prev > 0 ? prev - 1 : driverSuggestions.length - 1);
-                          } else if (e.key === 'Enter') {
-                            e.preventDefault();
-                            const idx = driverHighlightIndex >= 0 ? driverHighlightIndex : 0;
-                            const selectedDriver = driverSuggestions[idx];
-                            if (selectedDriver) {
+                    <div className="flex gap-1.5">
+                      <div ref={driverAnchorRef} className="relative flex-1 bg-white focus-within:bg-[#F0FDFA] rounded-[5px] transition-colors">
+                        {driverSearch && driverSuggestions.length > 0 && driverSuggestions[0].label.toLowerCase().startsWith(driverSearch.toLowerCase()) && (
+                          <div className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-sm text-slate-300 select-none font-medium z-0 pl-[1px]">
+                            <span className="opacity-0">{driverSuggestions[0].label.slice(0, driverSearch.length)}</span>
+                            <span>{driverSuggestions[0].label.slice(driverSearch.length)}</span>
+                          </div>
+                        )}
+                        <Input
+                          name="driverName"
+                          value={driverSearch}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setDriverSearch(val);
+                            setShowDriverDropdown(true);
+                            const matched = driversList.find(d => d.label.toLowerCase() === val.toLowerCase());
+                            if (matched) {
+                              setFormData(prev => ({ ...prev, driverName: matched.value }));
+                            } else {
+                              setFormData(prev => ({ ...prev, driverName: '' }));
+                            }
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Tab' && driverSearch && driverSuggestions.length > 0 && driverSuggestions[0].label.toLowerCase().startsWith(driverSearch.toLowerCase())) {
+                              const selectedDriver = driverSuggestions[0];
                               setDriverSearch(selectedDriver.label);
                               setFormData(prev => ({ ...prev, driverName: selectedDriver.value }));
                               setShowDriverDropdown(false);
+                              return;
                             }
-                          } else if (e.key === 'Escape') {
-                            setShowDriverDropdown(false);
-                          }
-                        }}
-                        onFocus={() => setShowDriverDropdown(true)}
-                        onBlur={() => setTimeout(() => setShowDriverDropdown(false), 200)}
-                        placeholder="Select Driver from Master..."
-                        className="h-9 text-sm font-medium text-slate-800 rounded-[8px] border-[#64748b59] focus-visible:ring-brand-primary/20 w-full relative z-10 bg-transparent"
-                        autoComplete="off"
-                      />
+
+                            if (!showDriverDropdown || driverSuggestions.length === 0) return;
+
+                            if (e.key === 'ArrowDown') {
+                              e.preventDefault();
+                              setDriverHighlightIndex(prev => prev < driverSuggestions.length - 1 ? prev + 1 : 0);
+                            } else if (e.key === 'ArrowUp') {
+                              e.preventDefault();
+                              setDriverHighlightIndex(prev => prev > 0 ? prev - 1 : driverSuggestions.length - 1);
+                            } else if (e.key === 'Enter') {
+                              e.preventDefault();
+                              const idx = driverHighlightIndex >= 0 ? driverHighlightIndex : 0;
+                              const selectedDriver = driverSuggestions[idx];
+                              if (selectedDriver) {
+                                setDriverSearch(selectedDriver.label);
+                                setFormData(prev => ({ ...prev, driverName: selectedDriver.value }));
+                                setShowDriverDropdown(false);
+                                advanceToNextField(e.currentTarget);
+                              }
+                            } else if (e.key === 'Escape') {
+                              setShowDriverDropdown(false);
+                            }
+                          }}
+                          onFocus={(e) => { setShowDriverDropdown(true); e.currentTarget.select(); }}
+                          onBlur={() => setTimeout(() => setShowDriverDropdown(false), 120)}
+                          placeholder=""
+                          className="h-10 text-sm xl:text-[15px] font-medium text-slate-800 rounded-[5px] border-slate-300/85 w-full relative z-10 bg-transparent focus:bg-transparent focus-visible:bg-transparent"
+                          autoComplete="off"
+                        />
+                      </div>
                       <Button
                         type="button"
                         tabIndex={-1}
                         onClick={() => setIsDriverModalOpen(true)}
-                        className="h-9 px-2.5 bg-brand-primary/10 hover:bg-brand-primary/20 text-brand-primary rounded-[8px] font-bold text-xs shrink-0 border border-brand-primary/20"
+                        className="h-10 w-10 p-0 bg-slate-50 hover:bg-brand-primary/10 text-brand-primary rounded-[5px] font-bold shrink-0 border border-slate-300/85 hover:border-brand-primary/40 shadow-none"
                         title="Add New Driver"
                       >
-                        <Plus className="w-3.5 h-3.5" />
+                        <Plus className="w-4 h-4" />
                       </Button>
                     </div>
                     <PortalDropdown open={showDriverDropdown && driverSuggestions.length > 0} anchorRef={driverAnchorRef} maxHeight={224}>
@@ -1643,10 +1727,12 @@ export default function AddChallanPage() {
                             setFormData(prev => ({ ...prev, driverName: driver.value }));
                             setShowDriverDropdown(false);
                           }}
-                          className={`px-2.5 py-2 text-[13px] rounded-lg cursor-pointer transition-colors ${
-                            idx === driverHighlightIndex
-                              ? 'bg-brand-primary/[0.08] text-brand-primary font-semibold'
-                              : 'hover:bg-slate-100/80 text-slate-800 font-medium'
+                          className={`px-3 py-1.5 text-[13px] rounded-[3px] cursor-pointer transition-colors ${
+                            formData.driverName === driver.value
+                              ? 'bg-brand-primary/10 text-brand-primary font-semibold'
+                              : idx === driverHighlightIndex
+                              ? 'bg-slate-100 text-slate-900 font-medium'
+                              : 'hover:bg-slate-100 text-slate-800 font-normal'
                           }`}
                         >
                           <span className="truncate">{driver.label}</span>
@@ -1658,57 +1744,61 @@ export default function AddChallanPage() {
 
                 {/* Agent */}
                 <div className="space-y-1">
-                  <Label className="text-xs font-semibold text-slate-800">Agent</Label>
+                  <Label className="booking-field-label font-semibold text-slate-800">Agent</Label>
                   <div className="relative">
-                    <div ref={agentAnchorRef} className="flex gap-1.5 relative">
-                      {formData.agent && agentSuggestions.length > 0 && agentSuggestions[0].value.toLowerCase().startsWith(formData.agent.toLowerCase()) && (
-                        <div className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-sm text-slate-300 select-none font-medium z-0 pl-[1px]">
-                          <span className="opacity-0">{agentSuggestions[0].value.slice(0, formData.agent.length)}</span>
-                          <span>{agentSuggestions[0].value.slice(formData.agent.length)}</span>
-                        </div>
-                      )}
-                      <Input
-                        name="agent"
-                        value={formData.agent}
-                        onChange={handleChange}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Tab' && formData.agent && agentSuggestions.length > 0 && agentSuggestions[0].value.toLowerCase().startsWith(formData.agent.toLowerCase())) {
-                            setFormData(prev => ({ ...prev, agent: agentSuggestions[0].value }));
-                            setShowAgentDropdown(false);
-                            return;
-                          }
-                          if (!showAgentDropdown || agentSuggestions.length === 0) return;
-                          
-                          if (e.key === 'ArrowDown') {
-                            e.preventDefault();
-                            setAgentHighlightIndex(prev => prev < agentSuggestions.length - 1 ? prev + 1 : 0);
-                          } else if (e.key === 'ArrowUp') {
-                            e.preventDefault();
-                            setAgentHighlightIndex(prev => prev > 0 ? prev - 1 : agentSuggestions.length - 1);
-                          } else if (e.key === 'Enter') {
-                            e.preventDefault();
-                            if (agentHighlightIndex >= 0 && agentHighlightIndex < agentSuggestions.length) {
-                              setFormData(prev => ({ ...prev, agent: agentSuggestions[agentHighlightIndex].value }));
+                    <div className="flex gap-1.5">
+                      <div ref={agentAnchorRef} className="relative flex-1 bg-white focus-within:bg-[#F0FDFA] rounded-[5px] transition-colors">
+                        {formData.agent && agentSuggestions.length > 0 && agentSuggestions[0].value.toLowerCase().startsWith(formData.agent.toLowerCase()) && (
+                          <div className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-sm text-slate-300 select-none font-medium z-0 pl-[1px]">
+                            <span className="opacity-0">{agentSuggestions[0].value.slice(0, formData.agent.length)}</span>
+                            <span>{agentSuggestions[0].value.slice(formData.agent.length)}</span>
+                          </div>
+                        )}
+                        <Input
+                          name="agent"
+                          value={formData.agent}
+                          onChange={handleChange}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Tab' && formData.agent && agentSuggestions.length > 0 && agentSuggestions[0].value.toLowerCase().startsWith(formData.agent.toLowerCase())) {
+                              setFormData(prev => ({ ...prev, agent: agentSuggestions[0].value }));
+                              setShowAgentDropdown(false);
+                              return;
+                            }
+                            if (!showAgentDropdown || agentSuggestions.length === 0) return;
+                            
+                            if (e.key === 'ArrowDown') {
+                              e.preventDefault();
+                              setAgentHighlightIndex(prev => prev < agentSuggestions.length - 1 ? prev + 1 : 0);
+                            } else if (e.key === 'ArrowUp') {
+                              e.preventDefault();
+                              setAgentHighlightIndex(prev => prev > 0 ? prev - 1 : agentSuggestions.length - 1);
+                            } else if (e.key === 'Enter') {
+                              e.preventDefault();
+                              const idx = agentHighlightIndex >= 0 ? agentHighlightIndex : 0;
+                              if (agentSuggestions[idx]) {
+                                setFormData(prev => ({ ...prev, agent: agentSuggestions[idx].value }));
+                                setShowAgentDropdown(false);
+                                advanceToNextField(e.currentTarget);
+                              }
+                            } else if (e.key === 'Escape') {
                               setShowAgentDropdown(false);
                             }
-                          } else if (e.key === 'Escape') {
-                            setShowAgentDropdown(false);
-                          }
-                        }}
-                        onFocus={() => setShowAgentDropdown(true)}
-                        onBlur={() => setTimeout(() => setShowAgentDropdown(false), 200)}
-                        placeholder="Search Agent..."
-                        className={`h-9 text-sm font-medium text-slate-800 rounded-[8px] relative z-10 bg-transparent w-full ${errors.agent ? 'border-red-500' : 'border-[#64748b59]'}`}
-                        autoComplete="off"
-                      />
+                          }}
+                          onFocus={(e) => { setShowAgentDropdown(true); e.currentTarget.select(); }}
+                          onBlur={() => setTimeout(() => setShowAgentDropdown(false), 120)}
+                          placeholder=""
+                          className={`h-10 text-sm xl:text-[15px] font-medium text-slate-800 rounded-[5px] relative z-10 bg-transparent focus:bg-transparent focus-visible:bg-transparent w-full ${errors.agent ? 'border-red-500' : 'border-slate-300/85'}`}
+                          autoComplete="off"
+                        />
+                      </div>
                       <Button
                         type="button"
                         tabIndex={-1}
                         onClick={() => setIsAgentModalOpen(true)}
-                        className="h-9 px-2.5 bg-brand-primary/10 hover:bg-brand-primary/20 text-brand-primary rounded-[8px] font-bold text-xs shrink-0 border border-brand-primary/20"
+                        className="h-10 w-10 p-0 bg-slate-50 hover:bg-brand-primary/10 text-brand-primary rounded-[5px] font-bold shrink-0 border border-slate-300/85 hover:border-brand-primary/40 shadow-none"
                         title="Add New Agent"
                       >
-                        <Plus className="w-3.5 h-3.5" />
+                        <Plus className="w-4 h-4" />
                       </Button>
                     </div>
                     {renderError('agent')}
@@ -1722,10 +1812,12 @@ export default function AddChallanPage() {
                             setFormData(prev => ({ ...prev, agent: suggestion.value }));
                             setShowAgentDropdown(false);
                           }}
-                          className={`px-2.5 py-2 text-[13px] rounded-lg cursor-pointer transition-colors ${
-                            index === agentHighlightIndex
-                              ? 'bg-brand-primary/[0.08] text-brand-primary font-semibold'
-                              : 'hover:bg-slate-100/80 text-slate-800 font-medium'
+                          className={`px-3 py-1.5 text-[13px] rounded-[3px] cursor-pointer transition-colors ${
+                            formData.agent === suggestion.value
+                              ? 'bg-brand-primary/10 text-brand-primary font-semibold'
+                              : index === agentHighlightIndex
+                              ? 'bg-slate-100 text-slate-900 font-medium'
+                              : 'hover:bg-slate-100 text-slate-800 font-normal'
                           }`}
                         >
                           <span className="truncate">{suggestion.value}</span>
@@ -1737,17 +1829,18 @@ export default function AddChallanPage() {
               </div>
 
               {/* Row 2: Route (Memo Destination Branch) & Remarks */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 pt-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 pt-2.5">
                 <div className="space-y-1">
-                  <Label className="text-xs font-semibold text-slate-800">Memo Destination Branch</Label>
+                  <Label className="booking-field-label font-semibold text-slate-800">Memo Destination Branch</Label>
                   <div className="relative">
                     <BranchAutocomplete
                       name="memoDestinationBranch"
                       value={formData.memoDestinationBranch}
                       onChange={handleChange as any}
                       options={branchesList}
-                      placeholder="Search Memo Destination..."
+                      placeholder="Select Branch"
                       error={!!errors.memoDestinationBranch}
+                      className="h-10 text-sm xl:text-[15px]"
                     />
                     {renderError('memoDestinationBranch')}
                   </div>
@@ -1755,13 +1848,13 @@ export default function AddChallanPage() {
 
                 {/* Remarks */}
                 <div className="space-y-1 sm:col-span-2">
-                  <Label className="text-xs font-semibold text-slate-800">Remark / Additional Notes</Label>
+                  <Label className="booking-field-label font-semibold text-slate-800">Remark / Additional Notes</Label>
                   <Input 
                     name="remark" 
                     value={formData.remark} 
                     onChange={handleChange as any} 
-                    placeholder="Enter any special instructions or remarks for this Challan..." 
-                    className="h-9 text-sm font-medium text-slate-800 rounded-[8px] border-[#64748b59] focus-visible:ring-brand-primary/20 w-full placeholder:text-slate-300 placeholder:text-xs" 
+                    placeholder="" 
+                    className="h-10 text-sm xl:text-[15px] font-medium text-slate-800 rounded-[5px] border-slate-300/85 w-full" 
                   />
                 </div>
               </div>
@@ -1773,21 +1866,18 @@ export default function AddChallanPage() {
                 type="button" 
                 onClick={handleReset}
                 variant="outline"
-                className="h-9 px-4 rounded-[8px] border border-slate-300 hover:bg-slate-50 text-xs font-semibold text-slate-700 shadow-none transition-colors"
+                className="h-10 px-5 rounded-[5px] border border-slate-300/85 hover:bg-slate-50 text-sm font-semibold text-slate-700 shadow-none transition-colors"
               >
                 Reset
               </Button>
               <Button 
-                type="submit" 
+                id="save-challan-btn"
+                type="button"
+                onClick={submitChallan}
                 disabled={isLoading} 
-                className="h-9 px-5 rounded-[8px] bg-brand-primary hover:bg-brand-primary-dark text-white text-xs font-semibold shadow-none transition-all flex items-center gap-1.5"
+                className="h-10 px-6 rounded-[5px] bg-brand-primary hover:bg-brand-primary-dark text-white text-sm font-semibold shadow-none transition-all flex items-center gap-1.5"
               >
-                {isLoading ? 'Submitting...' : (
-                  <>
-                    Create Challan
-                    <kbd className="hidden sm:inline-block ml-1 px-1.5 py-0.5 text-[10px] font-mono bg-white/20 rounded text-white">↵ Enter</kbd>
-                  </>
-                )}
+                {isLoading ? 'Submitting...' : 'Create Challan'}
               </Button>
             </div>
           </div>

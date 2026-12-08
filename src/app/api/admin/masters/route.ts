@@ -4,6 +4,23 @@ import { authOptions } from '@/lib/auth';
 import connectToDatabase from '@/lib/db';
 import PackagingMaster from '@/models/PackagingMaster';
 import ItemDescriptionMaster from '@/models/ItemDescriptionMaster';
+import { getLogisticQuery } from '@/lib/apiAuth';
+
+function dedupeMasterItems(items: any[]) {
+  const seen = new Map<string, any>();
+  for (const item of items) {
+    const cleanName = item?.name?.trim();
+    if (!cleanName) continue;
+    const key = cleanName.toLowerCase();
+    const existing = seen.get(key);
+    if (!existing) {
+      seen.set(key, { ...item, name: cleanName });
+    } else {
+      existing.usageCount = (existing.usageCount || 0) + (item.usageCount || 0);
+    }
+  }
+  return Array.from(seen.values()).sort((a, b) => (b.usageCount || 0) - (a.usageCount || 0) || a.name.localeCompare(b.name));
+}
 
 // GET: List all masters with search + type filter
 export async function GET(req: Request) {
@@ -14,27 +31,33 @@ export async function GET(req: Request) {
     await connectToDatabase();
 
     const { searchParams } = new URL(req.url);
-    const type = searchParams.get('type') || 'packaging'; // 'packaging' | 'description'
+    const type = searchParams.get('type') || 'packaging'; // 'packaging' | 'description' | 'all'
     const q = searchParams.get('q') || '';
     const suggest = searchParams.get('suggest') === 'true';
 
-    const Model = type === 'packaging' ? PackagingMaster : ItemDescriptionMaster;
-    const query: any = { isActive: true };
+    const tenantQuery = (await getLogisticQuery(req)) || {};
+    const baseQuery: any = { isActive: true, ...tenantQuery };
 
-    if ((session.user as any).role === 'logistic') {
-      query.logisticId = (session.user as any).id;
-    } else if ((session.user as any).logisticId) {
-      query.logisticId = (session.user as any).logisticId;
+    if (q) baseQuery.name = { $regex: q, $options: 'i' };
+
+    if (type === 'all') {
+      const [packaging, description] = await Promise.all([
+        PackagingMaster.find(baseQuery).select('name usageCount').sort({ usageCount: -1, name: 1 }).limit(300).lean(),
+        ItemDescriptionMaster.find(baseQuery).select('name usageCount').sort({ usageCount: -1, name: 1 }).limit(300).lean(),
+      ]);
+      return NextResponse.json({
+        packaging: dedupeMasterItems(packaging),
+        description: dedupeMasterItems(description),
+      });
     }
 
-    if (q) query.name = { $regex: q, $options: 'i' };
-
-    const items = await Model.find(query)
+    const Model = type === 'packaging' ? PackagingMaster : ItemDescriptionMaster;
+    const items = await Model.find(baseQuery)
       .sort({ usageCount: -1, name: 1 })
-      .limit(suggest ? 15 : 200)
+      .limit(suggest ? 25 : 250)
       .lean();
 
-    return NextResponse.json(items);
+    return NextResponse.json(suggest ? dedupeMasterItems(items).slice(0, 15) : items);
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: 500 });
   }
@@ -51,7 +74,9 @@ export async function POST(req: Request) {
     const body = await req.json();
 
     let logisticId;
-    if ((session.user as any).role === 'logistic') {
+    if ((session.user as any).role === 'superadmin' && body.logisticId) {
+      logisticId = body.logisticId;
+    } else if ((session.user as any).role === 'logistic') {
       logisticId = (session.user as any).id;
     } else if ((session.user as any).logisticId) {
       logisticId = (session.user as any).logisticId;

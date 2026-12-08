@@ -9,6 +9,7 @@ interface PortalDropdownProps {
   anchorRef: React.RefObject<HTMLElement | null> | { current: HTMLElement | null };
   className?: string;
   maxHeight?: number;
+  minWidth?: number;
   children: React.ReactNode;
 }
 
@@ -21,6 +22,7 @@ export function PortalDropdown({
   anchorRef,
   className,
   maxHeight = 260,
+  minWidth,
   children,
 }: PortalDropdownProps) {
   const [coords, setCoords] = useState<{
@@ -37,13 +39,18 @@ export function PortalDropdown({
     const spaceBelow = window.innerHeight - rect.bottom - 8;
     const spaceAbove = rect.top - 8;
     const openUp = spaceBelow < Math.min(maxHeight, 200) && spaceAbove > spaceBelow;
+    const width = Math.min(Math.max(rect.width, minWidth || 0), window.innerWidth - 16);
+    let left = rect.left;
+    if (left + width > window.innerWidth - 8) {
+      left = Math.max(8, window.innerWidth - width - 8);
+    }
 
     setCoords({
-      left: rect.left,
-      width: rect.width,
+      left,
+      width,
       ...(openUp
-        ? { bottom: window.innerHeight - rect.top + 6 }
-        : { top: rect.bottom + 6 }),
+        ? { bottom: window.innerHeight - rect.top + 1 }
+        : { top: rect.bottom + 1 }),
     });
   };
 
@@ -71,6 +78,7 @@ export function PortalDropdown({
   return createPortal(
     <div
       data-portal-dropdown="true"
+      onMouseDown={(e) => e.preventDefault()}
       style={{
         position: 'fixed',
         left: coords.left,
@@ -80,7 +88,7 @@ export function PortalDropdown({
         maxHeight,
       }}
       className={cn(
-        'z-[9999] font-inter bg-white rounded-xl border border-brand-primary/35 p-1 shadow-[0_10px_30px_-5px_rgba(15,23,42,0.12),0_4px_10px_-3px_rgba(15,23,42,0.05)] overflow-y-auto space-y-0.5',
+        'z-[9999] font-inter bg-white rounded-[4px] border border-slate-300 py-1 shadow-sm overflow-y-auto',
         className
       )}
     >

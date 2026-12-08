@@ -559,8 +559,8 @@ export default async function AdminDashboard() {
         </div>
       </div>
 
-      {/* 6 High-Performance Operational KPI Cards (Premium SaaS Minimal & Eye-Friendly Design) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3.5">
+      {/* 5 High-Performance Operational KPI Cards (Premium SaaS Minimal & Eye-Friendly Design) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3.5">
         
         {/* Card 1: TODAY BOOKINGS -> Navigates to Bookings List */}
         <Link 
@@ -646,34 +646,6 @@ export default async function AdminDashboard() {
           </div>
         </Link>
 
-        {/* Card 4: TODAY PACKAGES -> Navigates to Booking Summary Report (Weight & Packages breakdown) */}
-        <Link 
-          href={isBranchUser ? "/reports/booking-summary" : "/admin/reports/booking-summary"}
-          className="relative overflow-hidden rounded-2xl p-4 bg-white border border-slate-200/80 shadow-[0_1px_3px_rgba(15,23,42,0.03),0_4px_12px_rgba(15,23,42,0.02)] hover:shadow-[0_10px_25px_-5px_rgba(15,23,42,0.06),0_4px_10px_-4px_rgba(15,23,42,0.03)] hover:border-blue-300/80 hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between min-h-[144px] group cursor-pointer"
-          title="Click to view Packages & Weight Summary Report"
-        >
-          <div className="absolute -top-10 -right-10 w-24 h-24 rounded-full bg-blue-500/5 blur-xl pointer-events-none group-hover:scale-125 transition-transform duration-500" />
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-slate-500 group-hover:text-blue-600 transition-colors flex items-center gap-1">
-              Today Packages
-              <ArrowUpRight className="w-3.5 h-3.5 opacity-0 -translate-x-0.5 translate-y-0.5 group-hover:opacity-100 group-hover:translate-x-0 group-hover:translate-y-0 transition-all text-blue-500" />
-            </span>
-            <div className="w-8.5 h-8.5 rounded-xl bg-blue-50/80 text-blue-600 ring-1 ring-blue-500/10 flex items-center justify-center group-hover:scale-105 group-hover:bg-blue-100/70 transition-all duration-200">
-              <Boxes className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="my-1.5">
-            <div className="text-2xl sm:text-[28px] font-semibold text-slate-900 tracking-tight leading-none">{todayPackages}</div>
-          </div>
-          <div className="pt-2.5 border-t border-slate-100/80 flex items-center justify-between text-xs">
-            <span className="text-slate-500 font-normal truncate">Weight: <strong className="font-semibold text-slate-700">{todayWeight > 0 ? `${todayWeight.toLocaleString('en-IN', { maximumFractionDigits: 1 })} kg` : '0 kg'}</strong></span>
-            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-medium bg-blue-50 text-blue-700">
-              <Scale className="w-2.5 h-2.5 text-blue-600" />
-              Measured
-            </span>
-          </div>
-        </Link>
-
         {/* Card 5: PENDING DELIVERIES -> Navigates to Delivery Entry List */}
         <Link 
           href={isBranchUser ? "/delivery/delivery-entry" : "/admin/delivery/delivery-entry"}
@@ -695,9 +667,9 @@ export default async function AdminDashboard() {
               {pendingDeliveriesCount}
             </div>
           </div>
-          <div className="pt-2.5 border-t border-slate-100/80 flex items-center justify-between text-xs">
-            <span className="text-slate-500 font-normal">Status: <strong className="font-semibold text-slate-700">{pendingDeliveriesCount > 0 ? 'Requires action' : 'All clear'}</strong></span>
-            <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-medium ${
+          <div className="pt-2.5 border-t border-slate-100/80 flex items-center justify-between gap-2 text-xs">
+            <span className="text-slate-500 font-normal truncate">Status: <strong className="font-semibold text-slate-700">{pendingDeliveriesCount > 0 ? 'Pending' : 'All clear'}</strong></span>
+            <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-medium shrink-0 ${
               pendingDeliveriesCount > 0
                 ? 'bg-rose-50 text-rose-700'
                 : 'bg-emerald-50 text-emerald-700'
@@ -746,9 +718,9 @@ export default async function AdminDashboard() {
                 {formatCompactCurrency(branchCashInHand)}
               </div>
             </div>
-            <div className="pt-2.5 border-t border-slate-100/80 flex items-center justify-between text-xs">
-              <span className="text-slate-500 font-normal">Day-Book: <strong className={`font-semibold ${branchCashInHand < 0 ? 'text-rose-600' : 'text-slate-700'}`}>{branchCashInHand < 0 ? 'Deficit' : 'Balanced'}</strong></span>
-              <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-medium ${
+            <div className="pt-2.5 border-t border-slate-100/80 flex items-center justify-between gap-2 text-xs">
+              <span className="text-slate-500 font-normal truncate">Day-Book: <strong className={`font-semibold ${branchCashInHand < 0 ? 'text-rose-600' : 'text-slate-700'}`}>{branchCashInHand < 0 ? 'Deficit' : 'Balanced'}</strong></span>
+              <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-medium shrink-0 ${
                 branchCashInHand < 0
                   ? 'bg-rose-50 text-rose-700'
                   : 'bg-emerald-50 text-emerald-700'

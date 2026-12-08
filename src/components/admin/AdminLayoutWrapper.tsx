@@ -145,7 +145,7 @@ export function AdminLayoutWrapper({
       <GlobalAnnouncementBar />
 
       {/* Main Content wrapper */}
-      <div className="flex flex-col min-h-screen print:min-h-0 print:block lg:ml-64 transition-all duration-300 print:ml-0 min-w-0 w-full lg:w-auto pt-0">
+      <div className="flex flex-col min-h-screen print:min-h-0 print:block lg:ml-56 transition-all duration-300 print:ml-0 min-w-0 w-full lg:w-auto pt-0">
         {!hideTopbar && (
           <AdminTopbar 
             user={user} 

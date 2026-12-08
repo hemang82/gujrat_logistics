@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -12,10 +12,11 @@ import { invalidateLiveCache } from '@/lib/liveCache';
 import { ThemeSelect } from '@/components/ui/theme-select';
 import { SearchSelect } from '@/components/ui/search-select';
 import { DatePicker } from '@/components/ui/date-picker';
-import { ArrowLeft, Plus, Trash2, X, Loader2, Truck, User, Building2 } from 'lucide-react';
+import { ArrowLeft, Plus, Trash2, X, Loader2, Truck, User, Building2, ShieldCheck } from 'lucide-react';
 import { useUserStore } from '@/store/useUserStore';
 import { BranchAutocomplete } from '@/components/ui/branch-autocomplete';
 import { PortalDropdown } from '@/components/ui/portal-dropdown';
+import { advanceToNextField, formatBranchOptions } from '@/lib/form-nav';
 import { AGENT_TYPES } from '@/config/constants';
 
 export default function AddCrossingPage() {
@@ -25,8 +26,10 @@ export default function AddCrossingPage() {
 
   const [isLoading, setIsLoading] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [logisticCompanies, setLogisticCompanies] = useState<any[]>([]);
+  const [selectedLogisticId, setSelectedLogisticId] = useState<string>('');
 
-  const canAdd = user?.role !== 'superadmin' && user?.role !== 'logistic' && user?.permissions?.challans?.canAdd !== false;
+  const canAdd = user?.role === 'superadmin' || user?.role === 'logistic' || user?.permissions?.challans?.canAdd !== false;
 
   useEffect(() => {
     if (user && !canAdd) {

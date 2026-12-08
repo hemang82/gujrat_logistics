@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { toast } from 'sonner';
 import Link from 'next/link';
@@ -14,6 +14,7 @@ import { DatePicker } from '@/components/ui/date-picker';
 import { ThemeSelect } from '@/components/ui/theme-select';
 import { useUserStore } from '@/store/useUserStore';
 import { PortalDropdown } from '@/components/ui/portal-dropdown';
+import { advanceToNextField } from '@/lib/form-nav';
 
 export default function LorryHireEditForm() {
   const router = useRouter();
@@ -615,8 +616,7 @@ export default function LorryHireEditForm() {
     return total - advance - comm + hamaliAmt;
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const submitLorryHire = useCallback(async () => {
     const newErrors: Record<string, string> = {};
 
     if (!formData.fromBranch) newErrors.fromBranch = 'Please select From Branch from the dropdown list';
@@ -670,7 +670,21 @@ export default function LorryHireEditForm() {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [formData, selectedChallans, id, router]);
+
+  // Ctrl + S to quick-save Lorry Hire
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        if (!isLoading) {
+          submitLorryHire();
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [submitLorryHire, isLoading]);
 
   const renderError = (field: string) => {
     if (errors[field]) {
@@ -683,7 +697,7 @@ export default function LorryHireEditForm() {
     <div className="w-full pb-2">
       <form
         id="edit-lorry-hire-form"
-        onSubmit={handleSubmit}
+        onSubmit={(e) => e.preventDefault()}
         onKeyDown={(e) => {
           if (e.key === 'Enter') {
             const target = e.target as HTMLElement;

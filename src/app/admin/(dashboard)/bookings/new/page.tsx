@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useRef, useCallback, Suspense } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -16,6 +16,8 @@ import { getWhatsAppShareLink } from '@/lib/whatsappShare';
 import { useUserStore } from '@/store/useUserStore';
 import { SearchSelect } from '@/components/ui/search-select';
 import { BranchAutocomplete } from '@/components/ui/branch-autocomplete';
+import { advanceToNextField, formatBranchOptions } from '@/lib/form-nav';
+import { useBookingDropdownPreload } from '@/hooks/useBookingDropdownPreload';
 
 function NewBookingForm() {
   const router = useRouter();
@@ -192,10 +194,7 @@ function NewBookingForm() {
       const res = await fetch(url);
       const data = await res.json();
       if (data && data.branches && data.branches.length > 0) {
-        const list = data.branches.map((b: any) => ({
-          value: b._id,
-          label: b.name
-        }));
+        const list = formatBranchOptions(data.branches);
         setBranchesList(list);
         if (selectBranchId) {
           setFormData(prev => ({ ...prev, destinationBranch: selectBranchId }));
@@ -342,7 +341,8 @@ function NewBookingForm() {
       .catch(err => console.error('Error fetching branches:', err));
   }, []);
 
-  // Autocomplete suggestion states
+  // Autocomplete suggestion states (preloaded on page load for 0ms filtering)
+  const { mergeRemoteParties, getPartyMatches, getMasterMatches } = useBookingDropdownPreload(selectedLogisticId);
   const [consignorSuggestions, setConsignorSuggestions] = useState<any[]>([]);
   const [consigneeSuggestions, setConsigneeSuggestions] = useState<any[]>([]);
   const [showConsignorDropdown, setShowConsignorDropdown] = useState(false);
@@ -737,15 +737,21 @@ function NewBookingForm() {
       .then(res => res.json())
       .then(data => {
         if (data && data.branches && data.branches.length > 0) {
-          const list = data.branches.map((b: any) => ({
-            value: b._id,
-            label: b.name
-          }));
-          setBranchesList(list);
+          setBranchesList(formatBranchOptions(data.branches));
         }
       })
       .catch(err => console.error('Error fetching branches:', err));
   }, [selectedLogisticId]);
+
+  const destinationBranchOptions = useMemo(
+    () => branchesList.filter(b => b.value !== formData.branch && b.value !== (user as any)?.branch),
+    [branchesList, formData.branch, (user as any)?.branch]
+  );
+
+  const logisticCompanyOptions = useMemo(
+    () => logistics.map(log => ({ value: log._id, label: log.name })),
+    [logistics]
+  );
 
   useEffect(() => {
     if (!isManual && formData.branch) {
@@ -865,64 +871,63 @@ function NewBookingForm() {
     { packages: '', packaging: '', description: '', weight: '', nw: 'N', rate: '', amount: '' }
   ]);
 
-  // Consignor suggestions autocomplete
+  // Consignor suggestions autocomplete (0ms local preload filter + background fallback for >250 parties)
   useEffect(() => {
-    if (!formData.consignorName || formData.consignorName.length < 2) {
-      setConsignorSuggestions([]);
-      return;
-    }
+    const { matches, highlightIdx } = getPartyMatches(formData.consignorName);
+    setConsignorSuggestions(matches);
+    setConsignorHighlightIndex(highlightIdx);
 
-    const delayDebounceFn = setTimeout(async () => {
+    const q = formData.consignorName.trim();
+    if (q.length < 2) return;
+
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
       try {
-        const url = selectedLogisticId 
-          ? `/api/admin/bookings/suggest-customers?q=${encodeURIComponent(formData.consignorName)}&logisticId=${selectedLogisticId}`
-          : `/api/admin/bookings/suggest-customers?q=${encodeURIComponent(formData.consignorName)}`;
-        const res = await fetch(url);
+        const url = selectedLogisticId
+          ? `/api/admin/bookings/suggest-customers?q=${encodeURIComponent(q)}&logisticId=${selectedLogisticId}`
+          : `/api/admin/bookings/suggest-customers?q=${encodeURIComponent(q)}`;
+        const res = await fetch(url, { signal: controller.signal });
         if (res.ok) {
           const data = await res.json();
-          setConsignorSuggestions(data);
+          mergeRemoteParties(data);
         }
-      } catch (err) {
-        console.error('Error fetching consignor suggestions', err);
-      }
-    }, 200);
+      } catch { /* abort or ignore */ }
+    }, 150);
 
-    return () => clearTimeout(delayDebounceFn);
-  }, [formData.consignorName]);
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, [formData.consignorName, selectedLogisticId, getPartyMatches, mergeRemoteParties]);
 
-  // Consignee suggestions autocomplete
+  // Consignee suggestions autocomplete (0ms local preload filter + background fallback for >250 parties)
   useEffect(() => {
-    if (!formData.consigneeName || formData.consigneeName.length < 2) {
-      setConsigneeSuggestions([]);
-      return;
-    }
+    const { matches, highlightIdx } = getPartyMatches(formData.consigneeName);
+    setConsigneeSuggestions(matches);
+    setConsigneeHighlightIndex(highlightIdx);
 
-    const delayDebounceFn = setTimeout(async () => {
+    const q = formData.consigneeName.trim();
+    if (q.length < 2) return;
+
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
       try {
-        const url = selectedLogisticId 
-          ? `/api/admin/bookings/suggest-customers?q=${encodeURIComponent(formData.consigneeName)}&logisticId=${selectedLogisticId}`
-          : `/api/admin/bookings/suggest-customers?q=${encodeURIComponent(formData.consigneeName)}`;
-        const res = await fetch(url);
+        const url = selectedLogisticId
+          ? `/api/admin/bookings/suggest-customers?q=${encodeURIComponent(q)}&logisticId=${selectedLogisticId}`
+          : `/api/admin/bookings/suggest-customers?q=${encodeURIComponent(q)}`;
+        const res = await fetch(url, { signal: controller.signal });
         if (res.ok) {
           const data = await res.json();
-          setConsigneeSuggestions(data);
+          mergeRemoteParties(data);
         }
-      } catch (err) {
-        console.error('Error fetching consignee suggestions', err);
-      }
-    }, 200);
+      } catch { /* abort or ignore */ }
+    }, 150);
 
-    return () => clearTimeout(delayDebounceFn);
-  }, [formData.consigneeName]);
-
-  // Reset highlight index when suggestions list changes
-  useEffect(() => {
-    setConsignorHighlightIndex(-1);
-  }, [consignorSuggestions]);
-
-  useEffect(() => {
-    setConsigneeHighlightIndex(-1);
-  }, [consigneeSuggestions]);
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, [formData.consigneeName, selectedLogisticId, getPartyMatches, mergeRemoteParties]);
 
   const handleConsignorKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     // Tab key autocomplete selection
@@ -960,8 +965,10 @@ function NewBookingForm() {
         prev > 0 ? prev - 1 : consignorSuggestions.length - 1
       );
     } else if (e.key === 'Enter') {
+      e.preventDefault();
+      e.stopPropagation();
+      const targetEl = e.currentTarget;
       if (consignorHighlightIndex >= 0 && consignorHighlightIndex < consignorSuggestions.length) {
-        e.preventDefault();
         const selected = consignorSuggestions[consignorHighlightIndex];
         setFormData(prev => ({
           ...prev,
@@ -969,9 +976,10 @@ function NewBookingForm() {
           consignorGst: selected.gst,
           consignorPhone: selected.phone
         }));
-        setShowConsignorDropdown(false);
-        setConsignorHighlightIndex(-1);
       }
+      setShowConsignorDropdown(false);
+      setConsignorHighlightIndex(-1);
+      setTimeout(() => advanceToNextField(targetEl), 0);
     } else if (e.key === 'Escape') {
       setShowConsignorDropdown(false);
       setConsignorHighlightIndex(-1);
@@ -1014,8 +1022,10 @@ function NewBookingForm() {
         prev > 0 ? prev - 1 : consigneeSuggestions.length - 1
       );
     } else if (e.key === 'Enter') {
+      e.preventDefault();
+      e.stopPropagation();
+      const targetEl = e.currentTarget;
       if (consigneeHighlightIndex >= 0 && consigneeHighlightIndex < consigneeSuggestions.length) {
-        e.preventDefault();
         const selected = consigneeSuggestions[consigneeHighlightIndex];
         setFormData(prev => ({
           ...prev,
@@ -1023,9 +1033,10 @@ function NewBookingForm() {
           consigneeGst: selected.gst,
           consigneePhone: selected.phone
         }));
-        setShowConsigneeDropdown(false);
-        setConsigneeHighlightIndex(-1);
       }
+      setShowConsigneeDropdown(false);
+      setConsigneeHighlightIndex(-1);
+      setTimeout(() => advanceToNextField(targetEl), 0);
     } else if (e.key === 'Escape') {
       setShowConsigneeDropdown(false);
       setConsigneeHighlightIndex(-1);
@@ -1057,6 +1068,12 @@ function NewBookingForm() {
 
     setFormData(prev => ({ ...prev, [name]: value }));
 
+    if (name === 'consignorName') {
+      setShowConsignorDropdown(true);
+    } else if (name === 'consigneeName') {
+      setShowConsigneeDropdown(true);
+    }
+
     if (errors[name]) {
       const newErrors = { ...errors };
       delete newErrors[name];
@@ -1064,28 +1081,17 @@ function NewBookingForm() {
     }
   };
 
-  // Reset highlight index when suggestions change
-  useEffect(() => {
-    setPackagingHighlightIndex(-1);
-  }, [packagingSuggestions]);
-
-  useEffect(() => {
-    setDescriptionHighlightIndex(-1);
-  }, [descriptionSuggestions]);
-
-  // Fetch suggestions from masters API
-  const fetchMasterSuggestions = useCallback(async (type: 'packaging' | 'description', query: string = '') => {
-    try {
-      const qParam = query && query.trim() ? `&q=${encodeURIComponent(query.trim())}` : '';
-      const res = await fetch(`/api/admin/masters?type=${type}&suggest=true${qParam}`);
-      if (res.ok) {
-        const data = await res.json();
-        const names = data.map((d: any) => d.name);
-        if (type === 'packaging') setPackagingSuggestions(names);
-        else setDescriptionSuggestions(names);
-      }
-    } catch { /* ignore */ }
-  }, []);
+  // Instant 0ms local master filtering from preloaded lists
+  const fetchMasterSuggestions = useCallback((type: 'packaging' | 'description', query: string = '') => {
+    const { matches, highlightIdx } = getMasterMatches(type, query);
+    if (type === 'packaging') {
+      setPackagingSuggestions(matches);
+      setPackagingHighlightIndex(highlightIdx);
+    } else {
+      setDescriptionSuggestions(matches);
+      setDescriptionHighlightIndex(highlightIdx);
+    }
+  }, [getMasterMatches]);
 
   // Auto-save new masters entries after successful booking
   const autoSaveMasters = useCallback(async (bookingItems: typeof items) => {
@@ -1101,10 +1107,13 @@ function NewBookingForm() {
       await fetch('/api/admin/masters', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ items: payloads })
+        body: JSON.stringify({
+          items: payloads,
+          ...(user?.role === 'superadmin' && selectedLogisticId ? { logisticId: selectedLogisticId } : {})
+        })
       });
     } catch { /* ignore */ }
-  }, []);
+  }, [user?.role, selectedLogisticId]);
 
   const handleItemChange = (index: number, field: string, value: string) => {
     const newItems = [...items];
@@ -1201,8 +1210,14 @@ function NewBookingForm() {
     } else if (e.key === 'Enter') {
       e.preventDefault();
       e.stopPropagation();
-      const targetIdx = packagingHighlightIndex >= 0 && packagingHighlightIndex < packagingSuggestions.length ? packagingHighlightIndex : 0;
-      selectPackagingSuggestion(index, packagingSuggestions[targetIdx]);
+      const targetEl = e.currentTarget;
+      if (packagingHighlightIndex >= 0 && packagingHighlightIndex < packagingSuggestions.length) {
+        selectPackagingSuggestion(index, packagingSuggestions[packagingHighlightIndex]);
+      } else {
+        setActivePackagingIndex(null);
+        setPackagingHighlightIndex(-1);
+      }
+      setTimeout(() => advanceToNextField(targetEl), 0);
     } else if (e.key === 'Escape') {
       setActivePackagingIndex(null);
       setPackagingHighlightIndex(-1);
@@ -1232,8 +1247,14 @@ function NewBookingForm() {
     } else if (e.key === 'Enter') {
       e.preventDefault();
       e.stopPropagation();
-      const targetIdx = descriptionHighlightIndex >= 0 && descriptionHighlightIndex < descriptionSuggestions.length ? descriptionHighlightIndex : 0;
-      selectDescriptionSuggestion(index, descriptionSuggestions[targetIdx]);
+      const targetEl = e.currentTarget;
+      if (descriptionHighlightIndex >= 0 && descriptionHighlightIndex < descriptionSuggestions.length) {
+        selectDescriptionSuggestion(index, descriptionSuggestions[descriptionHighlightIndex]);
+      } else {
+        setActiveDescriptionIndex(null);
+        setDescriptionHighlightIndex(-1);
+      }
+      setTimeout(() => advanceToNextField(targetEl), 0);
     } else if (e.key === 'Escape') {
       setActiveDescriptionIndex(null);
       setDescriptionHighlightIndex(-1);
@@ -1349,8 +1370,12 @@ function NewBookingForm() {
     return true;
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const submitBooking = async (actionOverride?: 'save' | 'print') => {
+    const actionToPerform = actionOverride || submitActionRef.current || submitAction;
+    if (actionOverride) {
+      submitActionRef.current = actionOverride;
+      setSubmitAction(actionOverride);
+    }
     if (!validateForm()) return;
 
     setIsLoading(true);
@@ -1430,7 +1455,6 @@ function NewBookingForm() {
         await autoSaveMasters(items);
 
         router.refresh();
-        const actionToPerform = submitActionRef.current || submitAction;
         if (actionToPerform === 'print') {
           router.push(`/admin/bookings/${bookingId}/print?print=true`);
         } else {
@@ -1498,15 +1522,20 @@ function NewBookingForm() {
     <div className="w-full pb-2">
       <form
         id="booking-form"
-        onSubmit={handleSubmit}
+        onSubmit={(e) => e.preventDefault()}
         onKeyDown={(e) => {
           if (e.key === 'Enter') {
             const target = e.target as HTMLElement;
-            // If Enter on E-Way bill input or fetch button, trigger fetch
+            // If Enter on E-Way bill input or fetch button, advance if blank or trigger fetch if value present
             if (target && (target.getAttribute('name') === 'ewayBillNo' || target.id === 'fetch-ewb-btn' || target.closest('#fetch-ewb-btn'))) {
               e.preventDefault();
               e.stopPropagation();
-              handleFetchEwayBill();
+              const inputVal = (target as HTMLInputElement).value ?? formData.ewayBillNo ?? '';
+              if (!inputVal.trim() && target.tagName === 'INPUT') {
+                advanceToNextField(target);
+              } else {
+                handleFetchEwayBill();
+              }
               return;
             }
             // If focus is directly on the submit buttons, allow normal submit; otherwise move focus to next input (ERP Enter navigation)
@@ -1516,19 +1545,7 @@ function NewBookingForm() {
                 // Only advance if no autocomplete portal dropdown is currently open
                 const openPortal = document.querySelector('[data-portal-dropdown="true"]');
                 if (!openPortal) {
-                  const form = e.currentTarget;
-                  const focusables = Array.from(
-                    form.querySelectorAll<HTMLElement>(
-                      'input:not([disabled]):not([type="hidden"]):not([tabindex="-1"]), select:not([disabled]), textarea:not([disabled])'
-                    )
-                  ).filter((el) => el.offsetParent !== null);
-                  const idx = focusables.indexOf(target);
-                  if (idx >= 0 && idx < focusables.length - 1) {
-                    focusables[idx + 1].focus();
-                    if (focusables[idx + 1] instanceof HTMLInputElement) {
-                      (focusables[idx + 1] as HTMLInputElement).select();
-                    }
-                  }
+                  advanceToNextField(target);
                 }
               }
             }
@@ -1540,19 +1557,23 @@ function NewBookingForm() {
       
         {/* Superadmin Logistic Selection */}
         {user?.role === 'superadmin' && (
-          <Card className="border border-blue-200 shadow-sm rounded-xl overflow-visible mb-4 bg-blue-50/50">
-            <CardHeader className="border-b border-blue-100 py-2 px-3.5">
-              <CardTitle className="text-xs font-bold text-blue-800 flex items-center gap-2">
+          <Card className="border border-blue-200/80 shadow-none rounded-xl overflow-visible mb-2.5 bg-blue-50/30">
+            <CardHeader className="border-b border-blue-100/80 py-1.5 px-3.5">
+              <CardTitle className="text-xs font-semibold text-blue-700 flex items-center gap-2">
                 <ShieldCheck className="w-4 h-4" />
                 Super Admin: Select Logistic Company
               </CardTitle>
             </CardHeader>
-            <CardContent className="p-3">
+            <CardContent className="p-2.5">
               <div className="max-w-md">
-                <Label className="text-xs font-semibold text-slate-700 mb-1.5 block">Logistic Company <span className="text-red-500">*</span></Label>
-                <select 
-                  className={`flex h-9 w-full items-center justify-between rounded-lg border bg-white px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary ${errors.selectedLogisticId ? 'border-red-500' : 'border-slate-400'}`}
+                <Label className="booking-field-label font-semibold text-slate-800 mb-1 block">Logistic Company <span className="text-red-500">*</span></Label>
+                <ThemeSelect
+                  name="selectedLogisticId"
                   value={selectedLogisticId}
+                  options={logisticCompanyOptions}
+                  placeholder="Select a company to create LR for"
+                  error={!!errors.selectedLogisticId}
+                  className="h-10 text-sm xl:text-[15px]"
                   onChange={(e) => {
                     setSelectedLogisticId(e.target.value);
                     setFormData(prev => ({ ...prev, bookingBranch: '', destinationBranch: '' }));
@@ -1562,13 +1583,7 @@ function NewBookingForm() {
                       return newErrors;
                     });
                   }}
-                  required
-                >
-                  <option value="" disabled>Select a company to create LR for</option>
-                  {logistics.map(log => (
-                    <option key={log._id} value={log._id}>{log.name}</option>
-                  ))}
-                </select>
+                />
                 {errors.selectedLogisticId && (
                   <p className="text-xs text-red-500 mt-1">{errors.selectedLogisticId}</p>
                 )}
@@ -1578,77 +1593,88 @@ function NewBookingForm() {
         )}
 
         {/* Unified Single Sheet Card Container */}
-        <div className="bg-white border border-slate-300/90 shadow-none rounded-xl relative z-10 !overflow-visible">
-          <div className="flex items-center justify-between px-4 py-2 border-b border-slate-200 bg-white rounded-t-xl">
+        <div className="bg-white border border-slate-200/90 shadow-none rounded-xl relative z-10 !overflow-visible">
+          <div className="flex flex-wrap items-center justify-between px-4 py-1.5 border-b border-slate-100 bg-white rounded-t-xl gap-2">
             <div className="flex items-center gap-3">
-              <Button type="button" onClick={() => router.back()} variant="outline" className="h-8 w-8 p-0 rounded-lg shrink-0 text-slate-600 hover:text-brand-primary hover:bg-brand-primary/10 transition-colors border border-slate-200 shadow-none" title="Go Back">
+              <Button type="button" onClick={() => router.back()} variant="outline" className="h-8 w-8 p-0 rounded-lg shrink-0 text-slate-500 hover:text-brand-primary hover:bg-brand-primary/10 transition-colors border border-slate-200 shadow-none" title="Go Back">
                 <ArrowLeft className="w-4 h-4" />
               </Button>
               <div>
                 <h1 className="text-sm sm:text-base font-semibold text-slate-800 leading-tight">{isManual ? 'Add Manual Booking' : 'Add New Booking'}</h1>
-                <p className="text-[11px] text-slate-500 leading-tight mt-0.5">{isManual ? 'Create handwritten lorry receipt (bilty)' : 'Generate auto lorry receipt (bilty)'}</p>
               </div>
             </div>
+            <div className="hidden sm:flex items-center gap-2 text-[11px] text-slate-400 font-medium">
+              <span className="px-1.5 py-0.5 rounded bg-slate-50 border border-slate-200/80 text-slate-500 font-mono">
+                Enter
+              </span>
+              <span>Next Field</span>
+              <span className="text-slate-300">•</span>
+              <span className="px-1.5 py-0.5 rounded bg-slate-50 border border-slate-200/80 text-slate-500 font-mono">
+                Ctrl + S
+              </span>
+              <span>Save &amp; Print</span>
+            </div>
           </div>
-          <div className="px-4 py-2.5 space-y-2.5">
+          <div className="px-4 py-2 space-y-2">
           {/* Section 1: Booking & Route Details */}
           <div className="relative z-40 focus-within:z-50 !overflow-visible">
-            <div className="flex items-center gap-2 pb-1 mb-1.5 border-b border-slate-100">
-              <span className="w-1 h-2.5 bg-brand-primary/70 rounded-full inline-block"></span>
+            <div className="flex items-center gap-1.5 pb-0.5 mb-1.5 border-b border-slate-100/80">
+              <span className="w-1 h-2.5 bg-brand-primary/40 rounded-full inline-block"></span>
               <span className="booking-section-title font-semibold text-slate-400 uppercase tracking-[0.08em]">
                 1. Booking & Route Details
               </span>
             </div>
-          <div className="space-y-2.5">
+          <div className="space-y-2">
             {isManual ? (
               /* Manual Mode (Row 1 & Row 2) */
               <>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-                  <div className="space-y-1 relative  sm:max-w-[95%]">
-                    <Label className="text-xs font-semibold text-slate-800">LR No <span className="text-red-500">*</span></Label>
-                    <Input name="grNo" value={formData.grNo} onChange={handleChange} placeholder="Please enter LR No" className={`h-9 rounded-[8px] text-sm font-medium text-slate-800 uppercase ${errors.grNo ? 'border-red-500' : 'border-slate-400'}`} />
+                  <div className="space-y-1 relative ">
+                    <Label className="booking-field-label font-semibold text-slate-800">LR No <span className="text-red-500">*</span></Label>
+                    <Input name="grNo" value={formData.grNo} onChange={handleChange} placeholder="Please enter LR No" className={`h-10 rounded-[5px] text-sm xl:text-[15px] font-semibold text-slate-800 uppercase ${errors.grNo ? 'border-red-500' : 'border-slate-300/85'}`} />
                     {renderError('grNo')}
                   </div>
-                  <div className="space-y-1 relative sm:max-w-[95%]">
-                    <Label className="text-xs font-semibold text-slate-800">Branch <span className="text-red-500">*</span></Label>
+                  <div className="space-y-1 relative">
+                    <Label className="booking-field-label font-semibold text-slate-800">Branch <span className="text-red-500">*</span></Label>
                     {user?.role === 'branch' ? (
                       <Input name="branch" value={(() => {
                         const b = branches.find(b => b._id === formData.branch);
                         return b ? `${b.name} (${b.code})` : formData.branch;
-                      })()} readOnly className="h-9 rounded-[8px] border border-slate-400 bg-gray-50 text-gray-500 cursor-not-allowed text-sm font-medium" />
+                      })()} readOnly className="h-10 rounded-[5px] border border-slate-200 bg-slate-100 text-slate-600 cursor-not-allowed text-sm xl:text-[15px] font-medium" />
                     ) : (
                       <BranchAutocomplete
                         name="branch"
                         value={formData.branch}
                         onChange={handleChange as any}
                         options={branchesList}
-                        placeholder="Search or type Branch..."
+                        placeholder="Select Branch"
                         error={!formData.branch && !!errors.branch}
+                        className="h-10 text-sm xl:text-[15px]"
                       />
                     )}
                     {renderError('branch')}
                   </div>
-                  <div className="space-y-1 flex flex-col justify-start sm:max-w-[95%]">
-                    <Label className="text-xs font-semibold text-slate-800 mb-0.5">Booking Date <span className="text-red-500">*</span></Label>
+                  <div className="space-y-1 flex flex-col justify-start">
+                    <Label className="booking-field-label font-semibold text-slate-800 mb-0.5">Booking Date <span className="text-red-500">*</span></Label>
                     <DatePicker
                       value={formData.bookingDate}
                       onChange={(dateStr) => setFormData(prev => ({ ...prev, bookingDate: dateStr }))}
-                      className="h-9 rounded-[8px] border border-slate-400 text-sm"
+                      className="h-10 rounded-[5px] border border-slate-300/85 text-sm xl:text-[15px]"
                     />
                     {renderError('bookingDate')}
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 pt-0.5">
-                  <div className="space-y-1 sm:max-w-[95%]">
-                    <Label className="text-xs font-semibold text-slate-800">E Way Bill No</Label>
+                  <div className="space-y-1">
+                    <Label className="booking-field-label font-semibold text-slate-800">E Way Bill No</Label>
                     {isEwbLocked ? (
                       <div className="relative flex items-center">
                         <Input
                           name="ewayBillNo"
                           value={formData.ewayBillNo}
                           readOnly
-                          className="h-9 rounded-[8px] font-bold text-sm w-full bg-emerald-50/70 border-emerald-400 text-emerald-950 pr-24 cursor-not-allowed select-none"
+                          className="h-10 rounded-[5px] font-bold text-sm xl:text-[15px] w-full bg-emerald-50/70 border-emerald-400 text-emerald-950 pr-24 cursor-not-allowed select-none"
                         />
                         <div className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center gap-1">
                           <span className="hidden sm:inline-flex items-center text-[11px] font-bold text-emerald-700 bg-emerald-100/90 px-1.5 py-0.5 rounded border border-emerald-300">
@@ -1659,7 +1685,7 @@ function NewBookingForm() {
                             onClick={handleOpenChangeModal}
                             size="sm"
                             variant="outline"
-                            className="h-7 px-2 rounded-md border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold text-xs shadow-none transition-colors"
+                            className="h-8 px-2.5 rounded-md border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold text-xs shadow-none transition-colors"
                             title="Change E-Way Bill"
                           >
                             <RotateCcw className="w-3 h-3 mr-0.5 text-amber-700" /> Change
@@ -1680,21 +1706,23 @@ function NewBookingForm() {
                         showFetchButton={!!user?.ewbApiAccess}
                         isFetching={isFetchingEway}
                         onFetch={(ewb) => handleFetchEwayBill(ewb)}
+                        className="h-10 text-sm xl:text-[15px]"
                       />
                     )}
                     {renderError('ewayBillNo')}
                   </div>
-                  <div className="space-y-1 relative sm:max-w-[95%]">
-                    <Label className="text-xs font-semibold text-slate-800">Destination Branch <span className="text-red-500">*</span></Label>
+                  <div className="space-y-1 relative">
+                    <Label className="booking-field-label font-semibold text-slate-800">Destination Branch <span className="text-red-500">*</span></Label>
                     <div className="flex gap-1.5 items-center">
                       <div className="flex-1">
                         <BranchAutocomplete
                           name="destinationBranch"
                           value={formData.destinationBranch}
                           onChange={handleChange as any}
-                          options={branchesList.filter(b => b.value !== formData.branch && b.value !== (user as any)?.branch)}
-                          placeholder="Search or type Branch..."
+                          options={destinationBranchOptions}
+                          placeholder="Select Branch"
                           error={!formData.destinationBranch && !!errors.destinationBranch}
+                          className="h-10 text-sm xl:text-[15px]"
                         />
                       </div>
                       <Button
@@ -1704,7 +1732,7 @@ function NewBookingForm() {
                           setQuickBranchErrors({});
                           setIsQuickBranchModalOpen(true);
                         }}
-                        className="h-9 w-9 p-0 bg-brand-primary/10 hover:bg-brand-primary/20 text-brand-primary rounded-[8px] font-bold shrink-0 border border-brand-primary/20 flex items-center justify-center cursor-pointer transition-colors shadow-none"
+                        className="h-10 w-10 p-0 bg-slate-50 hover:bg-brand-primary/10 text-brand-primary rounded-[5px] font-bold shrink-0 border border-slate-300/85/85 hover:border-brand-primary/40 flex items-center justify-center cursor-pointer transition-colors shadow-none"
                         title="Add New Destination Branch"
                       >
                         <Plus className="w-4 h-4 stroke-[2.5]" />
@@ -1712,8 +1740,8 @@ function NewBookingForm() {
                     </div>
                     {renderError('destinationBranch')}
                   </div>
-                  <div className="space-y-1 sm:max-w-[95%]">
-                    <Label className="text-xs font-semibold text-slate-800">Rate Type</Label>
+                  <div className="space-y-1">
+                    <Label className="booking-field-label font-semibold text-slate-800">Rate Type</Label>
                     <ThemeSelect
                       name="rateType"
                       value={formData.rateType}
@@ -1723,7 +1751,7 @@ function NewBookingForm() {
                         { value: 'paid', label: 'Paid' },
                         { value: 'tbb', label: 'T.B.B. (Account)' }
                       ]}
-                      className="flex h-9 w-full rounded-lg border border-gray-200 px-3 text-sm focus-visible:outline-none"
+                      className="flex h-10 w-full rounded-[5px] border border-slate-300/85 px-2.5 text-xs sm:text-sm xl:text-[15px] focus-visible:outline-none"
                     />
                   </div>
                 </div>
@@ -1732,41 +1760,42 @@ function NewBookingForm() {
               /* Auto Mode (Row 1 & Row 2) */
               <>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-                  <div className="space-y-1 sm:max-w-[95%]">
-                    <Label className="text-xs font-semibold text-slate-800">LR No</Label>
-                    <Input name="grNo" value={formData.grNo || grNo} readOnly disabled tabIndex={-1} className="h-9 rounded-[8px] border border-slate-400 bg-slate-100/70 text-slate-400 cursor-not-allowed select-none font-medium text-sm" />
+                  <div className="space-y-1">
+                    <Label className="booking-field-label font-semibold text-slate-800">LR No</Label>
+                    <Input name="grNo" value={formData.grNo || grNo} readOnly disabled tabIndex={-1} className="h-10 rounded-[5px] border border-slate-200 bg-slate-100 text-slate-500 cursor-not-allowed select-none font-medium text-sm xl:text-[15px]" />
                   </div>
-                  <div className="space-y-1 relative sm:max-w-[95%]">
-                    <Label className="text-xs font-semibold text-slate-800">Branch <span className="text-red-500">*</span></Label>
+                  <div className="space-y-1 relative">
+                    <Label className="booking-field-label font-semibold text-slate-800">Branch <span className="text-red-500">*</span></Label>
                     {user?.role === 'branch' ? (
-                      <Input name="branch" value={branchesList.find(b => b.value === formData.branch)?.label || formData.branch} readOnly disabled tabIndex={-1} className="h-9 rounded-[8px] border border-slate-400 bg-slate-100/70 text-slate-400 cursor-not-allowed select-none text-sm font-medium" />
+                      <Input name="branch" value={branchesList.find(b => b.value === formData.branch)?.label || formData.branch} readOnly disabled tabIndex={-1} className="h-10 rounded-[5px] border border-slate-200 bg-slate-100 text-slate-500 cursor-not-allowed select-none text-sm xl:text-[15px] font-medium" />
                     ) : (
                       <BranchAutocomplete
                         name="branch"
                         value={formData.branch}
                         onChange={handleChange as any}
                         options={branchesList}
-                        placeholder="Search or type Branch..."
+                        placeholder="Select Branch"
                         error={!formData.branch && !!errors.branch}
+                        className="h-10 text-sm xl:text-[15px]"
                       />
                     )}
                     {renderError('branch')}
                   </div>
-                  <div className="space-y-1 flex flex-col justify-start sm:max-w-[95%]">
-                    <Label className="text-xs font-semibold text-slate-800 mb-0.5">Booking Date <span className="text-red-500">*</span></Label>
+                  <div className="space-y-1 flex flex-col justify-start">
+                    <Label className="booking-field-label font-semibold text-slate-800 mb-0.5">Booking Date <span className="text-red-500">*</span></Label>
                     <DatePicker
                       value={formData.bookingDate}
                       onChange={(dateStr) => setFormData(prev => ({ ...prev, bookingDate: dateStr }))}
-                      className="h-9 rounded-[8px] border border-slate-400 text-sm"
+                      className="h-10 rounded-[5px] border border-slate-300/85 text-sm xl:text-[15px]"
                     />
                     {renderError('bookingDate')}
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 pt-0.5">
-                  <div className="space-y-1 sm:max-w-[95%]">
+                  <div className="space-y-1">
                     <div className="flex items-center justify-between">
-                      <Label className="text-xs font-semibold text-slate-800">
+                      <Label className="booking-field-label font-semibold text-slate-800">
                         E-Way Bill No {ewbList.length > 0 && <span className="text-[11px] font-semibold text-emerald-600">({ewbList.length} Attached)</span>}
                       </Label>
                     </div>
@@ -1832,7 +1861,9 @@ function NewBookingForm() {
                               e.preventDefault();
                               e.stopPropagation();
                               const val = ewbList.length > 0 ? currentEwbInput : formData.ewayBillNo;
-                              if (user?.ewbApiAccess) {
+                              if (!val.trim()) {
+                                advanceToNextField(e.currentTarget);
+                              } else if (user?.ewbApiAccess) {
                                 handleFetchEwayBill(val);
                               } else {
                                 handleAddManualEwb(val);
@@ -1840,11 +1871,11 @@ function NewBookingForm() {
                             }
                           }}
                           maxLength={12}
-                          placeholder={ewbList.length > 0 ? "Enter another 12-digit EWB..." : "e.g. 123456789012"} 
-                          className={`h-9 rounded-[8px] font-medium text-sm w-full text-slate-800 pr-20 border-slate-400 ${errors.ewayBillNo ? 'border-red-500 focus-visible:border-red-500 focus-visible:ring-2 focus-visible:ring-red-500/20' : ''}`} 
+                          placeholder={ewbList.length > 0 ? "Enter another 12-digit EWB..." : ""} 
+                          className={`h-10 rounded-[5px] font-medium text-sm xl:text-[15px] w-full text-slate-800 pr-24 border-slate-300/85/85 ${errors.ewayBillNo ? 'border-red-500 focus-visible:border-red-500 focus-visible:ring-2 focus-visible:ring-red-500/20' : ''}`} 
                           autoFocus={showAddEwbInput}
                         />
-                        <div className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center gap-1">
+                        <div className="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
                           {showAddEwbInput && (
                             <Button
                               type="button"
@@ -1854,7 +1885,7 @@ function NewBookingForm() {
                               }}
                               size="sm"
                               variant="ghost"
-                              className="h-7 px-1.5 text-xs text-gray-500 hover:text-gray-700"
+                              className="h-7 px-2 text-xs text-slate-500 hover:text-slate-700"
                             >
                               Cancel
                             </Button>
@@ -1864,7 +1895,7 @@ function NewBookingForm() {
                               type="button"
                               onClick={() => handleAddManualEwb(ewbList.length > 0 ? currentEwbInput : formData.ewayBillNo)}
                               size="sm"
-                              className="h-7 px-2 rounded-md bg-brand-primary/10 hover:bg-brand-primary/20 text-brand-primary font-semibold text-xs border border-brand-primary/20 shadow-none transition-colors"
+                              className="h-7 px-2 rounded-[4px] bg-slate-100 hover:bg-brand-primary/15 text-brand-primary font-semibold text-xs border border-slate-200 hover:border-brand-primary/30 shadow-none transition-colors"
                               title="Add 12-digit E-Way Bill"
                             >
                               + Add
@@ -1877,7 +1908,7 @@ function NewBookingForm() {
                               onClick={() => handleFetchEwayBill(ewbList.length > 0 ? currentEwbInput : formData.ewayBillNo)}
                               disabled={isFetchingEway}
                               size="sm"
-                              className="h-7 px-2.5 rounded-md bg-brand-primary hover:bg-brand-primary-dark text-white font-semibold text-xs shadow-none transition-colors"
+                              className="h-7 px-2.5 rounded-[4px] bg-brand-primary hover:bg-brand-primary-dark text-white font-semibold text-xs shadow-none transition-colors"
                             >
                               {isFetchingEway ? 'Fetching...' : (ewbList.length > 0 ? '+ Merge' : 'Fetch')}
                             </Button>
@@ -1887,17 +1918,18 @@ function NewBookingForm() {
                     )}
                     {renderError('ewayBillNo')}
                   </div>
-                  <div className="space-y-1 relative sm:max-w-[95%]">
-                    <Label className="text-xs font-semibold text-slate-800">Destination Branch <span className="text-red-500">*</span></Label>
+                  <div className="space-y-1 relative">
+                    <Label className="booking-field-label font-semibold text-slate-800">Destination Branch <span className="text-red-500">*</span></Label>
                     <div className="flex gap-1.5 items-center">
                       <div className="flex-1">
                         <BranchAutocomplete
                           name="destinationBranch"
                           value={formData.destinationBranch}
                           onChange={handleChange as any}
-                          options={branchesList.filter(b => b.value !== formData.branch && b.value !== (user as any)?.branch)}
-                          placeholder="Search or type Branch..."
+                          options={destinationBranchOptions}
+                          placeholder="Select Branch"
                           error={!formData.destinationBranch && !!errors.destinationBranch}
+                          className="h-10 text-sm xl:text-[15px]"
                         />
                       </div>
                       <Button
@@ -1907,7 +1939,7 @@ function NewBookingForm() {
                           setQuickBranchErrors({});
                           setIsQuickBranchModalOpen(true);
                         }}
-                        className="h-9 w-9 p-0 bg-brand-primary/10 hover:bg-brand-primary/20 text-brand-primary rounded-[8px] font-bold shrink-0 border border-brand-primary/20 flex items-center justify-center cursor-pointer transition-colors shadow-none"
+                        className="h-10 w-10 p-0 bg-slate-50 hover:bg-brand-primary/10 text-brand-primary rounded-[5px] font-bold shrink-0 border border-slate-300/85/85 hover:border-brand-primary/40 flex items-center justify-center cursor-pointer transition-colors shadow-none"
                         title="Add New Destination Branch"
                       >
                         <Plus className="w-4 h-4 stroke-[2.5]" />
@@ -1915,8 +1947,8 @@ function NewBookingForm() {
                     </div>
                     {renderError('destinationBranch')}
                   </div>
-                  <div className="space-y-1 sm:max-w-[95%]">
-                    <Label className="text-xs font-semibold text-slate-800">Rate Type</Label>
+                  <div className="space-y-1">
+                    <Label className="booking-field-label font-semibold text-slate-800">Rate Type</Label>
                     <ThemeSelect
                       name="rateType"
                       value={formData.rateType}
@@ -1926,7 +1958,7 @@ function NewBookingForm() {
                         { value: 'paid', label: 'Paid' },
                         { value: 'tbb', label: 'T.B.B. (Account)' }
                       ]}
-                      className="flex h-9 w-full rounded-lg border border-gray-200 px-3 text-sm focus-visible:outline-none"
+                      className="flex h-10 w-full rounded-[5px] border border-slate-300/85 px-2.5 text-xs sm:text-sm xl:text-[15px] focus-visible:outline-none"
                     />
                   </div>
                 </div>
@@ -1938,19 +1970,21 @@ function NewBookingForm() {
         {/* Section 2: Consignor & Consignee Details */}
         <div className={`relative !overflow-visible transition-none ${showConsignorDropdown || showConsigneeDropdown ? "z-50" : "z-30 focus-within:z-50"}`}>
 
-          <div className="flex items-center gap-2 pb-1 mb-1.5 border-b border-slate-100">
-            <span className="w-1 h-2.5 bg-brand-primary/70 rounded-full inline-block"></span>
+          <div className="flex items-center gap-1.5 pb-0.5 mb-1.5 border-b border-slate-100/80">
+            <span className="w-1 h-2.5 bg-brand-primary/40 rounded-full inline-block"></span>
             <span className="booking-section-title font-semibold text-slate-400 uppercase tracking-[0.08em]">
               2. Consignor & Consignee Details
             </span>
           </div>
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 lg:gap-6 divide-y lg:divide-y-0 lg:divide-x divide-gray-100">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-2 xl:gap-4 divide-y lg:divide-y-0 lg:divide-x divide-slate-100">
             {/* Left side: Consignor */}
-            <div className="pr-0 lg:pr-4">
-              <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
-                <div className={`sm:col-span-2 space-y-1 relative sm:max-w-[96%] ${showConsignorDropdown ? "z-50" : "z-20"}`}>
-                  <Label className="text-xs font-semibold text-slate-800 whitespace-nowrap">Consignor Name (Sender) <span className="text-red-500">*</span></Label>
-                  <div ref={consignorAnchorRef} className="relative">
+            <div className="pr-0 lg:pr-2 xl:pr-3">
+              <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_132px_102px] xl:grid-cols-12 gap-1 xl:gap-2 items-end">
+                <div className={`xl:col-span-5 min-w-0 space-y-1 relative ${showConsignorDropdown ? "z-50" : "z-20"}`}>
+                  <Label className="booking-field-label font-semibold text-slate-800 whitespace-nowrap block truncate">
+                    Consignor <span className="hidden xl:inline">(Sender)</span> <span className="text-red-500">*</span>
+                  </Label>
+                  <div ref={consignorAnchorRef} className="relative bg-white focus-within:bg-[#F0FDFA] rounded-[5px] transition-colors">
                     {/* Backdrop autocomplete suggestion */}
                     {formData.consignorName && consignorSuggestions.length > 0 && consignorSuggestions[0].name.toLowerCase().startsWith(formData.consignorName.toLowerCase()) && (
                       <div className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-sm text-slate-300 select-none font-medium z-0 pl-[1px]">
@@ -1962,16 +1996,22 @@ function NewBookingForm() {
                       name="consignorName"
                       value={formData.consignorName}
                       onChange={handleChange}
-                      onFocus={() => setShowConsignorDropdown(true)}
-                      onBlur={() => setTimeout(() => setShowConsignorDropdown(false), 250)}
+                      onFocus={(e) => {
+                        const { matches, highlightIdx } = getPartyMatches(formData.consignorName);
+                        setConsignorSuggestions(matches);
+                        setConsignorHighlightIndex(highlightIdx);
+                        setShowConsignorDropdown(true);
+                        e.currentTarget.select();
+                      }}
+                      onBlur={() => setTimeout(() => setShowConsignorDropdown(false), 80)}
                       onKeyDown={handleConsignorKeyDown}
-                      placeholder="ABC Corporation"
-                      className={`h-9 text-sm font-medium text-slate-800 rounded-[8px] relative z-10 bg-transparent ${errors.consignorName ? 'border-red-500' : 'border-slate-400'}`}
+                      placeholder=""
+                      className={`h-10 text-xs sm:text-sm xl:text-[15px] font-semibold text-slate-900 rounded-[5px] relative z-10 bg-transparent focus:bg-transparent focus-visible:bg-transparent px-2 xl:px-2.5 ${errors.consignorName ? 'border-red-500' : 'border-slate-300/85'}`}
                     />
                   </div>
                   {renderError('consignorName')}
 
-                  <PortalDropdown open={showConsignorDropdown && consignorSuggestions.length > 0} anchorRef={consignorAnchorRef} maxHeight={224}>
+                  <PortalDropdown open={showConsignorDropdown && consignorSuggestions.length > 0} anchorRef={consignorAnchorRef} maxHeight={224} minWidth={360}>
                       {consignorSuggestions.map((suggestion, index) => {
                         const isHighlighted = index === consignorHighlightIndex;
                         const isSelected = formData.consignorName === suggestion.name;
@@ -1989,25 +2029,20 @@ function NewBookingForm() {
                               setShowConsignorDropdown(false);
                               setConsignorHighlightIndex(-1);
                             }}
-                            className={`flex flex-col px-2.5 py-2 rounded-lg cursor-pointer transition-colors ${
-                              isHighlighted || isSelected
-                                ? 'bg-brand-primary/[0.08] text-brand-primary'
-                                : 'hover:bg-slate-100/80 text-slate-800'
+                            className={`flex flex-col px-3 py-1.5 border-b border-slate-100 last:border-b-0 cursor-pointer transition-colors ${
+                              isSelected
+                                ? 'bg-brand-primary/10 text-brand-primary'
+                                : isHighlighted
+                                ? 'bg-slate-100 text-slate-900'
+                                : 'hover:bg-slate-100 text-slate-800'
                             }`}
                           >
-                            <span className="text-[13px] font-semibold leading-tight truncate">{suggestion.name}</span>
+                            <span className={`text-[13px] leading-tight truncate ${isSelected ? 'font-semibold' : 'font-medium'}`}>{suggestion.name}</span>
                             {(suggestion.gst || suggestion.phone) && (
-                              <div className="flex flex-wrap items-center gap-1.5 mt-1">
-                                {suggestion.gst && (
-                                  <span className="inline-flex items-center rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-medium text-slate-600">
-                                    GST: {suggestion.gst}
-                                  </span>
-                                )}
-                                {suggestion.phone && (
-                                  <span className="text-[11px] font-medium text-slate-500 tabular-nums">
-                                    Ph: {suggestion.phone}
-                                  </span>
-                                )}
+                              <div className="flex items-center gap-2 mt-0.5 text-[11px] text-slate-500 font-normal truncate">
+                                {suggestion.gst && <span className="font-mono">GST: {suggestion.gst}</span>}
+                                {suggestion.gst && suggestion.phone && <span>•</span>}
+                                {suggestion.phone && <span className="tabular-nums">Ph: {suggestion.phone}</span>}
                               </div>
                             )}
                           </div>
@@ -2015,25 +2050,30 @@ function NewBookingForm() {
                       })}
                   </PortalDropdown>
                 </div>
-                <div className="sm:col-span-1 space-y-1 sm:max-w-[96%]">
-                  <Label className="text-xs font-semibold text-slate-800 whitespace-nowrap">Consignor GST</Label>
-                  <Input name="consignorGst" value={formData.consignorGst} onChange={handleChange} placeholder="24ABCDE1234F1Z1" className="h-9 text-xs sm:text-sm font-medium text-slate-800 rounded-[8px] border border-slate-400 uppercase px-2.5" />
+                <div className="xl:col-span-4 min-w-0 space-y-1">
+                  <Label className="booking-field-label font-semibold text-slate-800 whitespace-nowrap block truncate">
+                    <span className="xl:hidden">GSTIN</span>
+                    <span className="hidden xl:inline">Consignor GST</span>
+                  </Label>
+                  <Input name="consignorGst" value={formData.consignorGst} onChange={handleChange} placeholder="" className="h-10 text-[11px] xl:text-xs font-mono font-semibold text-slate-900 rounded-[5px] border border-slate-300/85 uppercase px-1 xl:px-2 placeholder:text-[10px] xl:placeholder:text-[11px] tracking-tight" />
                   {renderError('consignorGst')}
                 </div>
-                <div className="sm:col-span-1 space-y-1 sm:max-w-[96%]">
-                  <Label className="text-xs font-semibold text-slate-800 whitespace-nowrap">Contact Phone</Label>
-                  <Input name="consignorPhone" value={formData.consignorPhone} onChange={handleChange} placeholder="9876543210" className="h-9 text-xs sm:text-sm font-medium text-slate-800 rounded-[8px] border border-slate-400 px-2.5" />
+                <div className="xl:col-span-3 min-w-0 space-y-1">
+                  <Label className="booking-field-label font-semibold text-slate-800 whitespace-nowrap block truncate">Phone</Label>
+                  <Input name="consignorPhone" value={formData.consignorPhone} onChange={handleChange} placeholder="" className="h-10 text-[11px] xl:text-xs font-semibold text-slate-900 rounded-[5px] border border-slate-300/85 px-1 xl:px-2 placeholder:text-[10.5px] xl:placeholder:text-xs tabular-nums" />
                   {renderError('consignorPhone')}
                 </div>
               </div>
             </div>
 
             {/* Right side: Consignee */}
-            <div className="pt-3 lg:pt-0 pl-0 lg:pl-4">
-              <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
-                <div className={`sm:col-span-2 space-y-1 relative sm:max-w-[96%] ${showConsigneeDropdown ? "z-50" : "z-20"}`}>
-                  <Label className="text-xs font-semibold text-slate-800 whitespace-nowrap">Consignee Name (Receiver) <span className="text-red-500">*</span></Label>
-                  <div ref={consigneeAnchorRef} className="relative">
+            <div className="pt-3 lg:pt-0 pl-0 lg:pl-2 xl:pl-3">
+              <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_132px_102px] xl:grid-cols-12 gap-1 xl:gap-2 items-end">
+                <div className={`xl:col-span-5 min-w-0 space-y-1 relative ${showConsigneeDropdown ? "z-50" : "z-20"}`}>
+                  <Label className="booking-field-label font-semibold text-slate-800 whitespace-nowrap block truncate">
+                    Consignee <span className="hidden xl:inline">(Receiver)</span> <span className="text-red-500">*</span>
+                  </Label>
+                  <div ref={consigneeAnchorRef} className="relative bg-white focus-within:bg-[#F0FDFA] rounded-[5px] transition-colors">
                     {/* Backdrop autocomplete suggestion */}
                     {formData.consigneeName && consigneeSuggestions.length > 0 && consigneeSuggestions[0]?.name.toLowerCase().startsWith(formData.consigneeName.toLowerCase()) && (
                       <div className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-sm text-slate-300 select-none font-medium z-0 pl-[1px]">
@@ -2045,16 +2085,22 @@ function NewBookingForm() {
                       name="consigneeName"
                       value={formData.consigneeName}
                       onChange={handleChange}
-                      onFocus={() => setShowConsigneeDropdown(true)}
-                      onBlur={() => setTimeout(() => setShowConsigneeDropdown(false), 250)}
+                      onFocus={(e) => {
+                        const { matches, highlightIdx } = getPartyMatches(formData.consigneeName);
+                        setConsigneeSuggestions(matches);
+                        setConsigneeHighlightIndex(highlightIdx);
+                        setShowConsigneeDropdown(true);
+                        e.currentTarget.select();
+                      }}
+                      onBlur={() => setTimeout(() => setShowConsigneeDropdown(false), 80)}
                       onKeyDown={handleConsigneeKeyDown}
-                      placeholder="XYZ Enterprises"
-                      className={`h-9 text-sm font-medium text-slate-800 rounded-[8px] relative z-10 bg-transparent ${errors.consigneeName ? 'border-red-500' : 'border-slate-400'}`}
+                      placeholder=""
+                      className={`h-10 text-xs sm:text-sm xl:text-[15px] font-semibold text-slate-900 rounded-[5px] relative z-10 bg-transparent focus:bg-transparent focus-visible:bg-transparent px-2 xl:px-2.5 ${errors.consigneeName ? 'border-red-500' : 'border-slate-300/85'}`}
                     />
                   </div>
                   {renderError('consigneeName')}
 
-                  <PortalDropdown open={showConsigneeDropdown && consigneeSuggestions.length > 0} anchorRef={consigneeAnchorRef} maxHeight={224}>
+                  <PortalDropdown open={showConsigneeDropdown && consigneeSuggestions.length > 0} anchorRef={consigneeAnchorRef} maxHeight={224} minWidth={360}>
                       {consigneeSuggestions.map((suggestion, index) => {
                         const isHighlighted = index === consigneeHighlightIndex;
                         const isSelected = formData.consigneeName === suggestion.name;
@@ -2072,25 +2118,20 @@ function NewBookingForm() {
                               setShowConsigneeDropdown(false);
                               setConsigneeHighlightIndex(-1);
                             }}
-                            className={`flex flex-col px-2.5 py-2 rounded-lg cursor-pointer transition-colors ${
-                              isHighlighted || isSelected
-                                ? 'bg-brand-primary/[0.08] text-brand-primary'
-                                : 'hover:bg-slate-100/80 text-slate-800'
+                            className={`flex flex-col px-3 py-1.5 border-b border-slate-100 last:border-b-0 cursor-pointer transition-colors ${
+                              isSelected
+                                ? 'bg-brand-primary/10 text-brand-primary'
+                                : isHighlighted
+                                ? 'bg-slate-100 text-slate-900'
+                                : 'hover:bg-slate-100 text-slate-800'
                             }`}
                           >
-                            <span className="text-[13px] font-semibold leading-tight truncate">{suggestion.name}</span>
+                            <span className={`text-[13px] leading-tight truncate ${isSelected ? 'font-semibold' : 'font-medium'}`}>{suggestion.name}</span>
                             {(suggestion.gst || suggestion.phone) && (
-                              <div className="flex flex-wrap items-center gap-1.5 mt-1">
-                                {suggestion.gst && (
-                                  <span className="inline-flex items-center rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-medium text-slate-600">
-                                    GST: {suggestion.gst}
-                                  </span>
-                                )}
-                                {suggestion.phone && (
-                                  <span className="text-[11px] font-medium text-slate-500 tabular-nums">
-                                    Ph: {suggestion.phone}
-                                  </span>
-                                )}
+                              <div className="flex items-center gap-2 mt-0.5 text-[11px] text-slate-500 font-normal truncate">
+                                {suggestion.gst && <span className="font-mono">GST: {suggestion.gst}</span>}
+                                {suggestion.gst && suggestion.phone && <span>•</span>}
+                                {suggestion.phone && <span className="tabular-nums">Ph: {suggestion.phone}</span>}
                               </div>
                             )}
                           </div>
@@ -2098,14 +2139,17 @@ function NewBookingForm() {
                       })}
                   </PortalDropdown>
                 </div>
-                <div className="sm:col-span-1 space-y-1 sm:max-w-[96%]">
-                  <Label className="text-xs font-semibold text-slate-800 whitespace-nowrap">Consignee GST</Label>
-                  <Input name="consigneeGst" value={formData.consigneeGst} onChange={handleChange} placeholder="24ABCDE1234F1Z1" className="h-9 text-xs sm:text-sm font-medium text-slate-800 rounded-[8px] border border-slate-400 uppercase px-2.5" />
+                <div className="xl:col-span-4 min-w-0 space-y-1">
+                  <Label className="booking-field-label font-semibold text-slate-800 whitespace-nowrap block truncate">
+                    <span className="xl:hidden">GSTIN</span>
+                    <span className="hidden xl:inline">Consignee GST</span>
+                  </Label>
+                  <Input name="consigneeGst" value={formData.consigneeGst} onChange={handleChange} placeholder="" className="h-10 text-[11px] xl:text-xs font-mono font-semibold text-slate-900 rounded-[5px] border border-slate-300/85 uppercase px-1 xl:px-2 placeholder:text-[10px] xl:placeholder:text-[11px] tracking-tight" />
                   {renderError('consigneeGst')}
                 </div>
-                <div className="sm:col-span-1 space-y-1 sm:max-w-[96%]">
-                  <Label className="text-xs font-semibold text-slate-800 whitespace-nowrap">Contact Phone</Label>
-                  <Input name="consigneePhone" value={formData.consigneePhone} onChange={handleChange} placeholder="9876543210" className="h-9 text-xs sm:text-sm font-medium text-slate-800 rounded-[8px] border border-slate-400 px-2.5" />
+                <div className="xl:col-span-3 min-w-0 space-y-1">
+                  <Label className="booking-field-label font-semibold text-slate-800 whitespace-nowrap block truncate">Phone</Label>
+                  <Input name="consigneePhone" value={formData.consigneePhone} onChange={handleChange} placeholder="" className="h-10 text-[11px] xl:text-xs font-semibold text-slate-900 rounded-[5px] border border-slate-300/85 px-1 xl:px-2 placeholder:text-[10.5px] xl:placeholder:text-xs tabular-nums" />
                   {renderError('consigneePhone')}
                 </div>
               </div>
@@ -2115,42 +2159,42 @@ function NewBookingForm() {
 
         {/* Section 3: Material & Parcel Details */}
         <div className={`relative !overflow-visible ${activePackagingIndex !== null || activeDescriptionIndex !== null ? "z-50" : "z-20 focus-within:z-50"}`}>
-          <div className="flex items-center justify-between pb-1 mb-1.5 border-b border-slate-100">
-            <div className="flex items-center gap-2">
-              <span className="w-1 h-2.5 bg-brand-primary/70 rounded-full inline-block"></span>
+          <div className="flex items-center justify-between pb-0.5 mb-1.5 border-b border-slate-100/80">
+            <div className="flex items-center gap-1.5">
+              <span className="w-1 h-2.5 bg-brand-primary/40 rounded-full inline-block"></span>
               <span className="booking-section-title font-semibold text-slate-400 uppercase tracking-[0.08em]">
                 3. Material & Packages Details
               </span>
             </div>
           </div>
-          <div className="space-y-2">
-            <div className="border border-slate-300/90 rounded-lg overflow-hidden">
-              <div className="bg-brand-primary/[0.06] border-b border-brand-primary/20 py-1.5 px-2.5 grid grid-cols-12 gap-2.5 booking-table-header font-semibold uppercase text-slate-600 hidden lg:grid tracking-wider rounded-t-lg">
-                <div className="col-span-1 text-center">Pkgs <span className="text-red-500">*</span></div>
+          <div className="space-y-1.5">
+            <div className="border border-slate-200/80 rounded-lg overflow-hidden">
+              <div className="bg-slate-50/90 border-b border-slate-200/80 py-1.5 px-2.5 grid grid-cols-12 gap-1.5 booking-table-header font-bold uppercase text-slate-700 hidden lg:grid tracking-wider rounded-t-lg">
+                <div className="col-span-1 text-right pr-1">Pkgs <span className="text-red-500">*</span></div>
                 <div className="col-span-2">Packaging</div>
                 <div className="col-span-3">Description <span className="text-red-500">*</span></div>
-                <div className="col-span-2">Weight</div>
+                <div className="col-span-2 text-right pr-1">Weight</div>
                 <div className="col-span-1 text-center">N / W</div>
-                <div className="col-span-1">Rate</div>
-                <div className="col-span-2">Amount</div>
+                <div className="col-span-1 text-right pr-1">Rate</div>
+                <div className="col-span-2 text-right pr-10">Amount</div>
               </div>
               <div className="p-2 space-y-1.5 bg-white rounded-b-lg">
                 {items.map((item, index) => (
-                  <div key={index} className={`grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-start border-b pb-2.5 lg:border-none lg:pb-0 relative ${activePackagingIndex === index || activeDescriptionIndex === index ? "z-50" : "z-10"}`}>
+                  <div key={index} className={`grid grid-cols-1 sm:grid-cols-6 lg:grid-cols-12 gap-1.5 items-start border-b pb-2.5 lg:border-none lg:pb-0 relative ${activePackagingIndex === index || activeDescriptionIndex === index ? "z-50" : "z-10"}`}>
 
-                    <div className="col-span-1 relative ">
-                      <Label className="text-xs font-semibold text-slate-800 lg:hidden">Pkgs <span className="text-red-500">*</span></Label>
+                    <div className="sm:col-span-1 lg:col-span-1 relative">
+                      <Label className="booking-field-label font-semibold text-slate-800 lg:hidden">Pkgs <span className="text-red-500">*</span></Label>
                       <Input
                         ref={(el) => { pkgsInputRefs.current[index] = el; }}
                         value={item.packages}
                         onChange={(e) => handleItemChange(index, 'packages', e.target.value)}
-                        placeholder="Qty"
-                        className={`h-9 text-sm font-medium text-slate-800 rounded-[8px] text-center ${errors[`item_${index}_packages`] ? 'border-red-500' : 'border-slate-400'}`}
+                        placeholder=""
+                        className={`h-10 text-sm xl:text-[15px] font-semibold text-slate-900 rounded-[5px] text-right tabular-nums ${errors[`item_${index}_packages`] ? 'border-red-500' : 'border-slate-300/85'}`}
                       />
                     </div>
-                    <div className={`col-span-2 relative  ${activePackagingIndex === index ? "z-50" : "z-10"}`} ref={el => { packagingDropdownRefs.current[index] = el; }}>
-                      <Label className="text-xs font-semibold text-slate-800 lg:hidden">Packaging</Label>
-                      <div ref={el => { packagingInputAnchorRefs.current[index] = el; }} className="relative">
+                    <div className={`sm:col-span-2 lg:col-span-2 relative ${activePackagingIndex === index ? "z-50" : "z-10"}`} ref={el => { packagingDropdownRefs.current[index] = el; }}>
+                      <Label className="booking-field-label font-semibold text-slate-800 lg:hidden">Packaging</Label>
+                      <div ref={el => { packagingInputAnchorRefs.current[index] = el; }} className="relative bg-white focus-within:bg-[#F0FDFA] rounded-[5px] transition-colors">
                         {/* Backdrop autocomplete suggestion */}
                         {item.packaging && activePackagingIndex === index && packagingSuggestions.length > 0 && packagingSuggestions[0].toLowerCase().startsWith(item.packaging.toLowerCase()) && (
                           <div className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-sm text-slate-300 select-none font-medium z-0 pl-[1px]">
@@ -2161,11 +2205,11 @@ function NewBookingForm() {
                         <Input
                           value={item.packaging}
                           onChange={(e) => handleItemChange(index, 'packaging', e.target.value)}
-                          onFocus={() => { setActivePackagingIndex(index); fetchMasterSuggestions('packaging', item.packaging); }}
-                          onBlur={() => setTimeout(() => setActivePackagingIndex(null), 200)}
+                          onFocus={(e) => { setActivePackagingIndex(index); fetchMasterSuggestions('packaging', item.packaging); e.currentTarget.select(); }}
+                          onBlur={() => setTimeout(() => setActivePackagingIndex(null), 80)}
                           onKeyDown={(e) => handlePackagingKeyDown(index, e)}
                           placeholder="Bora / Bag / Roll"
-                          className="h-9 text-sm font-medium text-slate-800 rounded-[8px] relative z-10 bg-transparent pr-7 border border-slate-400 focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/15"
+                          className="h-10 text-sm xl:text-[15px] font-semibold text-slate-900 rounded-[5px] relative z-10 bg-transparent focus:bg-transparent focus-visible:bg-transparent pr-7 border border-slate-300/85"
                           autoComplete="off"
                         />
                         <PortalDropdown open={activePackagingIndex === index && packagingSuggestions.length > 0} anchorRef={{ current: packagingInputAnchorRefs.current[index] }} maxHeight={224}>
@@ -2173,7 +2217,7 @@ function NewBookingForm() {
                               <div
                                 key={si}
                                 onMouseDown={(e) => { e.preventDefault(); selectPackagingSuggestion(index, s); }}
-                                className={`flex items-center justify-between px-2.5 py-2 text-[13px] rounded-lg cursor-pointer transition-colors ${si === packagingHighlightIndex ? 'bg-brand-primary/[0.08] text-brand-primary font-medium' : item.packaging === s ? 'bg-brand-primary/[0.08] text-brand-primary font-semibold' : 'hover:bg-slate-100/80 text-slate-700 font-medium'}`}
+                                className={`flex items-center justify-between px-3 py-1.5 text-[13px] cursor-pointer transition-colors ${item.packaging === s ? 'bg-brand-primary/10 text-brand-primary font-semibold' : si === packagingHighlightIndex ? 'bg-slate-100 text-slate-900 font-medium' : 'hover:bg-slate-100 text-slate-800 font-normal'}`}
                               >
                                 <span className="truncate">{s}</span>
                               </div>
@@ -2181,9 +2225,9 @@ function NewBookingForm() {
                         </PortalDropdown>
                       </div>
                     </div>
-                    <div className={`col-span-3 relative  ${activeDescriptionIndex === index ? "z-50" : "z-10"}`} ref={el => { descriptionDropdownRefs.current[index] = el; }}>
-                      <Label className="text-xs font-semibold text-slate-800 lg:hidden">Description <span className="text-red-500">*</span></Label>
-                      <div ref={el => { descriptionInputAnchorRefs.current[index] = el; }} className="relative">
+                    <div className={`sm:col-span-3 lg:col-span-3 relative ${activeDescriptionIndex === index ? "z-50" : "z-10"}`} ref={el => { descriptionDropdownRefs.current[index] = el; }}>
+                      <Label className="booking-field-label font-semibold text-slate-800 lg:hidden">Description <span className="text-red-500">*</span></Label>
+                      <div ref={el => { descriptionInputAnchorRefs.current[index] = el; }} className="relative bg-white focus-within:bg-[#F0FDFA] rounded-[5px] transition-colors">
                         {/* Backdrop autocomplete suggestion */}
                         {item.description && activeDescriptionIndex === index && descriptionSuggestions.length > 0 && descriptionSuggestions[0].toLowerCase().startsWith(item.description.toLowerCase()) && (
                           <div className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-sm text-slate-300 select-none font-medium z-0 pl-[1px]">
@@ -2194,11 +2238,11 @@ function NewBookingForm() {
                         <Input
                           value={item.description}
                           onChange={(e) => handleItemChange(index, 'description', e.target.value)}
-                          onFocus={() => { setActiveDescriptionIndex(index); fetchMasterSuggestions('description', item.description); }}
-                          onBlur={() => setTimeout(() => setActiveDescriptionIndex(null), 200)}
+                          onFocus={(e) => { setActiveDescriptionIndex(index); fetchMasterSuggestions('description', item.description); e.currentTarget.select(); }}
+                          onBlur={() => setTimeout(() => setActiveDescriptionIndex(null), 80)}
                           onKeyDown={(e) => handleDescriptionKeyDown(index, e)}
                           placeholder="Hardware / Cycle / Kirana"
-                          className={`h-9 text-sm font-medium text-slate-800 rounded-[8px] relative z-10 bg-transparent ${errors[`item_${index}_description`] ? 'border-red-500' : 'border-slate-400'}`}
+                          className={`h-10 text-sm xl:text-[15px] font-semibold text-slate-900 rounded-[5px] relative z-10 bg-transparent focus:bg-transparent focus-visible:bg-transparent ${errors[`item_${index}_description`] ? 'border-red-500' : 'border-slate-300/85'}`}
                           autoComplete="off"
                         />
                         <PortalDropdown open={activeDescriptionIndex === index && descriptionSuggestions.length > 0} anchorRef={{ current: descriptionInputAnchorRefs.current[index] }} maxHeight={224}>
@@ -2206,7 +2250,7 @@ function NewBookingForm() {
                               <div
                                 key={si}
                                 onMouseDown={(e) => { e.preventDefault(); selectDescriptionSuggestion(index, s); }}
-                                className={`flex items-center justify-between px-2.5 py-2 text-[13px] rounded-lg cursor-pointer transition-colors ${si === descriptionHighlightIndex ? 'bg-brand-primary/[0.08] text-brand-primary font-medium' : item.description === s ? 'bg-brand-primary/[0.08] text-brand-primary font-semibold' : 'hover:bg-slate-100/80 text-slate-700 font-medium'}`}
+                                className={`flex items-center justify-between px-3 py-1.5 text-[13px] cursor-pointer transition-colors ${item.description === s ? 'bg-brand-primary/10 text-brand-primary font-semibold' : si === descriptionHighlightIndex ? 'bg-slate-100 text-slate-900 font-medium' : 'hover:bg-slate-100 text-slate-800 font-normal'}`}
                               >
                                 <span className="truncate">{s}</span>
                               </div>
@@ -2214,45 +2258,46 @@ function NewBookingForm() {
                         </PortalDropdown>
                       </div>
                     </div>
-                    <div className="col-span-2 relative ">
-                      <Label className="text-xs font-semibold text-slate-800 lg:hidden">Weight</Label>
+                    <div className="sm:col-span-2 lg:col-span-2 relative">
+                      <Label className="booking-field-label font-semibold text-slate-800 lg:hidden">Weight</Label>
                       <Input
                         value={item.weight}
                         onChange={(e) => handleItemChange(index, 'weight', e.target.value)}
                         placeholder="0.00"
-                        className="h-8 text-xs sm:text-sm font-medium text-slate-800 rounded-[6px] border border-slate-400 text-right tabular-nums"
+                        className="h-10 text-xs sm:text-sm xl:text-[15px] font-semibold text-slate-900 rounded-[5px] border border-slate-300/85 text-right tabular-nums"
                       />
                     </div>
-                    <div className="col-span-1 relative ">
-                      <Label className="text-xs font-semibold text-slate-800 lg:hidden">N / W</Label>
+                    <div className="sm:col-span-1 lg:col-span-1 relative">
+                      <Label className="booking-field-label font-semibold text-slate-800 lg:hidden">N / W</Label>
                       <ThemeSelect
                         name="nw"
                         value={item.nw || 'N'}
+                        placeholder="N"
                         onChange={(e) => handleItemChange(index, 'nw', e.target.value)}
                         options={[
                           { value: 'N', label: 'N' },
                           { value: 'W', label: 'W' }
                         ]}
-                        className="text-center font-bold px-1.5"
+                        className="h-10 text-center font-bold px-1.5 pr-6 text-sm xl:text-[15px]"
                       />
                     </div>
-                    <div className="col-span-1 relative ">
-                      <Label className="text-xs font-semibold text-slate-800 lg:hidden">Rate</Label>
+                    <div className="sm:col-span-1 lg:col-span-1 relative">
+                      <Label className="booking-field-label font-semibold text-slate-800 lg:hidden">Rate</Label>
                       <Input
                         value={item.rate}
                         onChange={(e) => handleItemChange(index, 'rate', e.target.value)}
-                        placeholder="Rate"
-                        className="h-8 text-xs sm:text-sm font-medium text-slate-800 rounded-[6px] border border-slate-400 text-right tabular-nums"
+                        placeholder=""
+                        className="h-10 text-xs sm:text-sm xl:text-[15px] font-semibold text-slate-900 rounded-[5px] border border-slate-300/85 text-right tabular-nums"
                       />
                     </div>
-                    <div className="col-span-2 relative flex items-end lg:items-center gap-1.5">
+                    <div className="sm:col-span-2 lg:col-span-2 relative flex items-end xl:items-center gap-1.5">
                       <div className="flex-1 min-w-0">
-                        <Label className="text-xs font-semibold text-slate-800 lg:hidden">Amount</Label>
+                        <Label className="booking-field-label font-semibold text-slate-800 lg:hidden">Amount</Label>
                         <Input
                           value={item.amount}
                           onChange={(e) => handleItemChange(index, 'amount', e.target.value)}
-                          placeholder="Amount"
-                          className="h-8 text-xs sm:text-sm font-medium text-slate-800 rounded-[6px] border border-slate-400 text-right tabular-nums"
+                          placeholder=""
+                          className="h-10 text-xs sm:text-sm xl:text-[15px] font-semibold text-slate-900 rounded-[5px] border border-slate-300/85 text-right tabular-nums"
                         />
                       </div>
                       {items.length > 1 && (
@@ -2260,21 +2305,23 @@ function NewBookingForm() {
                           type="button"
                           variant="ghost"
                           onClick={() => deleteItem(index)}
-                          className="h-9 w-8 p-0 rounded-lg text-red-500 hover:text-red-700 hover:bg-red-50 shrink-0"
+                          className="h-10 w-8 p-0 rounded-[5px] text-slate-400 hover:text-red-600 hover:bg-red-50 shrink-0"
                           title="Remove Row"
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
+                          <Trash2 className="w-4 h-4" />
                         </Button>
                       )}
-                      {index === items.length - 1 && (
+                      {index === items.length - 1 ? (
                         <Button
                           type="button"
                           onClick={addItem}
-                          className="h-9 w-9 p-0 rounded-[8px] bg-brand-primary/10 hover:bg-brand-primary/20 text-brand-primary border border-brand-primary/20 shadow-none shrink-0 flex items-center justify-center transition-colors"
+                          className="h-10 w-10 p-0 rounded-[5px] bg-slate-50 hover:bg-brand-primary/10 text-brand-primary border border-slate-300/85 hover:border-brand-primary/40 shadow-none shrink-0 flex items-center justify-center transition-colors"
                           title="Add New Row"
                         >
-                          <Plus className="w-4 h-4 stroke-[2.25]" />
+                          <Plus className="w-4.5 h-4.5 stroke-[2.25]" />
                         </Button>
+                      ) : items.length > 1 && (
+                        <div className="w-10 shrink-0" aria-hidden="true" />
                       )}
                     </div>
                   </div>
@@ -2288,29 +2335,29 @@ function NewBookingForm() {
 
         {/* Sections 4 & 5: Side-by-Side Grid */}
         <div className="relative z-10 focus-within:z-50 !overflow-visible">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 lg:gap-6 divide-y lg:divide-y-0 lg:divide-x divide-slate-100 items-stretch">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 lg:gap-4 divide-y lg:divide-y-0 lg:divide-x divide-slate-100 items-stretch">
             {/* Section 4: Additional Details */}
-            <div className="pr-0 lg:pr-4 flex flex-col justify-between">
+            <div className="pr-0 lg:pr-3 flex flex-col justify-between">
               <div>
                 <div className="flex items-center gap-2 pb-1 mb-1.5 border-b border-slate-100">
-                  <span className="w-1 h-2.5 bg-brand-primary/70 rounded-full inline-block"></span>
+                  <span className="w-1 h-2.5 bg-brand-primary/40 rounded-full inline-block"></span>
                   <span className="booking-section-title font-semibold text-slate-400 uppercase tracking-[0.08em]">
                     4. Additional Details
                   </span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  <div className="space-y-1 sm:max-w-[95%]">
-                    <Label className="text-xs font-semibold text-slate-800">Invoice No</Label>
-                    <Input name="invoiceNo" value={formData.invoiceNo} onChange={handleChange} placeholder="e.g. INV-101" className="h-8 text-xs sm:text-sm font-medium text-slate-800 rounded-[6px] border border-slate-400 text-right tabular-nums" />
+                  <div className="space-y-1">
+                    <Label className="booking-field-label font-semibold text-slate-800">Invoice No</Label>
+                    <Input name="invoiceNo" value={formData.invoiceNo} onChange={handleChange} placeholder="" className="h-10 text-sm xl:text-[15px] font-semibold text-slate-900 rounded-[5px] border border-slate-300/85" />
                     {renderError('invoiceNo')}
                   </div>
-                  <div className="space-y-1 sm:max-w-[95%]">
-                    <Label className="text-xs font-semibold text-slate-800">Value</Label>
-                    <Input name="value" value={formData.value} onChange={handleChange} placeholder="Goods Value" className="h-8 text-xs sm:text-sm font-medium text-slate-800 rounded-[6px] border border-slate-400 text-right tabular-nums" />
+                  <div className="space-y-1">
+                    <Label className="booking-field-label font-semibold text-slate-800">Value</Label>
+                    <Input name="value" value={formData.value} onChange={handleChange} placeholder="" className="h-10 text-sm xl:text-[15px] font-semibold text-slate-900 rounded-[5px] border border-slate-300/85 text-right tabular-nums" />
                     {renderError('value')}
                   </div>
-                  <div className="space-y-1 sm:max-w-[95%]">
-                    <Label className="text-xs font-semibold text-slate-800">Del. Type</Label>
+                  <div className="space-y-1">
+                    <Label className="booking-field-label font-semibold text-slate-800">Del. Type</Label>
                     <ThemeSelect
                       name="deliveryType"
                       value={formData.deliveryType}
@@ -2319,16 +2366,16 @@ function NewBookingForm() {
                         { value: 'Godown Delivery', label: 'Godown Delivery' },
                         { value: 'Door Delivery', label: 'Door Delivery' }
                       ]}
-                      className="flex h-9 w-full rounded-lg border border-gray-200 px-3 text-sm focus-visible:outline-none"
+                      className="flex h-10 w-full rounded-[5px] border border-slate-300/85 px-2.5 text-xs sm:text-sm xl:text-[15px] focus-visible:outline-none"
                     />
                   </div>
-                  <div className="space-y-1 sm:max-w-[95%]">
-                    <Label className="text-xs font-semibold text-slate-800">Pvt. Marka</Label>
-                    <Input name="pvtMarka" value={formData.pvtMarka} onChange={handleChange} placeholder="e.g. 50" className="h-8 text-xs sm:text-sm font-medium text-slate-800 rounded-[6px] border border-slate-400 text-right tabular-nums" />
+                  <div className="space-y-1">
+                    <Label className="booking-field-label font-semibold text-slate-800">Pvt. Marka</Label>
+                    <Input name="pvtMarka" value={formData.pvtMarka} onChange={handleChange} placeholder="" className="h-10 text-sm xl:text-[15px] font-semibold text-slate-900 rounded-[5px] border border-slate-300/85" />
                     {renderError('pvtMarka')}
                   </div>
-                  <div className="space-y-1 sm:max-w-[95%]">
-                    <Label className="text-xs font-semibold text-slate-800">GST Rate (%)</Label>
+                  <div className="space-y-1">
+                    <Label className="booking-field-label font-semibold text-slate-800">GST Rate (%)</Label>
                     <ThemeSelect
                       name="gstRate"
                       value={formData.gstRate}
@@ -2339,17 +2386,17 @@ function NewBookingForm() {
                         { value: '12', label: '12% GST' },
                         { value: '18', label: '18% GST' }
                       ]}
-                      className="flex h-9 w-full rounded-lg border border-gray-200 px-3 text-sm focus-visible:outline-none"
+                      className="flex h-10 w-full rounded-[5px] border border-slate-300/85 px-2.5 text-xs sm:text-sm xl:text-[15px] focus-visible:outline-none"
                     />
                   </div>
-                  <div className="space-y-1 sm:max-w-[95%]">
-                    <Label className="text-xs font-semibold text-slate-800">Custom GST (%)</Label>
+                  <div className="space-y-1">
+                    <Label className="booking-field-label font-semibold text-slate-800">Custom GST (%)</Label>
                     <Input
                       name="gstRate"
                       value={formData.gstRate}
                       onChange={handleChange}
-                      placeholder="e.g. 5 or 12"
-                      className="h-8 text-xs sm:text-sm font-medium text-slate-800 rounded-[6px] border border-slate-400 focus-visible:border-[2.5px] focus-visible:border-brand-primary focus-visible:ring-0 w-full"
+                      placeholder=""
+                      className="h-10 text-sm xl:text-[15px] font-semibold text-slate-900 rounded-[5px] border border-slate-300/85 text-right tabular-nums w-full"
                     />
                   </div>
                 </div>
@@ -2357,49 +2404,55 @@ function NewBookingForm() {
             </div>
 
             {/* Column 2 (Right): Section 5 + Action Buttons Stacked */}
-            <div className="pt-3 lg:pt-0 pl-0 lg:pl-4 flex flex-col justify-between gap-3">
+            <div className="pt-3 lg:pt-0 pl-0 lg:pl-3 flex flex-col justify-between gap-3">
               {/* Section 5: Financial Charges (Compact) */}
               <div>
                 <div className="flex items-center gap-2 pb-1 mb-1.5 border-b border-slate-100">
-                  <span className="w-1 h-2.5 bg-brand-primary/70 rounded-full inline-block"></span>
+                  <span className="w-1 h-2.5 bg-brand-primary/40 rounded-full inline-block"></span>
                   <span className="booking-section-title font-semibold text-slate-400 uppercase tracking-[0.08em]">
                     5. Charges & Financials
                   </span>
                 </div>
                 <div className="space-y-2.5">
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                    <div className="space-y-1 sm:max-w-[95%]">
-                      <Label className="text-xs font-semibold text-slate-800">Freight</Label>
-                      <Input name="freightAmount" value={formData.freightAmount} onChange={handleChange} placeholder="0.00" className="h-8 text-xs sm:text-sm font-medium text-slate-800 rounded-[6px] border border-slate-400 text-right tabular-nums" />
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 items-end">
+                    <div className="space-y-1 min-w-0">
+                      <Label className="booking-field-label font-semibold text-slate-800 whitespace-nowrap block">Freight</Label>
+                      <Input name="freightAmount" value={formData.freightAmount} onChange={handleChange} placeholder="0.00" className="h-10 text-xs sm:text-sm xl:text-[15px] font-semibold text-slate-900 rounded-[5px] border border-slate-300/85 text-right tabular-nums" />
                     </div>
-                    <div className="space-y-1 sm:max-w-[95%]">
-                      <Label className="text-xs font-semibold text-slate-800">PF</Label>
-                      <Input name="pf" value={formData.pf} onChange={handleChange} placeholder="0.00" className="h-8 text-xs sm:text-sm font-medium text-slate-800 rounded-[6px] border border-slate-400 text-right tabular-nums" />
+                    <div className="space-y-1 min-w-0">
+                      <Label className="booking-field-label font-semibold text-slate-800 whitespace-nowrap block">PF</Label>
+                      <Input name="pf" value={formData.pf} onChange={handleChange} placeholder="0.00" className="h-10 text-xs sm:text-sm xl:text-[15px] font-semibold text-slate-900 rounded-[5px] border border-slate-300/85 text-right tabular-nums" />
                     </div>
-                    <div className="space-y-1 sm:max-w-[95%]">
-                      <Label className="text-xs font-semibold text-slate-800">Labour (Hamali)</Label>
-                      <Input name="labour" value={formData.labour} onChange={handleChange} placeholder="0.00" className="h-8 text-xs sm:text-sm font-medium text-slate-800 rounded-[6px] border border-slate-400 text-right tabular-nums" />
+                    <div className="space-y-1 min-w-0">
+                      <Label className="booking-field-label font-semibold text-slate-800 whitespace-nowrap block" title="Labour (Hamali)">
+                        <span className="xl:hidden">Hamali</span>
+                        <span className="hidden xl:inline">Labour (Hamali)</span>
+                      </Label>
+                      <Input name="labour" value={formData.labour} onChange={handleChange} placeholder="0.00" className="h-10 text-xs sm:text-sm xl:text-[15px] font-semibold text-slate-900 rounded-[5px] border border-slate-300/85 text-right tabular-nums" />
                     </div>
-                    <div className="space-y-1 sm:max-w-[95%]">
-                      <Label className="text-xs font-semibold text-slate-800">
+                    <div className="space-y-1 min-w-0">
+                      <Label className="booking-field-label font-semibold text-slate-800 whitespace-nowrap block">
                         {isManual ? 'Tempo Chg.' : 'DD Chg.'}
                       </Label>
-                      <Input name="ddCharge" value={formData.ddCharge} onChange={handleChange} placeholder="0.00" className="h-8 text-xs sm:text-sm font-medium text-slate-800 rounded-[6px] border border-slate-400 text-right tabular-nums" />
+                      <Input name="ddCharge" value={formData.ddCharge} onChange={handleChange} placeholder="0.00" className="h-10 text-xs sm:text-sm xl:text-[15px] font-semibold text-slate-900 rounded-[5px] border border-slate-300/85 text-right tabular-nums" />
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-0.5">
-                    <div className="space-y-1 sm:max-w-[95%]">
-                      <Label className="text-xs font-semibold text-slate-800">Local Collection</Label>
-                      <Input name="localCollection" value={formData.localCollection} onChange={handleChange} placeholder="0.00" className="h-8 text-xs sm:text-sm font-medium text-slate-800 rounded-[6px] border border-slate-400 text-right tabular-nums" />
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-0.5 items-end">
+                    <div className="space-y-1 min-w-0">
+                      <Label className="booking-field-label font-semibold text-slate-800 whitespace-nowrap block" title="Local Collection">
+                        <span className="xl:hidden">Local Chg.</span>
+                        <span className="hidden xl:inline">Local Collection</span>
+                      </Label>
+                      <Input name="localCollection" value={formData.localCollection} onChange={handleChange} placeholder="0.00" className="h-10 text-xs sm:text-sm xl:text-[15px] font-semibold text-slate-900 rounded-[5px] border border-slate-300/85 text-right tabular-nums" />
                     </div>
-                    <div className="space-y-1 sm:max-w-[95%]">
-                      <Label className="text-xs font-semibold text-slate-800">Bilty Chg.</Label>
-                      <Input name="biltyCharge" value={formData.biltyCharge} onChange={handleChange} placeholder="10.00" className="h-8 text-xs sm:text-sm font-medium text-slate-800 rounded-[6px] border border-slate-400 text-right tabular-nums" />
+                    <div className="space-y-1 min-w-0">
+                      <Label className="booking-field-label font-semibold text-slate-800 whitespace-nowrap block">Bilty Chg.</Label>
+                      <Input name="biltyCharge" value={formData.biltyCharge} onChange={handleChange} placeholder="10.00" className="h-10 text-xs sm:text-sm xl:text-[15px] font-semibold text-slate-900 rounded-[5px] border border-slate-300/85 text-right tabular-nums" />
                     </div>
-                    <div className="space-y-1 sm:max-w-[95%]">
-                      <Label className="text-xs font-semibold text-slate-800">Total Amount</Label>
-                      <div className="h-9 rounded-lg border border-emerald-300 bg-emerald-50 text-emerald-900 flex items-center px-3 font-bold text-sm">
+                    <div className="space-y-1 min-w-0">
+                      <Label className="booking-field-label font-semibold text-slate-800 whitespace-nowrap block">Total Amount</Label>
+                      <div className="h-10 rounded-[5px] border border-emerald-400/80 bg-emerald-50/70 text-emerald-900 flex items-center justify-end px-3 font-bold text-[15px] tabular-nums">
                         {'\u20B9'} {totals.total.toFixed(2)}
                       </div>
                     </div>
@@ -2408,36 +2461,33 @@ function NewBookingForm() {
               </div>
 
               {/* Action Buttons - Sits strictly under Section 5 on the right */}
-              <div className="pt-2 border-t border-slate-100 flex items-center justify-end gap-2">
+              <div className="pt-2.5 border-t border-slate-100 flex items-center justify-end gap-2.5">
                 <Button
                   variant="outline"
                   type="button"
                   onClick={() => router.back()}
-                  className="h-9 px-4 rounded-[8px] border border-gray-300 hover:bg-gray-50 text-xs font-semibold text-slate-700 shadow-none transition-colors"
+                  className="h-10 px-5 rounded-[5px] border border-gray-300 hover:bg-gray-50 text-sm font-semibold text-slate-700 shadow-none transition-colors"
                 >
                   Cancel
                 </Button>
                 <Button
-                  type="submit"
-                  onClick={() => setSubmitAction('save')}
+                  type="button"
+                  onClick={() => submitBooking('save')}
                   disabled={isLoading}
-                  className="h-9 px-4 rounded-[8px] bg-white border border-gray-300 hover:bg-gray-50 text-slate-700 text-xs font-semibold shadow-none transition-colors"
+                  className="h-10 px-5 rounded-[5px] bg-white border border-gray-300 hover:bg-gray-50 text-slate-700 text-sm font-semibold shadow-none transition-colors"
                 >
                   {isLoading && submitAction === 'save' ? 'Submitting...' : 'Submit & Exit'}
                 </Button>
                 <Button
                   id="save-print-share-btn"
-                  type="submit"
-                  onClick={() => {
-                    submitActionRef.current = 'print';
-                    setSubmitAction('print');
-                  }}
+                  type="button"
+                  onClick={() => submitBooking('print')}
                   disabled={isLoading}
-                  className="h-9 px-4.5 rounded-[8px] bg-brand-primary hover:bg-brand-primary-dark text-white text-xs font-semibold shadow-none flex items-center gap-1.5 transition-all"
+                  className="h-10 px-6 rounded-[5px] bg-brand-primary hover:bg-brand-primary-dark text-white text-sm font-bold shadow-none flex items-center gap-2 transition-all"
                 >
                   {isLoading && submitAction === 'print' ? 'Printing...' : (
                     <>
-                      <Printer className="w-3.5 h-3.5" /> Save & Print
+                      <Printer className="w-4 h-4" /> Save & Print
                       
                     </>
                   )}
@@ -2517,7 +2567,7 @@ function NewBookingForm() {
           <div ref={activeModalContainerRef} className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in duration-200">
             <div className="bg-white rounded-2xl shadow-2xl border border-slate-100 max-w-md w-full p-6 space-y-4 animate-in zoom-in-95 duration-200">
               <div className="flex items-start gap-3.5">
-                <div className="w-11 h-11 rounded-full bg-amber-100/80 border border-amber-200 flex items-center justify-center shrink-0">
+                <div className="w-11 h-10 rounded-full bg-amber-100/80 border border-amber-200 flex items-center justify-center shrink-0">
                   <AlertTriangle className="w-6 h-6 text-amber-600" />
                 </div>
                 <div>
@@ -2538,7 +2588,7 @@ function NewBookingForm() {
                   type="button"
                   variant="outline"
                   onClick={() => setShowChangeEwbModal(false)}
-                  className="h-9 px-4 rounded-lg border-slate-300 text-slate-700 hover:bg-slate-100 text-xs font-semibold"
+                  className="h-9 px-4 rounded-lg border-slate-300/85 text-slate-700 hover:bg-slate-100 text-xs font-semibold"
                 >
                   Cancel
                 </Button>
@@ -2557,7 +2607,7 @@ function NewBookingForm() {
         {/* E-Way Bill Expired Modal (Strict GST Rule & Optional WhatsApp Alert to Party) */}
         {showEwbExpiredModal && expiredEwbInfo && (
           <div ref={activeModalContainerRef} className="fixed inset-0 z-[10000] flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4 animate-in fade-in duration-150">
-            <div className="bg-white rounded-2xl shadow-2xl border border-slate-300/90 max-w-lg w-full overflow-hidden animate-in zoom-in-95 duration-150">
+            <div className="bg-white rounded-2xl shadow-2xl border border-slate-300/85/90 max-w-lg w-full overflow-hidden animate-in zoom-in-95 duration-150">
               {/* Header */}
               <div className="px-5 py-4 border-b border-slate-200/80 bg-rose-50/50 flex items-start gap-3">
                 <div className="w-10 h-10 rounded-xl bg-rose-100 border border-rose-200/80 flex items-center justify-center shrink-0">
@@ -2620,7 +2670,7 @@ function NewBookingForm() {
                       const waLink = getWhatsAppShareLink(expiredEwbInfo.consignorPhone, message);
                       window.open(waLink, 'whatsapp_share_tab');
                     }}
-                    className="h-8.5 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-none flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
+                    className="h-9 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-none flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
                   >
                     <span>WhatsApp Party</span>
                   </Button>
@@ -2637,7 +2687,7 @@ function NewBookingForm() {
                       setErrors(prev => { const c = { ...prev }; delete c.ewayBillNo; return c; });
                       handleFetchEwayBill(ewbToRetry, true);
                     }}
-                    className="h-8.5 px-3 rounded-lg bg-brand-primary hover:bg-brand-primary-dark text-white text-xs font-semibold shadow-none flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                    className="h-9 px-3 rounded-lg bg-brand-primary hover:bg-brand-primary-dark text-white text-xs font-semibold shadow-none flex items-center gap-1.5 transition-colors whitespace-nowrap"
                   >
                     <RefreshCw className="w-3.5 h-3.5" />
                     Retry Fetch
@@ -2649,7 +2699,7 @@ function NewBookingForm() {
                       setShowEwbExpiredModal(false);
                       setFormData(prev => ({ ...prev, ewayBillNo: '' }));
                     }}
-                    className="h-8.5 px-3 rounded-lg border-slate-300 text-slate-700 hover:bg-slate-100 text-xs font-semibold shadow-none whitespace-nowrap"
+                    className="h-9 px-3 rounded-lg border-slate-300/85 text-slate-700 hover:bg-slate-100 text-xs font-semibold shadow-none whitespace-nowrap"
                   >
                     Close &amp; Clear
                   </Button>
@@ -2708,7 +2758,7 @@ function NewBookingForm() {
                         }
                       }}
                       placeholder="ex. Ahmedabad"
-                      className={`h-10 text-sm font-semibold text-slate-900 rounded-[8px] ${quickBranchErrors.name ? 'border-red-500' : 'border-slate-400'}`}
+                      className={`h-10 text-sm font-semibold text-slate-900 rounded-[8px] ${quickBranchErrors.name ? 'border-red-500' : 'border-slate-300/85'}`}
                     />
                     {quickBranchErrors.name && <p className="text-red-500 text-xs font-semibold mt-1">{quickBranchErrors.name}</p>}
                   </div>
@@ -2742,7 +2792,7 @@ function NewBookingForm() {
                         onBlur={() => setTimeout(() => setShowAreaDropdown(false), 200)}
                         placeholder="Type area (e.g. Varachha)..."
                         autoComplete="off"
-                        className="h-10 pr-8 text-sm font-semibold text-slate-900 rounded-[8px] border-slate-400"
+                        className="h-10 pr-8 text-sm font-semibold text-slate-900 rounded-[8px] border-slate-300/85"
                       />
                       {isSearchingArea && (
                         <div className="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center pointer-events-none">
@@ -2789,7 +2839,7 @@ function NewBookingForm() {
                         onChange={(e) => handleQuickPincodeChange(e.target.value)}
                         placeholder="ex. 380015"
                         maxLength={6}
-                        className={`h-10 pr-8 text-sm font-semibold text-slate-900 rounded-[8px] border-slate-400 ${quickBranchErrors.pincode ? 'border-red-500' : ''}`}
+                        className={`h-10 pr-8 text-sm font-semibold text-slate-900 rounded-[8px] border-slate-300/85 ${quickBranchErrors.pincode ? 'border-red-500' : ''}`}
                       />
                       {isFetchingQuickPincode && (
                         <div className="absolute right-2.5 top-1/2 -translate-y-1/2 w-4 h-4 border-2 border-brand-primary border-t-transparent rounded-full animate-spin"></div>
@@ -2839,7 +2889,7 @@ function NewBookingForm() {
                           }
                         }}
                         placeholder="Search State..."
-                        className={`h-10 text-sm font-semibold text-slate-900 rounded-[8px] ${quickBranchErrors.state ? 'border-red-500' : 'border-slate-400'}`}
+                        className={`h-10 text-sm font-semibold text-slate-900 rounded-[8px] ${quickBranchErrors.state ? 'border-red-500' : 'border-slate-300/85'}`}
                       />
                     </div>
                     {quickBranchErrors.state && <p className="text-red-500 text-xs font-semibold mt-1">{quickBranchErrors.state}</p>}
@@ -2852,7 +2902,7 @@ function NewBookingForm() {
                       value={quickBranchData.city}
                       onChange={(e) => setQuickBranchData(prev => ({ ...prev, city: e.target.value }))}
                       placeholder="e.g. Ahmedabad"
-                      className="h-10 text-sm font-semibold text-slate-900 rounded-[8px] border border-slate-400"
+                      className="h-10 text-sm font-semibold text-slate-900 rounded-[8px] border border-slate-300/85"
                     />
                   </div>
                 </div>
@@ -2864,7 +2914,7 @@ function NewBookingForm() {
                   variant="outline"
                   onClick={closeQuickBranchModal}
                   disabled={isSavingQuickBranch}
-                  className="h-10 px-4 rounded-lg border-slate-300 text-slate-700 hover:bg-slate-100 text-xs font-semibold cursor-pointer"
+                  className="h-10 px-4 rounded-lg border-slate-300/85 text-slate-700 hover:bg-slate-100 text-xs font-semibold cursor-pointer"
                 >
                   Cancel
                 </Button>

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -16,6 +16,7 @@ import { ArrowLeft, Plus, Trash2, X, Loader2, Truck, User, Building2 } from 'luc
 import { useUserStore } from '@/store/useUserStore';
 import { BranchAutocomplete } from '@/components/ui/branch-autocomplete';
 import { PortalDropdown } from '@/components/ui/portal-dropdown';
+import { advanceToNextField, formatBranchOptions } from '@/lib/form-nav';
 import { AGENT_TYPES } from '@/config/constants';
 
 export default function EditCrossingPage() {

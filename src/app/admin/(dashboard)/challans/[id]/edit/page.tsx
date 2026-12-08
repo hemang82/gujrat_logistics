@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -12,6 +12,8 @@ import { invalidateLiveCache } from '@/lib/liveCache';
 import { ThemeSelect } from '@/components/ui/theme-select';
 import { SearchSelect } from '@/components/ui/search-select';
 import { DatePicker } from '@/components/ui/date-picker';
+import { PortalDropdown } from '@/components/ui/portal-dropdown';
+import { advanceToNextField, formatBranchOptions } from '@/lib/form-nav';
 import { ArrowLeft, Plus, Trash2, X, Loader2, Truck, User, Building2 } from 'lucide-react';
 import { useUserStore } from '@/store/useUserStore';
 import { BranchAutocomplete } from '@/components/ui/branch-autocomplete';
@@ -90,6 +92,11 @@ export default function EditChallanPage() {
   const [lrSuggestions, setLrSuggestions] = useState<any[]>([]);
   const [showLrDropdown, setShowLrDropdown] = useState(false);
   const [lrHighlightIndex, setLrHighlightIndex] = useState(-1);
+
+  const lrAnchorRef = useRef<HTMLDivElement>(null);
+  const truckAnchorRef = useRef<HTMLDivElement>(null);
+  const driverAnchorRef = useRef<HTMLDivElement>(null);
+  const agentAnchorRef = useRef<HTMLDivElement>(null);
 
   const [showAgentDropdown, setShowAgentDropdown] = useState(false);
   const agentSuggestions = agentsList.filter(a => a.value.toLowerCase().includes(formData.agent.toLowerCase()));
@@ -179,11 +186,7 @@ export default function EditChallanPage() {
         const branchesData = await branchesRes.json();
         let loadedBranches: any[] = [];
         if (branchesData?.branches) {
-          loadedBranches = branchesData.branches.map((b: any) => ({
-            value: b._id,
-            label: b.name,
-            code: b.code || b.name.substring(0, 3).toUpperCase()
-          }));
+          loadedBranches = formatBranchOptions(branchesData.branches);
           setBranchesList(loadedBranches);
         }
 
@@ -617,11 +620,7 @@ export default function EditChallanPage() {
     return true;
   };
 
-  // Keyboard Shortcut: Enter to update Challan
-  // Enter inside form inputs must not auto-submit; only Submit button submits.
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const submitChallan = useCallback(async () => {
     if (!validateForm()) return;
 
     setIsLoading(true);
@@ -655,7 +654,21 @@ export default function EditChallanPage() {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [formData, loadedLrs, id, router]);
+
+  // Ctrl + S to quick-save Challan
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        if (!isLoading) {
+          submitChallan();
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [submitChallan, isLoading]);
 
   const handleReset = () => {
     setFormData(prev => ({
@@ -957,13 +970,13 @@ export default function EditChallanPage() {
   return (
     <div className="w-full pb-4">
       {/* Compact Header Bar - Synced with LR Booking */}
-      <div className="mb-2.5 flex items-center justify-between bg-white py-2 px-3.5 rounded-xl shadow-xs border border-slate-200/90">
+      <div className="mb-2.5 flex items-center justify-between bg-white py-2 px-3.5 rounded-[5px] border border-slate-200/90">
         <div className="flex items-center gap-3">
           <Button
             type="button"
             onClick={() => router.back()}
             variant="outline"
-            className="h-8 w-8 p-0 rounded-lg shrink-0 text-gray-600 hover:text-brand-primary hover:bg-brand-primary/10 transition-colors border border-gray-200"
+            className="h-8 w-8 p-0 rounded-[5px] shrink-0 text-gray-600 hover:text-brand-primary hover:bg-brand-primary/10 transition-colors border border-gray-200 cursor-pointer"
             title="Go Back"
           >
             <ArrowLeft className="w-4 h-4" />
@@ -975,11 +988,16 @@ export default function EditChallanPage() {
             <p className="text-[11px] text-gray-500 leading-tight mt-0.5">Modify truck dispatch manifest and load contents</p>
           </div>
         </div>
+        <div className="hidden sm:flex items-center gap-2 text-[11px] font-medium text-slate-400">
+          <span>Enter Next Field</span>
+          <span>•</span>
+          <span>Ctrl + S Save</span>
+        </div>
       </div>
 
       <form
         id="edit-challan-form"
-        onSubmit={handleSubmit}
+        onSubmit={(e) => e.preventDefault()}
         onKeyDown={(e) => {
           if (e.key === 'Enter') {
             const target = e.target as HTMLElement;
@@ -996,13 +1014,13 @@ export default function EditChallanPage() {
       >
         
         {/* Unified Single Sheet Card Container */}
-        <div className="bg-white border border-slate-200/90 shadow-xs rounded-xl p-3.5 sm:p-5 relative z-10 !overflow-visible space-y-5">
+        <div className="bg-white border border-slate-200/90 rounded-[5px] p-3.5 sm:p-5 relative z-10 !overflow-visible space-y-4">
           
           {/* Section 1: Fillup Information */}
           <div className="relative z-40 !overflow-visible">
-            <div className="flex items-center gap-2 pb-2 mb-3.5 border-b border-slate-100">
-              <span className="w-1.5 h-3.5 bg-brand-primary rounded-full inline-block"></span>
-              <span className="text-[11px] font-bold text-slate-700 tracking-wider uppercase">
+            <div className="flex items-center gap-2 pb-1 mb-2 border-b border-slate-100">
+              <span className="w-1 h-2.5 bg-brand-primary/70 rounded-full inline-block"></span>
+              <span className="booking-section-title font-semibold text-slate-400 uppercase tracking-[0.08em]">
                 1. Fillup Information
               </span>
             </div>
@@ -1010,9 +1028,9 @@ export default function EditChallanPage() {
             {/* Row 1: Primary Document Details (4 Balanced Columns) */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <div className="space-y-1">
-                <Label className="text-xs font-bold text-slate-800">Branch</Label>
+                <Label className="booking-field-label font-semibold text-slate-800">Branch</Label>
                 {userBranch ? (
-                  <Input name="branch" value={user?.branchName || getBranchLabel(formData.branch) || formData.branch} readOnly disabled tabIndex={-1} className="h-9 text-sm bg-slate-100/70 text-slate-500 cursor-not-allowed select-none rounded-[8px] font-medium border border-[#64748b59]" />
+                  <Input name="branch" value={user?.branchName || getBranchLabel(formData.branch) || formData.branch} readOnly disabled tabIndex={-1} className="h-10 text-sm xl:text-[15px] bg-slate-100 text-slate-600 cursor-not-allowed select-none rounded-[5px] font-medium border border-slate-200" />
                 ) : (
                   <ThemeSelect
                     name="branch"
@@ -1022,17 +1040,17 @@ export default function EditChallanPage() {
                       { value: '', label: 'Select Branch' },
                       ...branchesList
                     ]}
-                    className="flex h-9 w-full rounded-[8px] border border-gray-200 px-3 text-sm focus-visible:outline-none"
+                    className="flex h-10 w-full rounded-[5px] border border-slate-300/85 px-3 text-sm xl:text-[15px] focus-visible:outline-none"
                   />
                 )}
               </div>
               <div className="space-y-1">
-                <Label className="text-xs font-bold text-slate-800">Challan number (CH Number)</Label>
-                <Input name="challanNumber" value={formData.challanNumber} readOnly disabled tabIndex={-1} placeholder="e.g. 819" className="h-9 text-sm font-bold rounded-[8px] bg-slate-100/70 text-brand-primary/80 cursor-not-allowed select-none border border-[#64748b59]" />
+                <Label className="booking-field-label font-semibold text-slate-800">Challan number (CH Number)</Label>
+                <Input name="challanNumber" value={formData.challanNumber} readOnly disabled tabIndex={-1} placeholder="" className="h-10 text-sm xl:text-[15px] font-bold rounded-[5px] bg-slate-100 text-brand-primary/80 cursor-not-allowed select-none border border-slate-200" />
                 {renderError('challanNumber')}
               </div>
               <div className="space-y-1">
-                <Label className="text-xs font-bold text-slate-800">LR Type</Label>
+                <Label className="booking-field-label font-semibold text-slate-800">LR Type</Label>
                 <ThemeSelect
                   name="bookingCrossing"
                   value={formData.bookingCrossing}
@@ -1043,11 +1061,11 @@ export default function EditChallanPage() {
                     { value: 'Crossing', label: 'Crossing' }
                   ]}
                   disabled
-                  className="flex h-9 w-full rounded-[8px] border border-[#64748b59] px-3 text-sm focus-visible:outline-none bg-slate-100/70 text-slate-500 font-medium cursor-not-allowed select-none !opacity-100"
+                  className="flex h-10 w-full rounded-[5px] border border-slate-200 px-3 text-sm xl:text-[15px] focus-visible:outline-none bg-slate-100 text-slate-500 font-medium cursor-not-allowed select-none !opacity-100"
                 />
               </div>
               <div className="space-y-1">
-                <Label className="text-xs font-bold text-slate-800">Challan Date <span className="text-red-500">*</span></Label>
+                <Label className="booking-field-label font-semibold text-slate-800">Challan Date <span className="text-red-500">*</span></Label>
                 <DatePicker 
                   value={formData.challanDate} 
                   onChange={(date) => {
@@ -1058,7 +1076,7 @@ export default function EditChallanPage() {
                       setErrors(newErrors);
                     }
                   }}
-                  className={`!h-9 rounded-[8px] text-sm ${errors.challanDate ? 'border-red-500' : 'border-gray-200'}`}
+                  className={`!h-10 rounded-[5px] text-sm xl:text-[15px] ${errors.challanDate ? 'border-red-500' : 'border-slate-300/85'}`}
                 />
                 {renderError('challanDate')}
               </div>
@@ -1067,7 +1085,7 @@ export default function EditChallanPage() {
             {/* Row 2: Target & Loading Filter Controls (3 Proportional Columns) */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3">
               <div className="space-y-1">
-                <Label className="text-xs font-bold text-slate-800">All / Branchwise</Label>
+                <Label className="booking-field-label font-semibold text-slate-800">All / Branchwise</Label>
                 <ThemeSelect
                   name="allBranchwise"
                   value={formData.allBranchwise}
@@ -1077,11 +1095,11 @@ export default function EditChallanPage() {
                     { value: 'All', label: 'All Branches' },
                     { value: 'Branchwise', label: 'Specific Branch' }
                   ]}
-                  className="flex h-9 w-full rounded-[8px] border border-gray-200 px-3 text-sm focus-visible:outline-none"
+                  className="flex h-10 w-full rounded-[5px] border border-slate-300/85 px-3 text-sm xl:text-[15px] focus-visible:outline-none"
                 />
               </div>
               <div className="space-y-1">
-                <Label className="text-xs font-bold text-slate-800">Adding Method</Label>
+                <Label className="booking-field-label font-semibold text-slate-800">Adding Method</Label>
                 <ThemeSelect
                   name="selectiveDefault"
                   value={formData.selectiveDefault}
@@ -1091,11 +1109,11 @@ export default function EditChallanPage() {
                     { value: 'Selective', label: 'Selective (Manual)' },
                     { value: 'Default', label: 'Default (Pending)' }
                   ]}
-                  className="flex h-9 w-full rounded-[8px] border border-gray-200 px-3 text-sm focus-visible:outline-none"
+                  className="flex h-10 w-full rounded-[5px] border border-slate-300/85 px-3 text-sm xl:text-[15px] focus-visible:outline-none"
                 />
               </div>
               <div className="space-y-1">
-                <Label className="text-xs font-bold text-slate-800">
+                <Label className="booking-field-label font-semibold text-slate-800">
                   LR To Branch
                 </Label>
                 <div className="relative">
@@ -1104,9 +1122,9 @@ export default function EditChallanPage() {
                     value={formData.lrToBranch}
                     onChange={handleChange as any}
                     options={branchesList}
-                    placeholder={formData.allBranchwise === 'All' ? 'Disabled for All Branches' : 'Search LR to Branch...'}
+                    placeholder={formData.allBranchwise === 'All' ? 'Disabled' : 'Select Branch'}
                     disabled={formData.allBranchwise === 'All'}
-                    className={formData.allBranchwise === 'All' ? 'bg-slate-100/70 text-slate-400 cursor-not-allowed select-none' : ''}
+                    className={`h-10 text-sm xl:text-[15px] ${formData.allBranchwise === 'All' ? 'bg-slate-100 border-slate-200 text-slate-500 cursor-not-allowed select-none' : ''}`}
                   />
                 </div>
               </div>
@@ -1115,10 +1133,10 @@ export default function EditChallanPage() {
 
           {/* Section 2: LR Scanning / Manual Entry */}
           <div className="relative z-10 !overflow-visible pt-1">
-            <div className="flex items-center justify-between pb-2 mb-3.5 border-b border-slate-100">
+            <div className="flex items-center justify-between pb-1 mb-2 border-b border-slate-100">
               <div className="flex items-center gap-2">
-                <span className="w-1.5 h-3.5 bg-brand-primary rounded-full inline-block"></span>
-                <span className="text-[11px] font-bold text-slate-700 tracking-wider uppercase">
+                <span className="w-1 h-2.5 bg-brand-primary/70 rounded-full inline-block"></span>
+                <span className="booking-section-title font-semibold text-slate-400 uppercase tracking-[0.08em]">
                   2. Scan / Add Lorry Receipt
                 </span>
               </div>
@@ -1293,7 +1311,7 @@ export default function EditChallanPage() {
               <>
               <div className="overflow-x-auto border border-slate-300/90 rounded-lg overflow-hidden mt-2 bg-white">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-brand-primary/[0.06] border-b border-brand-primary/20 booking-table-header font-semibold uppercase tracking-wider text-slate-600">
+                  <thead className="bg-slate-50/90 border-b border-slate-200/80 booking-table-header font-bold uppercase tracking-wider text-slate-700">
                     <tr className="divide-x divide-slate-200/80">
                       <th className="p-3 w-12 text-center">Sr.</th>
                       <th className="p-3 w-10 text-center">
@@ -1823,21 +1841,17 @@ export default function EditChallanPage() {
             type="button" 
             onClick={handleReset}
             variant="outline"
-            className="h-9 px-4 rounded-[8px] border border-gray-300 hover:bg-gray-50 text-xs font-semibold text-slate-700 shadow-xs transition-colors"
+            className="h-10 px-4 rounded-[5px] border border-slate-300/85 hover:bg-slate-50 text-sm font-semibold text-slate-700 shadow-none transition-colors cursor-pointer"
           >
             Reset
           </Button>
           <Button 
-            type="submit" 
+            type="button" 
             disabled={isLoading} 
-            className="h-9 px-5 rounded-[8px] bg-brand-primary hover:bg-brand-primary-dark text-white text-xs font-bold shadow-md transition-all flex items-center gap-1.5"
+            onClick={submitChallan}
+            className="h-10 px-5 rounded-[5px] bg-brand-primary hover:bg-brand-primary-dark text-white text-sm font-semibold shadow-none transition-all flex items-center gap-1.5 cursor-pointer"
           >
-            {isLoading ? 'Updating...' : (
-              <>
-                Update Challan
-                <kbd className="hidden sm:inline-block ml-1 px-1.5 py-0.5 text-[10px] font-mono bg-white/20 rounded text-white">↵ Enter</kbd>
-              </>
-            )}
+            {isLoading ? 'Updating...' : 'Update Challan'}
           </Button>
         </div>
 

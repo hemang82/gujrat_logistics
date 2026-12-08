@@ -235,15 +235,15 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="bg-brand-primary/[0.06] text-slate-800 text-[11px] font-semibold uppercase tracking-wider border-b border-brand-primary/20 divide-x divide-brand-primary/15 whitespace-nowrap">
-                  <th className="py-2.5 px-3.5 w-14 text-center">Sr.</th>
-                  <th className="py-2.5 px-3.5">LR Number</th>
-                  <th className="py-2.5 px-3.5">Date</th>
-                  <th className="py-2.5 px-3.5">Consignor (Sender)</th>
-                  <th className="py-2.5 px-3.5">Consignee (Receiver)</th>
-                  <th className="py-2.5 px-3.5">Route</th>
-                  <th className="py-2.5 px-3.5 text-right pr-5">Amount</th>
-                  <th className="py-2.5 px-3.5 text-center">Status</th>
-                  <th className="py-2.5 px-3.5 text-left w-40">Actions</th>
+                  <th className="py-2 px-2 xl:px-3 w-10 text-center">Sr.</th>
+                  <th className="py-2 px-1.5 xl:px-2 w-20 xl:w-24">LR Number</th>
+                  <th className="py-2 px-1.5 xl:px-2 w-20 xl:w-24">Date</th>
+                  <th className="py-2 px-2 xl:px-3">Consignor (Sender)</th>
+                  <th className="py-2 px-2 xl:px-3">Consignee (Receiver)</th>
+                  <th className="py-2 px-2 w-28 xl:w-36">Route</th>
+                  <th className="py-2 px-1.5 xl:px-2 w-20 xl:w-24 text-right">Amount</th>
+                  <th className="py-2 px-2 xl:px-3 text-left w-32 xl:w-36">Actions</th>
+                  <th className="py-2 px-1.5 w-28 text-center">Status</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200/80 text-[13px]">
@@ -263,10 +263,10 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
                 ) : (
                   bookings.map((booking: any, index: number) => (
                     <tr key={booking._id.toString()} className="odd:bg-white even:bg-slate-50/40 hover:bg-emerald-50/40 transition-colors divide-x divide-slate-200/60 whitespace-nowrap">
-                      <td className="py-2.5 px-3.5 text-xs text-slate-600 font-medium text-center tabular-nums">
+                      <td className="py-1.5 px-2 xl:px-3 text-xs text-slate-600 font-medium text-center tabular-nums">
                         {(page - 1) * limit + index + 1}
                       </td>
-                      <td className="py-2.5 px-3.5">
+                      <td className="py-1.5 px-1.5 xl:px-2 w-20 xl:w-24">
                         <Link 
                           href={`/admin/bookings/${booking._id}`}
                           className="font-semibold text-brand-primary hover:text-emerald-800 hover:underline inline-block"
@@ -275,38 +275,24 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
                           LR-{booking.lrNumber}
                         </Link>
                       </td>
-                      <td className="py-2.5 px-3.5 text-slate-700 font-medium tabular-nums">
+                      <td className="py-1.5 px-1.5 xl:px-2 w-20 xl:w-24 text-slate-700 font-medium tabular-nums">
                         {formatDate(booking.bookingDate)}
                       </td>
-                      <td className="py-2.5 px-3.5 font-medium text-slate-900 max-w-[190px] truncate" title={booking.consignor?.name}>
+                      <td className="py-1.5 px-2 xl:px-3 font-medium text-slate-900 max-w-[130px] xl:max-w-[180px] truncate" title={booking.consignor?.name}>
                         {booking.consignor?.name || <span className="text-slate-400 font-normal">N/A</span>}
                       </td>
-                      <td className="py-2.5 px-3.5 font-medium text-slate-800 max-w-[190px] truncate" title={booking.consignee?.name}>
+                      <td className="py-1.5 px-2 xl:px-3 font-medium text-slate-800 max-w-[130px] xl:max-w-[180px] truncate" title={booking.consignee?.name}>
                         {booking.consignee?.name || <span className="text-slate-400 font-normal">N/A</span>}
                       </td>
-                      <td className="py-2.5 px-3.5 text-slate-700 font-medium capitalize">
+                      <td className="py-1.5 px-2 text-slate-700 font-medium capitalize w-28 xl:w-36 max-w-[112px] xl:max-w-[144px] truncate">
                         {booking.bookingBranch?.name || booking.branch?.name || <span className="text-slate-400 font-normal">N/A</span>}
-                        <span className="mx-1.5 text-slate-400">➔</span>
+                        <span className="mx-1 text-slate-400">➔</span>
                         {booking.destinationBranch?.name || booking.deliveryLocation || <span className="text-slate-400 font-normal">N/A</span>}
                       </td>
-                      <td className="py-2.5 px-3.5 text-[13px] font-semibold text-slate-900 text-right pr-5 tabular-nums">
+                      <td className="py-1.5 px-1.5 xl:px-2 w-20 xl:w-24 text-[13px] font-semibold text-slate-900 text-right tabular-nums">
                         {formatCurrency(booking.charges?.totalAmount)}
                       </td>
-                      <td className="py-2 px-3.5">
-                        <div className="flex justify-center">
-                          <BookingStatusDropdown
-                            bookingId={booking._id.toString()}
-                            currentStatus={booking.status || 'pending'}
-                            disabled={
-                              !canEditBooking ||
-                              assignedBookingIds.has(booking._id.toString()) ||
-                              booking.status === 'delivered' ||
-                              booking.status === 'cancelled'
-                            }
-                          />
-                        </div>
-                      </td>
-                      <td className="py-2 px-3.5 text-left w-40">
+                      <td className="py-1.5 px-2 xl:px-3 text-left w-32 xl:w-36">
                         <div className="flex justify-start gap-1.5">
                           <ListActions
                             id={booking._id.toString()}
@@ -318,6 +304,20 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
                             printUrl={`/admin/bookings/${booking._id}/print?print=true`}
                             hideEdit={!canEditBooking || assignedBookingIds.has(booking._id.toString())}
                             hideDelete={!canDeleteBooking || assignedBookingIds.has(booking._id.toString())}
+                          />
+                        </div>
+                      </td>
+                      <td className="py-1.5 px-1.5 w-28">
+                        <div className="flex justify-center">
+                          <BookingStatusDropdown
+                            bookingId={booking._id.toString()}
+                            currentStatus={booking.status || 'pending'}
+                            disabled={
+                              !canEditBooking ||
+                              assignedBookingIds.has(booking._id.toString()) ||
+                              booking.status === 'delivered' ||
+                              booking.status === 'cancelled'
+                            }
                           />
                         </div>
                       </td>

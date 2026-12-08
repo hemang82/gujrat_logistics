@@ -4,6 +4,7 @@ import { authOptions } from '@/lib/auth';
 import connectToDatabase from '@/lib/db';
 import Booking from '@/models/Booking';
 import Client from '@/models/Client';
+import { getLogisticQuery } from '@/lib/apiAuth';
 
 export async function GET(request: Request) {
   try {
@@ -11,74 +12,77 @@ export async function GET(request: Request) {
     if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
     const { searchParams } = new URL(request.url);
-    const q = searchParams.get('q') || '';
-    if (q.length < 2) {
+    const q = (searchParams.get('q') || '').trim();
+    const preload = searchParams.get('preload') === 'true';
+
+    if (!preload && q.length < 2) {
       return NextResponse.json([]);
     }
 
     await connectToDatabase();
+    const tenantQuery = (await getLogisticQuery(request)) || {};
+    const regex = q ? new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i') : null;
 
-    const regex = new RegExp(q, 'i');
+    const bookingFilter: any = {
+      ...tenantQuery,
+      isDeleted: { $ne: true },
+      ...(regex ? { $or: [{ 'consignor.name': regex }, { 'consignee.name': regex }] } : {}),
+    };
 
-    // 1. Fetch matching bookings
-    const bookings = await Booking.find({
-      $or: [
-        { 'consignor.name': regex },
-        { 'consignee.name': regex }
-      ]
-    })
-    .sort({ createdAt: -1 })
-    .limit(100)
-    .lean();
+    const clientFilter: any = {
+      ...tenantQuery,
+      isDeleted: false,
+      ...(regex ? { name: regex } : {}),
+    };
 
-    // 2. Fetch matching clients
-    const clients = await Client.find({
-      name: regex,
-      isDeleted: false
-    })
-    .sort({ createdAt: -1 })
-    .limit(50)
-    .lean();
+    const [bookings, clients] = await Promise.all([
+      Booking.find(bookingFilter)
+        .select('consignor.name consignor.phone consignor.gstNumber consignee.name consignee.phone consignee.gstNumber')
+        .sort({ createdAt: -1 })
+        .limit(preload ? 250 : 100)
+        .lean(),
+      Client.find(clientFilter)
+        .select('name phone gstin')
+        .sort({ createdAt: -1 })
+        .limit(preload ? 150 : 50)
+        .lean(),
+    ]);
 
     const suggestionsMap = new Map<string, { name: string; phone: string; gst: string }>();
 
-    // Load clients first (high accuracy)
-    for (const client of clients) {
-      const nameKey = client.name.trim().toLowerCase();
-      if (!suggestionsMap.has(nameKey)) {
+    const addParty = (rawName?: string, phone?: string, gst?: string) => {
+      const cleanName = rawName?.trim();
+      if (!cleanName) return;
+      const nameKey = cleanName.toLowerCase();
+      const existing = suggestionsMap.get(nameKey);
+      if (!existing) {
         suggestionsMap.set(nameKey, {
-          name: client.name.trim(),
-          phone: client.phone || '',
-          gst: client.gstin || ''
+          name: cleanName,
+          phone: (phone && phone !== '0000000000') ? phone : '',
+          gst: gst || '',
         });
+      } else {
+        if (!existing.phone && phone && phone !== '0000000000') existing.phone = phone;
+        if (!existing.gst && gst) existing.gst = gst;
+      }
+    };
+
+    // Load clients first (high accuracy)
+    for (const client of clients as any[]) {
+      addParty(client.name, client.phone, client.gstin);
+    }
+
+    // Load recent bookings
+    for (const b of bookings as any[]) {
+      if (b.consignor?.name && (!regex || regex.test(b.consignor.name))) {
+        addParty(b.consignor.name, b.consignor.phone, b.consignor.gstNumber);
+      }
+      if (b.consignee?.name && (!regex || regex.test(b.consignee.name))) {
+        addParty(b.consignee.name, b.consignee.phone, b.consignee.gstNumber);
       }
     }
 
-    // Load bookings
-    for (const b of bookings) {
-      if (b.consignor && b.consignor.name && regex.test(b.consignor.name)) {
-        const nameKey = b.consignor.name.trim().toLowerCase();
-        if (!suggestionsMap.has(nameKey)) {
-          suggestionsMap.set(nameKey, {
-            name: b.consignor.name.trim(),
-            phone: b.consignor.phone || '',
-            gst: b.consignor.gstNumber || ''
-          });
-        }
-      }
-      if (b.consignee && b.consignee.name && regex.test(b.consignee.name)) {
-        const nameKey = b.consignee.name.trim().toLowerCase();
-        if (!suggestionsMap.has(nameKey)) {
-          suggestionsMap.set(nameKey, {
-            name: b.consignee.name.trim(),
-            phone: b.consignee.phone || '',
-            gst: b.consignee.gstNumber || ''
-          });
-        }
-      }
-    }
-
-    const results = Array.from(suggestionsMap.values()).slice(0, 15);
+    const results = Array.from(suggestionsMap.values()).slice(0, preload ? 250 : 20);
     return NextResponse.json(results);
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: 500 });

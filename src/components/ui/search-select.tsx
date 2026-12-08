@@ -107,35 +107,35 @@ export function SearchSelect({
       {/* Select trigger button */}
       <div
         onClick={() => setIsOpen(!isOpen)}
-        className={`flex h-10 w-full items-center justify-between rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm shadow-sm cursor-pointer hover:bg-gray-50/50 transition-all ${className} ${isOpen ? 'ring-1 ring-brand-primary border-brand-primary' : ''}`}
+        className={`flex h-9 w-full items-center justify-between rounded-[5px] border px-2.5 py-1 text-xs sm:text-sm shadow-none cursor-pointer transition-colors focus:outline-none ${className} ${isOpen ? 'bg-[#F0FDFA] border-2 border-brand-primary shadow-[0_0_0_3px_rgba(15,118,110,0.14)]' : 'bg-white border-slate-300/85 hover:border-slate-400/80 focus:bg-[#F0FDFA] focus:border-2 focus:border-brand-primary focus:shadow-[0_0_0_3px_rgba(15,118,110,0.14)]'}`}
       >
-        <span className={`truncate ${!selectedOption && !value ? 'text-gray-400' : 'text-gray-800 font-bold'}`}>
+        <span className={`truncate ${!selectedOption && !value ? 'text-slate-500/75 font-normal text-xs' : 'text-slate-900 font-semibold'}`}>
           {selectedOption ? selectedOption.label : (allowCustom && value ? value : placeholder)}
         </span>
         <div className="flex items-center gap-1">
           {value && (
             <X
               onClick={handleClear}
-              className="h-3.5 w-3.5 text-gray-400 hover:text-gray-600 cursor-pointer shrink-0 transition-colors"
+              className="h-3.5 w-3.5 text-slate-400 hover:text-slate-600 cursor-pointer shrink-0 transition-colors"
             />
           )}
-          <ChevronDown className="h-4 w-4 text-gray-400 shrink-0 transition-transform duration-200" style={{ transform: isOpen ? 'rotate(180deg)' : 'none' }} />
+          <ChevronDown className="h-4 w-4 text-slate-400 shrink-0 transition-transform duration-150" style={{ transform: isOpen ? 'rotate(180deg)' : 'none' }} />
         </div>
       </div>
 
       {/* Dropdown Menu */}
       {isOpen && (
-        <div className="absolute z-[9999] mt-1 w-full rounded-xl border border-brand-primary bg-white p-1.5 shadow-md animate-in fade-in-50 zoom-in-95 duration-150">
+        <div className="absolute z-[9999] mt-0.5 w-full rounded-[4px] border border-slate-300 bg-white py-1 shadow-sm">
           {/* Search Input */}
-          <div className="relative mb-1 flex items-center border-b border-gray-100 pb-1.5 px-1 pt-0.5">
-            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400 w-3.5 h-3.5" />
+          <div className="relative mb-1 flex items-center border-b border-slate-200 pb-1.5 px-2 pt-0.5">
+            <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 w-3.5 h-3.5" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               onKeyDown={handleKeyDown}
               placeholder="Search..."
-              className="w-full h-8 pl-8 pr-3 text-xs bg-gray-50/50 rounded-lg border border-gray-100 focus:outline-none focus:border-brand-primary/50 text-gray-800"
+              className="w-full h-8 pl-7 pr-2.5 text-xs bg-slate-50 rounded-[4px] border border-slate-300 focus:outline-none focus:border-brand-primary text-slate-900 font-medium"
               onClick={(e) => e.stopPropagation()}
               autoFocus
             />
@@ -146,19 +146,19 @@ export function SearchSelect({
             {hasCustomOption && (
               <div
                 onClick={() => handleSelect(searchQuery.trim())}
-                className={`flex items-center justify-between px-3 py-2 text-xs font-bold rounded-lg cursor-pointer transition-colors mb-1.5 ${
+                className={`flex items-center justify-between px-3 py-1.5 text-[13px] cursor-pointer transition-colors ${
                   highlightedIndex === 0
-                    ? 'bg-brand-primary text-white'
-                    : 'text-brand-primary bg-brand-primary/5 hover:bg-brand-primary/10'
+                    ? 'bg-brand-primary text-white font-semibold'
+                    : 'text-brand-primary bg-brand-primary/5 hover:bg-brand-primary/10 font-medium'
                 }`}
               >
-                <span className="truncate">Use custom: "{searchQuery.trim()}"</span>
+                <span className="truncate">Use custom: &quot;{searchQuery.trim()}&quot;</span>
               </div>
             )}
             
             {filteredOptions.length === 0 ? (
               (!allowCustom || !searchQuery.trim()) && (
-                <div className="p-3 text-center text-xs text-gray-400 font-medium">No results found.</div>
+                <div className="p-2.5 text-center text-xs text-slate-400 font-medium">No results found.</div>
               )
             ) : (
               filteredOptions.map((opt, idx) => {
@@ -169,12 +169,12 @@ export function SearchSelect({
                   <div
                     key={opt.value}
                     onClick={() => handleSelect(opt.value)}
-                    className={`flex items-center justify-between px-3 py-2 text-xs font-bold rounded-lg cursor-pointer transition-colors border ${
+                    className={`flex items-center justify-between px-3 py-1.5 text-[13px] cursor-pointer transition-colors ${
                       isSelected
-                        ? 'border-brand-primary/50 bg-brand-primary/10 text-brand-primary'
+                        ? 'bg-brand-primary/10 text-brand-primary font-semibold'
                         : isHighlighted
-                          ? 'border-brand-primary/30 bg-brand-primary/5 text-brand-primary'
-                          : 'border-transparent text-gray-700 hover:bg-gray-50'
+                          ? 'bg-slate-100 text-slate-900 font-medium'
+                          : 'text-slate-800 font-normal hover:bg-slate-100 hover:text-slate-900'
                     }`}
                   >
                     <span className="truncate">{opt.label}</span>

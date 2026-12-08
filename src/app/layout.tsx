@@ -111,7 +111,7 @@ export default function RootLayout({
           shadow="0 0 10px #0F766E, 0 0 5px #0F766E"
         />
         {children}
-        <Toaster position="top-center" richColors closeButton />
+        <Toaster position="top-right" richColors closeButton />
         <PwaRegister />
         <Analytics />
       </body>

@@ -291,16 +291,16 @@ export default function LorryHireList() {
           <table className="w-full text-left border-collapse whitespace-nowrap">
             <thead>
               <tr className="bg-brand-primary/[0.06] text-slate-800 text-[11px] font-semibold uppercase tracking-wider border-b border-brand-primary/20 divide-x divide-brand-primary/15">
-                <th className="py-2.5 px-3.5 w-16 text-center">Sr.</th>
-                <th className="py-2.5 px-3.5">Voucher No</th>
-                <th className="py-2.5 px-3.5">Date</th>
-                <th className="py-2.5 px-3.5">Truck No</th>
-                <th className="py-2.5 px-3.5">Route</th>
-                <th className="py-2.5 px-3.5 text-right">Total Amount</th>
-                <th className="py-2.5 px-3.5 text-right">Advance</th>
-                <th className="py-2.5 px-3.5 text-right">Balance</th>
-                <th className="py-2.5 px-3.5 text-center">Status</th>
-                <th className="py-2.5 px-3.5 text-right">Actions</th>
+                <th className="py-2 px-1.5 xl:px-2.5 w-10 text-center">Sr.</th>
+                <th className="py-2 px-1.5 xl:px-2.5">Voucher No</th>
+                <th className="py-2 px-1.5 xl:px-2.5">Date</th>
+                <th className="py-2 px-1.5 xl:px-2.5">Truck No</th>
+                <th className="py-2 px-1.5 xl:px-2.5">Route</th>
+                <th className="py-2 px-1.5 xl:px-2.5 text-right">Total</th>
+                <th className="py-2 px-1.5 xl:px-2.5 text-right">Advance</th>
+                <th className="py-2 px-1.5 xl:px-2.5 text-right">Balance</th>
+                <th className="py-2 px-1.5 xl:px-2.5 text-center">Status</th>
+                <th className="py-2 px-1.5 xl:px-2.5 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200/80 text-[13px]">
@@ -324,21 +324,21 @@ export default function LorryHireList() {
               ) : (
                 vouchers.map((v: any, index: number) => (
                   <tr key={v._id} className="odd:bg-white even:bg-slate-50/40 hover:bg-emerald-50/40 transition-colors divide-x divide-slate-200/60 group">
-                    <td className="py-2.5 px-3.5 text-center font-medium text-xs text-slate-600 tabular-nums">{(page - 1) * limit + index + 1}</td>
-                    <td className="py-2.5 px-3.5 font-semibold text-brand-primary uppercase">
+                    <td className="py-1.5 px-1.5 xl:px-2.5 text-center font-medium text-xs text-slate-600 tabular-nums">{(page - 1) * limit + index + 1}</td>
+                    <td className="py-1.5 px-1.5 xl:px-2.5 font-semibold text-brand-primary uppercase">
                       <Link href={`/admin/lorry-hire/${v._id}`} className="hover:underline">
                         {v.voucherNo}
                       </Link>
                     </td>
-                    <td className="py-2.5 px-3.5 text-slate-700 font-medium tabular-nums">
+                    <td className="py-1.5 px-1.5 xl:px-2.5 text-slate-700 font-medium tabular-nums">
                       {formatDate(v.date)}
                     </td>
-                    <td className="py-2.5 px-3.5 font-semibold text-slate-900">
+                    <td className="py-1.5 px-1.5 xl:px-2.5 font-semibold text-slate-900">
                       {v.truckNo?.vehicleNumber || 'N/A'}
                     </td>
-                    <td className="py-2.5 px-3.5 text-slate-700 font-medium capitalize">
+                    <td className="py-1.5 px-1.5 xl:px-2.5 text-slate-700 font-medium capitalize max-w-[110px] xl:max-w-[150px] truncate">
                       <span className="text-slate-700">{v.fromBranch?.name || 'N/A'}</span>
-                      <span className="mx-1.5 text-slate-400">➔</span>
+                      <span className="mx-1 text-slate-400">➔</span>
                       <span>
                         {(() => {
                           if (v.challans && v.challans.length > 0) {
@@ -350,13 +350,13 @@ export default function LorryHireList() {
                         })()}
                       </span>
                     </td>
-                    <td className="py-2.5 px-3.5 font-semibold text-slate-900 text-right tabular-nums">
+                    <td className="py-1.5 px-1.5 xl:px-2.5 font-semibold text-slate-900 text-right tabular-nums">
                       {formatCurrency(v.totalAmount)}
                     </td>
-                    <td className="py-2.5 px-3.5 font-semibold text-emerald-600 text-right tabular-nums">
+                    <td className="py-1.5 px-1.5 xl:px-2.5 font-semibold text-emerald-600 text-right tabular-nums">
                       {formatCurrency(v.advanceAmount)}
                     </td>
-                    <td className="py-2.5 px-3.5 font-semibold text-orange-600 text-right tabular-nums">
+                    <td className="py-1.5 px-1.5 xl:px-2.5 font-semibold text-orange-600 text-right tabular-nums">
                       {formatCurrency(v.balanceAmount)}
                     </td>
                     <td className="py-2 px-3.5 text-center">

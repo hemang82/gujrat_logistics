@@ -167,7 +167,7 @@ const LRCopy = ({
               <b className="text-slate-600 text-[9.5px] uppercase">Ph:</b> {booking.consignor.phone || 'N/A'}
             </span>
             <span className="text-slate-700 truncate">
-              <b className="text-slate-600 text-[9.5px] uppercase">GST No:</b> <span className="font-semibold">{booking.consignor.gstNumber || 'N/A'}</span>
+              <b className="text-slate-600 text-[9.5px] uppercase">GST No:</b> <span className="font-semibold">{booking.consignor.gstNumber ? (booking.consignor.phone ? `${booking.consignor.gstNumber} - ${booking.consignor.phone}` : booking.consignor.gstNumber) : 'N/A'}</span>
             </span>
           </div>
         </div>
@@ -189,7 +189,7 @@ const LRCopy = ({
               <b className="text-slate-600 text-[9.5px] uppercase">Ph:</b> {booking.consignee.phone || 'N/A'}
             </span>
             <span className="text-slate-700 truncate">
-              <b className="text-slate-600 text-[9.5px] uppercase">GST No:</b> <span className="font-semibold">{booking.consignee.gstNumber || 'N/A'}</span>
+              <b className="text-slate-600 text-[9.5px] uppercase">GST No:</b> <span className="font-semibold">{booking.consignee.gstNumber ? (booking.consignee.phone ? `${booking.consignee.gstNumber} - ${booking.consignee.phone}` : booking.consignee.gstNumber) : 'N/A'}</span>
             </span>
           </div>
         </div>
@@ -239,9 +239,14 @@ const LRCopy = ({
               </tbody>
             </table>
           </div>
-          {booking.ewayBillNo && (
-            <div className={`px-1.5 py-0.5 border-t ${theme.gridBorder} bg-slate-50/70 text-[8.5px] text-slate-700 truncate`}>
-              <b className="text-slate-600 uppercase">EWB:</b> <span className="font-semibold tabular-nums">{booking.ewayBillNo}</span>
+          {(booking.ewayBillNo || (booking.logisticId?.printSettings?.showPvtMarka && (booking.pvtMarka || booking.privateMarka))) && (
+            <div className={`px-1.5 py-0.5 border-t ${theme.gridBorder} bg-slate-50/70 text-[8.5px] text-slate-700 flex items-center justify-between gap-2 truncate`}>
+              {booking.ewayBillNo && (
+                <span className="truncate"><b className="text-slate-600 uppercase">EWB:</b> <span className="font-semibold tabular-nums">{booking.ewayBillNo}</span></span>
+              )}
+              {booking.logisticId?.printSettings?.showPvtMarka && (booking.pvtMarka || booking.privateMarka) && (
+                <span className="truncate"><b className="text-slate-600 uppercase">Pvt. Marka:</b> <span className="font-semibold">{booking.pvtMarka || booking.privateMarka}</span></span>
+              )}
             </div>
           )}
           <div className={`border-t ${theme.gridBorder} flex items-center text-[9px] ${theme.tint}`}>

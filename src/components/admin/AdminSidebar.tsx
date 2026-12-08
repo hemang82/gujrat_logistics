@@ -311,7 +311,7 @@ export function AdminSidebar({ isOpen = false, onClose }: { isOpen?: boolean, on
   }
 
   return (
-    <div className={`w-64 h-screen bg-white border-r border-gray-100 flex flex-col fixed left-0 top-0 z-50 print:hidden transition-transform duration-300 ease-in-out ${isOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}>
+    <div className={`w-56 h-screen bg-white border-r border-gray-100 flex flex-col fixed left-0 top-0 z-50 print:hidden transition-transform duration-300 ease-in-out ${isOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}>
       {/* Logo */}
       <div className="h-16 px-5 border-b border-gray-100 flex items-center justify-between shrink-0">
         <Link href={toRoleHref("/dashboard")} className="flex items-center" onClick={() => onClose && onClose()}>

@@ -4,6 +4,8 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Input } from './input';
 import { Button } from './button';
 import { Plus, X, FileCheck2 } from 'lucide-react';
+import { advanceToNextField } from '@/lib/form-nav';
+import { cn } from '@/lib/utils';
 
 interface MultiEwbFieldProps {
   value: string;
@@ -15,6 +17,7 @@ interface MultiEwbFieldProps {
   onFetch?: (singleEwb: string) => void;
   inputId?: string;
   onEnterFetch?: () => void;
+  className?: string;
 }
 
 /**
@@ -31,6 +34,7 @@ export function MultiEwbField({
   isFetching = false,
   onFetch,
   inputId,
+  className,
 }: MultiEwbFieldProps) {
   const parseList = (v: string) =>
     (v || '')
@@ -162,7 +166,9 @@ export function MultiEwbField({
               if (e.key === 'Enter') {
                 e.preventDefault();
                 e.stopPropagation();
-                if (showFetchButton && onFetch && draft.length === 12 && ewbList.length === 0) {
+                if (!draft.trim()) {
+                  advanceToNextField(e.currentTarget);
+                } else if (showFetchButton && onFetch && draft.length === 12 && ewbList.length === 0) {
                   onFetch(draft);
                 } else {
                   commitDraftToList();
@@ -170,13 +176,16 @@ export function MultiEwbField({
               }
             }}
             maxLength={12}
-            placeholder={ewbList.length > 0 ? 'Enter 12-digit EWB...' : 'e.g. 123456789012'}
-            className={`h-9 rounded-[8px] font-medium text-sm w-full text-slate-800 ${
-              showFetchButton ? 'pr-28' : 'pr-16'
-            } ${error ? 'border-red-500 focus-visible:border-red-500 focus-visible:ring-2 focus-visible:ring-red-500/20' : 'border-[#64748b59]'}`}
+            placeholder={ewbList.length > 0 ? 'Enter 12-digit EWB...' : ''}
+            className={cn(
+              'h-9 rounded-[5px] font-medium text-sm w-full text-slate-800',
+              showFetchButton ? 'pr-28' : 'pr-16',
+              error ? 'border-red-500 focus-visible:border-red-500 focus-visible:ring-0' : 'border-slate-300/85 hover:border-slate-400/80',
+              className
+            )}
             autoFocus={showAddInput}
           />
-          <div className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center gap-1">
+          <div className="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
             {showAddInput && (
               <Button
                 type="button"
@@ -187,7 +196,7 @@ export function MultiEwbField({
                 }}
                 size="sm"
                 variant="ghost"
-                className="h-7 px-1.5 text-[11px] text-slate-500 hover:text-slate-700"
+                className="h-7 px-2 text-xs text-slate-500 hover:text-slate-700"
               >
                 Cancel
               </Button>
@@ -196,7 +205,7 @@ export function MultiEwbField({
               type="button"
               onClick={() => commitDraftToList()}
               size="sm"
-              className="h-7 px-2 rounded-md bg-brand-primary/10 hover:bg-brand-primary/20 text-brand-primary font-semibold text-xs border border-brand-primary/20 shadow-none transition-colors"
+              className="h-7 px-2 rounded-md bg-slate-100 hover:bg-brand-primary/15 text-brand-primary font-semibold text-xs border border-slate-200 hover:border-brand-primary/30 shadow-none transition-colors"
               title="Add 12-digit E-Way Bill"
             >
               + Add

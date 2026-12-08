@@ -56,6 +56,7 @@ export const DEFAULT_PRINT_FIELDS: PrintFieldConfig[] = [
   { key: 'totalAmount', label: 'G. Total', x: 77, y: 27.1, fontSize: 13, bold: true, visible: true },
   { key: 'paymentCondition', label: 'Payment Mode', x: 86, y: 27.3, fontSize: 9, bold: true, visible: false },
   { key: 'ewayBillNo', label: 'E-Way Bill No', x: 14, y: 24.5, fontSize: 8.5, bold: false, visible: false },
+  { key: 'pvtMarka', label: 'Pvt. Marka', x: 30, y: 24.5, fontSize: 8.5, bold: false, visible: false },
   { key: 'qrCode', label: 'Tracking QR Code', x: 88, y: 2.2, fontSize: 44, bold: false, visible: true },
 ];
 
@@ -168,8 +169,16 @@ export function getBookingFieldValueMap(booking: any): Record<string, string> {
     toBranch: `${booking?.destinationBranch?.name || booking?.deliveryLocation || ''}`,
     consignorName: `${booking?.consignor?.name || ''}`,
     consigneeName: `${booking?.consignee?.name || ''}`,
-    consignorGst: `${booking?.consignor?.gstNumber || ''}`,
-    consigneeGst: `${booking?.consignee?.gstNumber || ''}`,
+    consignorGst: booking?.consignor?.gstNumber
+      ? booking?.consignor?.phone
+        ? `${booking.consignor.gstNumber} - ${booking.consignor.phone}`
+        : `${booking.consignor.gstNumber}`
+      : '',
+    consigneeGst: booking?.consignee?.gstNumber
+      ? booking?.consignee?.phone
+        ? `${booking.consignee.gstNumber} - ${booking.consignee.phone}`
+        : `${booking.consignee.gstNumber}`
+      : '',
     totalPkgs: `${totalPkgs}`,
     description,
     invoiceNo: `${booking?.invoiceNo || ''}`,
@@ -195,5 +204,6 @@ export function getBookingFieldValueMap(booking: any): Record<string, string> {
     totalAmount: `₹${parseFloat(booking?.charges?.totalAmount || 0).toFixed(2)}`,
     paymentCondition: `${(booking?.paymentCondition || '').replace('_', ' ').toUpperCase()}`,
     ewayBillNo: booking?.ewayBillNo ? `EWB: ${booking.ewayBillNo}` : '',
+    pvtMarka: (booking?.pvtMarka || booking?.privateMarka) ? `Pvt. Marka: ${booking.pvtMarka || booking.privateMarka}` : '',
   };
 }
