@@ -3,6 +3,7 @@ import mongoose from 'mongoose';
 import connectToDatabase from '@/lib/db';
 import Challan from '@/models/Challan';
 import Booking from '@/models/Booking';
+import { syncDeliveredTbbToMonthlyInvoice } from '@/lib/tbbAutoBilling';
 import Branch from '@/models/Branch';
 import Vehicle from '@/models/Vehicle';
 import Driver from '@/models/Driver';
@@ -256,16 +257,17 @@ export async function POST(
       await Booking.updateMany(
         { _id: { $in: challan.bookings } },
         {
-          $set: { status: 'out_for_delivery' },
+          $set: { status: 'delivered' },
           $push: {
             trackingHistory: {
-              status: 'Received at Destination Branch',
+              status: 'Delivered',
               timestamp: new Date(),
-              remarks: `Memo ${challan.challanNumber} received via QR Scan`,
+              remarks: `Memo ${challan.challanNumber} received & delivered via QR Scan`,
             },
           },
         }
       );
+      await syncDeliveredTbbToMonthlyInvoice(challan.bookings);
     }
 
     const updated = await fetchPopulatedChallan(id);

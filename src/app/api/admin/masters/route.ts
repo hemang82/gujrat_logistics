@@ -14,9 +14,18 @@ function dedupeMasterItems(items: any[]) {
     const key = cleanName.toLowerCase();
     const existing = seen.get(key);
     if (!existing) {
-      seen.set(key, { ...item, name: cleanName });
+      seen.set(key, {
+        ...item,
+        name: cleanName,
+        defaultRate: Number(item?.defaultRate) || 0,
+        rateBasis: item?.rateBasis === 'W' ? 'W' : 'N',
+      });
     } else {
       existing.usageCount = (existing.usageCount || 0) + (item.usageCount || 0);
+      if ((Number(item?.defaultRate) || 0) > (Number(existing.defaultRate) || 0)) {
+        existing.defaultRate = Number(item.defaultRate);
+        existing.rateBasis = item?.rateBasis === 'W' ? 'W' : 'N';
+      }
     }
   }
   return Array.from(seen.values()).sort((a, b) => (b.usageCount || 0) - (a.usageCount || 0) || a.name.localeCompare(b.name));
@@ -42,7 +51,7 @@ export async function GET(req: Request) {
 
     if (type === 'all') {
       const [packaging, description] = await Promise.all([
-        PackagingMaster.find(baseQuery).select('name usageCount').sort({ usageCount: -1, name: 1 }).limit(300).lean(),
+        PackagingMaster.find(baseQuery).select('name usageCount defaultRate rateBasis').sort({ usageCount: -1, name: 1 }).limit(300).lean(),
         ItemDescriptionMaster.find(baseQuery).select('name usageCount').sort({ usageCount: -1, name: 1 }).limit(300).lean(),
       ]);
       return NextResponse.json({
@@ -86,8 +95,9 @@ export async function POST(req: Request) {
     if (body.items && Array.isArray(body.items)) {
       for (const item of body.items) {
         if (!item.name || !item.name.trim()) continue;
+        const cleanItemName = item.type === 'packaging' ? item.name.trim().toUpperCase() : item.name.trim();
         const Model = item.type === 'packaging' ? PackagingMaster : ItemDescriptionMaster;
-        const checkQuery: any = { name: item.name.trim() };
+        const checkQuery: any = { name: cleanItemName };
         if (logisticId) checkQuery.logisticId = logisticId;
         
         const existing = await Model.findOne(checkQuery);
@@ -95,33 +105,47 @@ export async function POST(req: Request) {
           existing.usageCount += 1;
           await existing.save();
         } else {
-          await Model.create({ name: item.name.trim(), logisticId });
+          await Model.create({ name: cleanItemName, logisticId });
         }
       }
       return NextResponse.json({ success: true }, { status: 201 });
     }
 
     // Fallback for single insertion
-    const { type, name } = body;
+    const { type, name, defaultRate, rateBasis } = body;
 
     if (!name || !name.trim()) {
       return NextResponse.json({ error: 'Please enter Name' }, { status: 400 });
     }
 
     const Model = type === 'packaging' ? PackagingMaster : ItemDescriptionMaster;
+    const cleanMasterName = type === 'packaging' ? name.trim().toUpperCase() : name.trim();
 
-    const checkQuery: any = { name: name.trim() };
+    const checkQuery: any = { name: cleanMasterName };
     if (logisticId) checkQuery.logisticId = logisticId;
+
+    const cleanRate = Math.max(0, Number(defaultRate) || 0);
+    const cleanBasis = rateBasis === 'W' ? 'W' : 'N';
 
     // Upsert: if exists increment usageCount, else create new
     const existing = await Model.findOne(checkQuery);
     if (existing) {
       existing.usageCount += 1;
+      if (type === 'packaging' && defaultRate !== undefined) {
+        (existing as any).defaultRate = cleanRate;
+        (existing as any).rateBasis = cleanBasis;
+      }
       await existing.save();
       return NextResponse.json(existing);
     }
 
-    const newEntry = await Model.create({ name: name.trim(), logisticId });
+    const createPayload: any = { name: cleanMasterName, logisticId };
+    if (type === 'packaging') {
+      createPayload.defaultRate = cleanRate;
+      createPayload.rateBasis = cleanBasis;
+    }
+
+    const newEntry = await Model.create(createPayload);
     return NextResponse.json(newEntry, { status: 201 });
   } catch (err: any) {
     if (err.code === 11000) {

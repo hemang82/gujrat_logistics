@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent } from '@/components/ui/card';
+import { ThemeSelect } from '@/components/ui/theme-select';
 import { toast } from 'sonner';
 import { Plus, Trash2, Edit2, Check, X, Search, Package, FileText } from 'lucide-react';
 import ConfirmDialog from '@/components/admin/ConfirmDialog';
@@ -11,6 +12,8 @@ import ConfirmDialog from '@/components/admin/ConfirmDialog';
 type MasterItem = {
   _id: string;
   name: string;
+  defaultRate?: number;
+  rateBasis?: 'N' | 'W';
   usageCount: number;
   isActive: boolean;
   createdAt: string;
@@ -24,9 +27,13 @@ export default function MastersPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [newName, setNewName] = useState('');
+  const [newDefaultRate, setNewDefaultRate] = useState('');
+  const [newRateBasis, setNewRateBasis] = useState<'N' | 'W'>('N');
   const [isAdding, setIsAdding] = useState(false);
   const [editId, setEditId] = useState<string | null>(null);
   const [editName, setEditName] = useState('');
+  const [editDefaultRate, setEditDefaultRate] = useState('');
+  const [editRateBasis, setEditRateBasis] = useState<'N' | 'W'>('N');
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [deleteName, setDeleteName] = useState('');
   const [isDeleting, setIsDeleting] = useState(false);
@@ -52,15 +59,23 @@ export default function MastersPage() {
     if (!newName.trim()) return toast.error('Please enter a name');
     setIsAdding(true);
     try {
+      const cleanName = activeTab === 'packaging' ? newName.trim().toUpperCase() : newName.trim();
+      const payload: any = { type: activeTab, name: cleanName };
+      if (activeTab === 'packaging') {
+        payload.defaultRate = Math.max(0, Number(newDefaultRate) || 0);
+        payload.rateBasis = newRateBasis;
+      }
       const res = await fetch('/api/admin/masters', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ type: activeTab, name: newName.trim() }),
+        body: JSON.stringify(payload),
       });
       const data = await res.json();
       if (!res.ok) return toast.error(data.error || 'Failed to add');
       toast.success(`${activeTab === 'packaging' ? 'Packaging' : 'Description'} added!`);
       setNewName('');
+      setNewDefaultRate('');
+      setNewRateBasis('N');
       fetchItems();
     } catch {
       toast.error('An error occurred');
@@ -72,10 +87,16 @@ export default function MastersPage() {
   const handleEdit = async (id: string) => {
     if (!editName.trim()) return toast.error('Name cannot be empty');
     try {
+      const cleanName = activeTab === 'packaging' ? editName.trim().toUpperCase() : editName.trim();
+      const payload: any = { type: activeTab, name: cleanName };
+      if (activeTab === 'packaging') {
+        payload.defaultRate = Math.max(0, Number(editDefaultRate) || 0);
+        payload.rateBasis = editRateBasis;
+      }
       const res = await fetch(`/api/admin/masters/${id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ type: activeTab, name: editName.trim() }),
+        body: JSON.stringify(payload),
       });
       if (!res.ok) return toast.error('Failed to update');
       toast.success('Updated successfully!');
@@ -144,15 +165,41 @@ export default function MastersPage() {
         </div>
 
         {/* Line 2: Slim Add + Search Strip */}
-        <div className="border-b border-slate-200 px-5 py-2 bg-slate-50/70 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2">
-          <div className="flex items-center gap-2 flex-1 max-w-md">
+        <div className="border-b border-slate-200 px-5 py-2 bg-slate-50/70 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2 flex-1 max-w-2xl">
             <Input
               value={newName}
-              onChange={(e) => setNewName(e.target.value)}
+              onChange={(e) => setNewName(activeTab === 'packaging' ? e.target.value.toUpperCase() : e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && handleAdd()}
               placeholder={activeTab === 'packaging' ? 'New packaging type (e.g. Bora, Box)...' : 'New item description (e.g. Cotton, Rice)...'}
-              className="h-8 bg-white border-slate-300/80 focus-visible:ring-brand-primary text-xs rounded-[6px] flex-1 min-w-0"
+              className="h-8 bg-white border-slate-300/80 focus-visible:ring-brand-primary text-xs rounded-[6px] flex-1 min-w-[160px]"
             />
+            {activeTab === 'packaging' && (
+              <>
+                <Input
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  value={newDefaultRate}
+                  onChange={(e) => setNewDefaultRate(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && handleAdd()}
+                  placeholder="Default ₹ (0 = Manual)"
+                  className="h-8 w-36 bg-white border-slate-300/80 focus-visible:ring-brand-primary text-xs rounded-[6px] tabular-nums"
+                />
+                <div className="w-32 shrink-0">
+                  <ThemeSelect
+                    name="newRateBasis"
+                    value={newRateBasis}
+                    onChange={(e) => setNewRateBasis(e.target.value === 'W' ? 'W' : 'N')}
+                    options={[
+                      { value: 'N', label: 'Per Pkg (N)' },
+                      { value: 'W', label: 'Per Kg (W)' },
+                    ]}
+                    className="!h-8 text-xs font-semibold rounded-[6px]"
+                  />
+                </div>
+              </>
+            )}
             <Button
               onClick={handleAdd}
               disabled={isAdding || !newName.trim()}
@@ -161,7 +208,7 @@ export default function MastersPage() {
               <Plus className="w-3.5 h-3.5" /> Add
             </Button>
           </div>
-          <div className="relative w-full sm:w-64 shrink-0">
+          <div className="relative w-full lg:w-64 shrink-0">
             <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
             <Input
               value={search}
@@ -179,6 +226,9 @@ export default function MastersPage() {
                 <tr className="bg-brand-primary/[0.06] text-slate-800 text-[11px] font-semibold uppercase tracking-wider border-b border-brand-primary/20 divide-x divide-brand-primary/15 whitespace-nowrap">
                   <th className="py-2.5 px-3 w-14 text-center">Sr.</th>
                   <th className="py-2.5 px-3.5">Name</th>
+                  {activeTab === 'packaging' && (
+                    <th className="py-2.5 px-3.5 w-56">Default Rate (₹)</th>
+                  )}
                   <th className="py-2.5 px-3.5 w-28 text-center">Used</th>
                   <th className="py-2.5 px-3.5 w-28 text-right">Actions</th>
                 </tr>
@@ -189,13 +239,16 @@ export default function MastersPage() {
                     <tr key={idx} className="odd:bg-white even:bg-slate-50/40 divide-x divide-slate-200/60">
                       <td className="py-2.5 px-3 text-center"><div className="h-3.5 w-5 bg-slate-200/80 rounded mx-auto animate-pulse" /></td>
                       <td className="py-2.5 px-3.5"><div className="h-3.5 w-44 bg-slate-200/80 rounded animate-pulse" /></td>
+                      {activeTab === 'packaging' && (
+                        <td className="py-2.5 px-3.5"><div className="h-5 w-24 bg-slate-200/80 rounded animate-pulse" /></td>
+                      )}
                       <td className="py-2.5 px-3.5 text-center"><div className="h-5 w-10 bg-brand-primary/15 rounded-full mx-auto animate-pulse" /></td>
                       <td className="py-2 px-3.5 text-right"><div className="h-7 w-16 bg-slate-100 rounded-lg ml-auto animate-pulse" /></td>
                     </tr>
                   ))
                 ) : items.length === 0 ? (
                   <tr>
-                    <td colSpan={4} className="py-16 text-center text-slate-500">
+                    <td colSpan={activeTab === 'packaging' ? 5 : 4} className="py-16 text-center text-slate-500">
                       <div className="w-12 h-12 bg-slate-100 rounded-full flex items-center justify-center mx-auto mb-3">
                         {activeTab === 'packaging' ? <Package className="w-6 h-6 text-slate-400" /> : <FileText className="w-6 h-6 text-slate-400" />}
                       </div>
@@ -213,7 +266,7 @@ export default function MastersPage() {
                         {editId === item._id ? (
                           <Input
                             value={editName}
-                            onChange={(e) => setEditName(e.target.value)}
+                            onChange={(e) => setEditName(activeTab === 'packaging' ? e.target.value.toUpperCase() : e.target.value)}
                             onKeyDown={(e) => {
                               if (e.key === 'Enter') handleEdit(item._id);
                               if (e.key === 'Escape') setEditId(null);
@@ -225,6 +278,47 @@ export default function MastersPage() {
                           <span className="font-semibold text-slate-800">{item.name}</span>
                         )}
                       </td>
+                      {activeTab === 'packaging' && (
+                        <td className="py-2.5 px-3.5">
+                          {editId === item._id ? (
+                            <div className="flex items-center gap-1.5">
+                              <Input
+                                type="number"
+                                min={0}
+                                step="0.01"
+                                value={editDefaultRate}
+                                onChange={(e) => setEditDefaultRate(e.target.value)}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') handleEdit(item._id);
+                                  if (e.key === 'Escape') setEditId(null);
+                                }}
+                                placeholder="0"
+                                className="h-7.5 w-24 text-xs font-semibold text-slate-900 rounded-[6px] border-brand-primary/50 tabular-nums"
+                              />
+                              <div className="w-28 shrink-0">
+                                <ThemeSelect
+                                  name="editRateBasis"
+                                  value={editRateBasis}
+                                  onChange={(e) => setEditRateBasis(e.target.value === 'W' ? 'W' : 'N')}
+                                  options={[
+                                    { value: 'N', label: '/ Pkg (N)' },
+                                    { value: 'W', label: '/ Kg (W)' },
+                                  ]}
+                                  className="!h-7.5 text-[11px] font-semibold rounded-[6px]"
+                                />
+                              </div>
+                            </div>
+                          ) : Number(item.defaultRate) > 0 ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-teal-50 text-teal-800 border border-teal-200 text-xs font-semibold tabular-nums">
+                              ₹{Number(item.defaultRate).toLocaleString('en-IN')} / {item.rateBasis === 'W' ? 'Kg (W)' : 'Pkg (N)'}
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-slate-100 text-slate-500 text-[11px] font-medium">
+                              Manual
+                            </span>
+                          )}
+                        </td>
+                      )}
                       <td className="py-2.5 px-3.5 text-center">
                         <span className="inline-flex items-center justify-center bg-brand-primary/10 text-brand-primary text-xs font-semibold px-2 py-0.5 rounded-full tabular-nums">
                           {item.usageCount}×
@@ -244,7 +338,12 @@ export default function MastersPage() {
                           ) : (
                             <>
                               <button
-                                onClick={() => { setEditId(item._id); setEditName(item.name); }}
+                                onClick={() => {
+                                  setEditId(item._id);
+                                  setEditName(item.name);
+                                  setEditDefaultRate(String(Number(item.defaultRate) || ''));
+                                  setEditRateBasis(item.rateBasis === 'W' ? 'W' : 'N');
+                                }}
                                 className="p-1.5 text-emerald-600 bg-emerald-50 rounded-lg hover:bg-emerald-100 transition-colors cursor-pointer"
                                 title="Edit"
                               >

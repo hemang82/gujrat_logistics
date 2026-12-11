@@ -1,11 +1,16 @@
 import { NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
+import mongoose from 'mongoose';
 import { authOptions } from '@/lib/auth';
 import connectToDatabase from '@/lib/db';
 import Invoice from '@/models/Invoice';
 import Client from '@/models/Client';
 import Booking from '@/models/Booking';
-import mongoose from 'mongoose';
+import { getCurrentMonthStartIst, getInvoiceDisplayState } from '@/lib/invoiceStatusUtils';
+
+function escapeRegex(str: string) {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
 
 export async function GET(request: Request) {
   try {
@@ -16,21 +21,27 @@ export async function GET(request: Request) {
 
     await connectToDatabase();
     Client.init();
+    Booking.init();
 
     const { searchParams } = new URL(request.url);
     const startDate = searchParams.get('startDate');
     const endDate = searchParams.get('endDate');
     const status = searchParams.get('status');
+    const party = (searchParams.get('party') || '').trim();
     const search = searchParams.get('search');
+    const exportAll = searchParams.get('exportAll') === 'true';
+    const page = Math.max(1, parseInt(searchParams.get('page') || '1', 10) || 1);
+    const limit = Math.min(100, Math.max(1, parseInt(searchParams.get('limit') || '15', 10) || 15));
 
     const role = (session.user as any)?.role;
     const userLogisticId = role === 'logistic' ? (session.user as any)?.id : (session.user as any)?.logisticId;
 
-    const query: any = { isDeleted: { $ne: true } };
-
+    const scopeQuery: any = { isDeleted: { $ne: true } };
     if (role === 'logistic' || userLogisticId) {
-      query.logisticId = userLogisticId;
+      scopeQuery.logisticId = new mongoose.Types.ObjectId(userLogisticId);
     }
+
+    const query: any = { ...scopeQuery };
 
     if (startDate || endDate) {
       query.invoiceDate = {};
@@ -46,44 +57,109 @@ export async function GET(request: Request) {
       }
     }
 
+    if (party && party !== 'all') {
+      query.clientName = { $regex: `^${escapeRegex(party)}$`, $options: 'i' };
+    }
+
+    const startOfCurrentMonth = getCurrentMonthStartIst();
+
     if (status && status !== 'all') {
-      query.status = status;
+      if (status === 'running') {
+        query.$and = [...(query.$and || []), { status: 'unpaid', invoiceDate: { $gte: startOfCurrentMonth } }];
+      } else if (status === 'unpaid') {
+        query.$and = [...(query.$and || []), { status: 'unpaid', invoiceDate: { $lt: startOfCurrentMonth } }];
+      } else {
+        query.status = status;
+      }
     }
 
     if (search && search.trim()) {
-      const s = search.trim();
+      const s = escapeRegex(search.trim());
       query.$or = [
         { invoiceNumber: { $regex: s, $options: 'i' } },
         { clientName: { $regex: s, $options: 'i' } },
-        { clientPhone: { $regex: s, $options: 'i' } }
+        { clientPhone: { $regex: s, $options: 'i' } },
+        { clientGst: { $regex: s, $options: 'i' } },
       ];
     }
 
-    Booking.init();
+    const [partiesAgg, totalsAgg, totalCount, invoices] = await Promise.all([
+      Invoice.aggregate([
+        { $match: scopeQuery },
+        {
+          $group: {
+            _id: '$clientName',
+            billed: { $sum: '$grandTotal' },
+            paid: { $sum: '$amountPaid' },
+            due: {
+              $sum: {
+                $cond: [
+                  {
+                    $and: [
+                      { $lt: ['$invoiceDate', startOfCurrentMonth] },
+                      { $ne: ['$status', 'paid'] },
+                    ],
+                  },
+                  { $max: [0, { $subtract: ['$grandTotal', { $ifNull: ['$amountPaid', 0] }] }] },
+                  0,
+                ],
+              },
+            },
+            count: { $sum: 1 },
+          },
+        },
+        { $sort: { _id: 1 } },
+      ]),
+      Invoice.aggregate([
+        { $match: query },
+        {
+          $group: {
+            _id: null,
+            grandBilledAmount: { $sum: '$grandTotal' },
+            grandPaidAmount: { $sum: '$amountPaid' },
+            grandDueAmount: {
+              $sum: {
+                $cond: [
+                  {
+                    $and: [
+                      { $lt: ['$invoiceDate', startOfCurrentMonth] },
+                      { $ne: ['$status', 'paid'] },
+                    ],
+                  },
+                  { $max: [0, { $subtract: ['$grandTotal', { $ifNull: ['$amountPaid', 0] }] }] },
+                  0,
+                ],
+              },
+            },
+            grandGstAmount: { $sum: '$totalGst' },
+          },
+        },
+      ]),
+      Invoice.countDocuments(query),
+      (exportAll
+        ? Invoice.find(query).sort({ invoiceDate: -1, createdAt: -1 }).limit(2000)
+        : Invoice.find(query)
+            .sort({ invoiceDate: -1, createdAt: -1 })
+            .skip((page - 1) * limit)
+            .limit(limit)
+      )
+        .populate('client', 'name phone gstNumber companyName')
+        .populate({
+          path: 'bookings',
+          select: 'material items charges lrNumber',
+        })
+        .lean(),
+    ]);
 
-    const invoices = await Invoice.find(query)
-      .sort({ invoiceDate: -1, createdAt: -1 })
-      .populate('client', 'name phone gstNumber companyName')
-      .populate({
-        path: 'bookings',
-        select: 'material items charges lrNumber'
-      })
-      .lean();
-
-    let grandBilledAmount = 0;
-    let grandPaidAmount = 0;
-    let grandDueAmount = 0;
-    let grandGstAmount = 0;
-    let grandPkgs = 0;
-    let grandWeight = 0;
+    let pagePkgs = 0;
+    let pageWeight = 0;
 
     const formatted = invoices.map((inv: any) => {
       const total = Number(inv.grandTotal) || 0;
       const paid = Number(inv.amountPaid) || 0;
-      const due = total - paid;
       const gst = Number(inv.totalGst) || 0;
+      const displayState = getInvoiceDisplayState(inv.status, inv.invoiceDate, total, paid);
 
-      // Calculate total pkgs and weight across all LRs in this invoice
       let pkgs = 0;
       let weight = 0;
       if (inv.bookings && Array.isArray(inv.bookings)) {
@@ -98,12 +174,8 @@ export async function GET(request: Request) {
         });
       }
 
-      grandBilledAmount += total;
-      grandPaidAmount += paid;
-      grandDueAmount += due;
-      grandGstAmount += gst;
-      grandPkgs += pkgs;
-      grandWeight += weight;
+      pagePkgs += pkgs;
+      pageWeight += weight;
 
       return {
         _id: inv._id.toString(),
@@ -120,26 +192,51 @@ export async function GET(request: Request) {
         totalGst: gst,
         grandTotal: total,
         amountPaid: paid,
-        amountDue: due,
-        status: inv.status || 'unpaid'
+        amountDue: displayState.dueAmount,
+        runningBalance: displayState.runningBalance,
+        isCurrentMonth: displayState.isCurrentMonth,
+        displayStatus: displayState.displayStatus,
+        displayLabel: displayState.label,
+        status: inv.status || 'unpaid',
       };
     });
 
+    const t = totalsAgg[0] || {
+      grandBilledAmount: 0,
+      grandPaidAmount: 0,
+      grandDueAmount: 0,
+      grandGstAmount: 0,
+    };
+    const grandBilledAmount = t.grandBilledAmount || 0;
+    const grandPaidAmount = t.grandPaidAmount || 0;
+    const grandDueAmount = t.grandDueAmount || 0;
+
     return NextResponse.json({
       success: true,
+      parties: partiesAgg.map((p: any) => ({
+        name: p._id,
+        due: p.due || 0,
+        count: p.count || 0,
+      })),
       kpis: {
-        totalInvoices: formatted.length,
+        totalInvoices: totalCount,
         grandBilledAmount,
         grandPaidAmount,
         grandDueAmount,
-        grandGstAmount,
-        grandPkgs,
-        grandWeight
+        grandGstAmount: t.grandGstAmount || 0,
+        grandPkgs: pagePkgs,
+        grandWeight: pageWeight,
       },
-      records: formatted
+      records: formatted,
+      pagination: {
+        page,
+        limit,
+        totalCount,
+        totalPages: Math.max(1, Math.ceil(totalCount / limit)),
+      },
     });
   } catch (error: any) {
-    console.error('Invoice Report API Error:', error);
-    return NextResponse.json({ error: error.message || 'Server error' }, { status: 500 });
+    console.error('Error generating Invoice report:', error);
+    return NextResponse.json({ error: error.message || 'Internal Server Error' }, { status: 500 });
   }
 }

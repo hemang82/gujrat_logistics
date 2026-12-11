@@ -18,6 +18,7 @@ import { SearchSelect } from '@/components/ui/search-select';
 import { BranchAutocomplete } from '@/components/ui/branch-autocomplete';
 import { advanceToNextField, formatBranchOptions } from '@/lib/form-nav';
 import { useBookingDropdownPreload } from '@/hooks/useBookingDropdownPreload';
+import { applyResolvedRateToRow, computeRowAmount, RateSource } from '@/lib/rateMasterUtils';
 
 function NewBookingForm() {
   const router = useRouter();
@@ -342,7 +343,7 @@ function NewBookingForm() {
   }, []);
 
   // Autocomplete suggestion states (preloaded on page load for 0ms filtering)
-  const { mergeRemoteParties, getPartyMatches, getMasterMatches } = useBookingDropdownPreload(selectedLogisticId);
+  const { mergeRemoteParties, getPartyMatches, getMasterMatches, resolveItemRate } = useBookingDropdownPreload(selectedLogisticId);
   const [consignorSuggestions, setConsignorSuggestions] = useState<any[]>([]);
   const [consigneeSuggestions, setConsigneeSuggestions] = useState<any[]>([]);
   const [showConsignorDropdown, setShowConsignorDropdown] = useState(false);
@@ -552,7 +553,49 @@ function NewBookingForm() {
         });
 
         if (data.items && data.items.length > 0) {
-          const newFormattedItems = data.items.map((item: any) => ({
+          const consignorForRate = formData.consignorName || data.consignor?.name || '';
+          const newSources: RateSource[] = [];
+          const newFormattedItems = data.items.map((item: any) => {
+            const baseRow = {
+              packages: item.packages.toString(),
+              packaging: item.packaging,
+              description: item.description,
+              weight: item.weight.toString(),
+              nw: item.nw || 'N',
+              rate: item.rate.toString(),
+              amount: item.amount.toString()
+            };
+            const resolved = resolveItemRate(consignorForRate, item.packaging);
+            if (resolved.source === 'client' || resolved.source === 'default') {
+              const { row: updated, source } = applyResolvedRateToRow(baseRow, item.packaging, resolved, null);
+              newSources.push(source);
+              return updated;
+            }
+            newSources.push('manual');
+            baseRow.amount = computeRowAmount(baseRow);
+            return baseRow;
+          });
+          setItems(prevItems => {
+            const merged = [...prevItems, ...newFormattedItems];
+            const totalFreight = merged.reduce((sum, it) => sum + (parseFloat(it.amount) || 0), 0);
+            setFormData(prev => ({ ...prev, freightAmount: totalFreight.toFixed(2) }));
+            return merged;
+          });
+          setRateSources(prev => [...prev, ...newSources]);
+        }
+
+        setCurrentEwbInput('');
+        setShowAddEwbInput(false);
+        toast.success(`Additional E-Way Bill ${targetEwb} merged successfully!`);
+        return;
+      }
+
+      // Map loaded items + apply Client / Default Packaging Rates
+      let finalItems: any[] = [];
+      const primarySources: RateSource[] = [];
+      if (data.items && data.items.length > 0) {
+        finalItems = data.items.map((item: any) => {
+          const baseRow = {
             packages: item.packages.toString(),
             packaging: item.packaging,
             description: item.description,
@@ -560,14 +603,19 @@ function NewBookingForm() {
             nw: item.nw || 'N',
             rate: item.rate.toString(),
             amount: item.amount.toString()
-          }));
-          setItems(prevItems => [...prevItems, ...newFormattedItems]);
-        }
-
-        setCurrentEwbInput('');
-        setShowAddEwbInput(false);
-        toast.success(`Additional E-Way Bill ${targetEwb} merged successfully!`);
-        return;
+          };
+          const resolved = resolveItemRate(data.consignor.name, item.packaging);
+          if (resolved.source === 'client' || resolved.source === 'default') {
+            const { row: updated, source } = applyResolvedRateToRow(baseRow, item.packaging, resolved, null);
+            primarySources.push(source);
+            return updated;
+          }
+          primarySources.push('manual');
+          baseRow.amount = computeRowAmount(baseRow);
+          return baseRow;
+        });
+        setItems(finalItems);
+        setRateSources(primarySources);
       }
 
       // Primary EWB - Auto-fill initial values in form
@@ -585,21 +633,10 @@ function NewBookingForm() {
         destinationBranch: data.destinationBranch,
         invoiceNo: data.invoiceNumber || prev.invoiceNo || '',
         value: '', // Explicitly clear Value as requested
-        freightAmount: data.items.reduce((sum: number, item: any) => sum + (Number(item.amount) || 0), 0).toString()
+        freightAmount: (finalItems.length > 0 ? finalItems : data.items)
+          .reduce((sum: number, item: any) => sum + (parseFloat(item.amount) || 0), 0)
+          .toFixed(2)
       }));
-
-      // Map loaded items
-      if (data.items && data.items.length > 0) {
-        setItems(data.items.map((item: any) => ({
-          packages: item.packages.toString(),
-          packaging: item.packaging,
-          description: item.description,
-          weight: item.weight.toString(),
-          nw: item.nw,
-          rate: item.rate.toString(),
-          amount: item.amount.toString()
-        })));
-      }
 
       setIsEwbLocked(true);
       setCurrentEwbInput('');
@@ -870,6 +907,39 @@ function NewBookingForm() {
   const [items, setItems] = useState([
     { packages: '', packaging: '', description: '', weight: '', nw: 'N', rate: '', amount: '' }
   ]);
+  const [rateSources, setRateSources] = useState<(RateSource | null)[]>([null]);
+
+  const applyConsignorRates = useCallback(
+    (consignorName: string) => {
+      setItems((prevItems) => {
+        let anyUpdated = false;
+        const nextSources = [...rateSources];
+        const nextItems = prevItems.map((row, idx) => {
+          const pkg = (row.packaging || '').trim();
+          if (!pkg) return row;
+          const curSource = nextSources[idx];
+          if (curSource === 'manual' && row.rate) return row;
+          const resolved = resolveItemRate(consignorName, pkg);
+          if (resolved.source === 'client' || resolved.source === 'default') {
+            const { row: updated, source } = applyResolvedRateToRow(row, row.packaging, resolved, curSource);
+            nextSources[idx] = source;
+            anyUpdated = true;
+            return updated;
+          }
+          return row;
+        });
+
+        if (anyUpdated) {
+          setRateSources(nextSources);
+          const totalFreight = nextItems.reduce((sum, item) => sum + (parseFloat(item.amount) || 0), 0);
+          setFormData((prev) => ({ ...prev, freightAmount: totalFreight.toFixed(2) }));
+          return nextItems;
+        }
+        return prevItems;
+      });
+    },
+    [rateSources, resolveItemRate]
+  );
 
   // Consignor suggestions autocomplete (0ms local preload filter + background fallback for >250 parties)
   useEffect(() => {
@@ -942,6 +1012,7 @@ function NewBookingForm() {
             consignorGst: firstMatch.gst,
             consignorPhone: firstMatch.phone
           }));
+          applyConsignorRates(firstMatch.name);
           setShowConsignorDropdown(false);
           setConsignorHighlightIndex(-1);
           if (firstMatch.name.toLowerCase() !== formData.consignorName.toLowerCase()) {
@@ -976,6 +1047,7 @@ function NewBookingForm() {
           consignorGst: selected.gst,
           consignorPhone: selected.phone
         }));
+        applyConsignorRates(selected.name);
       }
       setShowConsignorDropdown(false);
       setConsignorHighlightIndex(-1);
@@ -1070,6 +1142,7 @@ function NewBookingForm() {
 
     if (name === 'consignorName') {
       setShowConsignorDropdown(true);
+      applyConsignorRates(value);
     } else if (name === 'consigneeName') {
       setShowConsigneeDropdown(true);
     }
@@ -1134,10 +1207,31 @@ function NewBookingForm() {
       setActivePackagingIndex(index);
       setActiveDescriptionIndex(null);
       fetchMasterSuggestions('packaging', value);
+
+      const resolved = resolveItemRate(formData.consignorName, value);
+      const curSource = rateSources[index];
+      const { row: updatedRow, source: nextSource } = applyResolvedRateToRow(
+        newItems[index],
+        value,
+        resolved,
+        curSource
+      );
+      newItems[index] = updatedRow;
+      setRateSources((prev) => {
+        const next = [...prev];
+        next[index] = value.trim() ? nextSource : null;
+        return next;
+      });
     } else if (field === 'description') {
       setActiveDescriptionIndex(index);
       setActivePackagingIndex(null);
       fetchMasterSuggestions('description', value);
+    } else if (field === 'rate') {
+      setRateSources((prev) => {
+        const next = [...prev];
+        next[index] = value ? 'manual' : null;
+        return next;
+      });
     }
 
     // Automatically calculate amount:
@@ -1171,8 +1265,24 @@ function NewBookingForm() {
 
   const selectPackagingSuggestion = (index: number, name: string) => {
     const newItems = [...items];
-    newItems[index] = { ...newItems[index], packaging: name };
+    const resolved = resolveItemRate(formData.consignorName, name);
+    const { row: updatedRow, source: nextSource } = applyResolvedRateToRow(
+      newItems[index],
+      name,
+      resolved,
+      rateSources[index]
+    );
+    newItems[index] = updatedRow;
     setItems(newItems);
+    setRateSources((prev) => {
+      const next = [...prev];
+      next[index] = nextSource;
+      return next;
+    });
+
+    const totalFreight = newItems.reduce((sum, item) => sum + (parseFloat(item.amount) || 0), 0);
+    setFormData((prev) => ({ ...prev, freightAmount: totalFreight.toFixed(2) }));
+
     setActivePackagingIndex(null);
     setPackagingSuggestions([]);
     setPackagingHighlightIndex(-1);
@@ -1264,6 +1374,7 @@ function NewBookingForm() {
   const addItem = () => {
     const nextIndex = items.length;
     setItems([...items, { packages: '', packaging: '', description: '', weight: '', nw: 'N', rate: '', amount: '' }]);
+    setRateSources((prev) => [...prev, null]);
     setTimeout(() => {
       pkgsInputRefs.current[nextIndex]?.focus();
     }, 0);
@@ -1273,6 +1384,7 @@ function NewBookingForm() {
     if (items.length === 1) return;
     const newItems = items.filter((_, idx) => idx !== index);
     setItems(newItems);
+    setRateSources((prev) => prev.filter((_, idx) => idx !== index));
 
     const totalFreight = newItems.reduce((sum, item) => sum + (parseFloat(item.amount) || 0), 0);
     setFormData(prev => ({ ...prev, freightAmount: totalFreight.toFixed(2) }));
@@ -2026,6 +2138,7 @@ function NewBookingForm() {
                                 consignorGst: suggestion.gst,
                                 consignorPhone: suggestion.phone
                               }));
+                              applyConsignorRates(suggestion.name);
                               setShowConsignorDropdown(false);
                               setConsignorHighlightIndex(-1);
                             }}
@@ -2213,15 +2326,30 @@ function NewBookingForm() {
                           autoComplete="off"
                         />
                         <PortalDropdown open={activePackagingIndex === index && packagingSuggestions.length > 0} anchorRef={{ current: packagingInputAnchorRefs.current[index] }} maxHeight={224}>
-                            {packagingSuggestions.map((s, si) => (
-                              <div
-                                key={si}
-                                onMouseDown={(e) => { e.preventDefault(); selectPackagingSuggestion(index, s); }}
-                                className={`flex items-center justify-between px-3 py-1.5 text-[13px] cursor-pointer transition-colors ${item.packaging === s ? 'bg-brand-primary/10 text-brand-primary font-semibold' : si === packagingHighlightIndex ? 'bg-slate-100 text-slate-900 font-medium' : 'hover:bg-slate-100 text-slate-800 font-normal'}`}
-                              >
-                                <span className="truncate">{s}</span>
-                              </div>
-                            ))}
+                            {packagingSuggestions.map((s, si) => {
+                              const previewRate = resolveItemRate(formData.consignorName, s);
+                              return (
+                                <div
+                                  key={si}
+                                  onMouseDown={(e) => { e.preventDefault(); selectPackagingSuggestion(index, s); }}
+                                  className={`flex items-center justify-between gap-2 px-3 py-1.5 text-[13px] cursor-pointer transition-colors ${item.packaging === s ? 'bg-brand-primary/10 text-brand-primary font-semibold' : si === packagingHighlightIndex ? 'bg-slate-100 text-slate-900 font-medium' : 'hover:bg-slate-100 text-slate-800 font-normal'}`}
+                                >
+                                  <span className="truncate">{s}</span>
+                                  {previewRate.source !== 'manual' && (
+                                    <span
+                                      className={`text-[11px] shrink-0 tabular-nums ${
+                                        previewRate.source === 'client'
+                                          ? 'font-semibold text-emerald-700/90'
+                                          : 'font-medium text-slate-400'
+                                      }`}
+                                    >
+                                      ₹{previewRate.rate}/{previewRate.basis === 'W' ? 'Kg' : 'Pkg'}
+                                      {previewRate.source === 'client' ? ' · Client' : ''}
+                                    </span>
+                                  )}
+                                </div>
+                              );
+                            })}
                         </PortalDropdown>
                       </div>
                     </div>
@@ -2289,6 +2417,25 @@ function NewBookingForm() {
                         placeholder=""
                         className="h-10 text-xs sm:text-sm xl:text-[15px] font-semibold text-slate-900 rounded-[5px] border border-slate-300/85 text-right tabular-nums"
                       />
+                      {(rateSources[index] || (item.packaging.trim() && item.rate)) && (
+                        <div className="flex justify-end mt-0.5">
+                          <span
+                            className={`text-[9px] font-bold leading-none px-1.5 py-0.5 rounded ${
+                              rateSources[index] === 'client'
+                                ? 'bg-emerald-50 text-emerald-700'
+                                : rateSources[index] === 'default'
+                                ? 'bg-teal-50 text-teal-700'
+                                : 'bg-slate-100 text-slate-500'
+                            }`}
+                          >
+                            {rateSources[index] === 'client'
+                              ? 'Client Rate'
+                              : rateSources[index] === 'default'
+                              ? 'Default'
+                              : 'Manual'}
+                          </span>
+                        </div>
+                      )}
                     </div>
                     <div className="sm:col-span-2 lg:col-span-2 relative flex items-end xl:items-center gap-1.5">
                       <div className="flex-1 min-w-0">

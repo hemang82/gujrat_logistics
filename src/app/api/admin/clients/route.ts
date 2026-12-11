@@ -5,6 +5,7 @@ import connectToDatabase from '@/lib/db';
 import Client from '@/models/Client';
 import Invoice from '@/models/Invoice';
 import { getLogisticQuery, getLogisticIdForCreate } from '@/lib/apiAuth';
+import { sanitizePackagingRates } from '@/lib/rateMasterUtils';
 
 export async function GET(request: Request) {
   try {
@@ -66,11 +67,14 @@ export async function POST(request: Request) {
     await connectToDatabase();
     Client.init();
 
-    const client = await Client.create({
+    const payload = {
       ...data,
+      packagingRates: sanitizePackagingRates(data.packagingRates),
       logisticId: await getLogisticIdForCreate(),
       createdBy: (session.user as any).id
-    });
+    };
+
+    const client = await Client.create(payload);
 
     return NextResponse.json(client, { status: 201 });
   } catch (error: any) {

@@ -4,6 +4,7 @@ import { authOptions } from '@/lib/auth';
 import connectToDatabase from '@/lib/db';
 import Challan from '@/models/Challan';
 import Booking from '@/models/Booking';
+import { syncDeliveredTbbToMonthlyInvoice } from '@/lib/tbbAutoBilling';
 import Branch from '@/models/Branch';
 import Vehicle from '@/models/Vehicle';
 import Driver from '@/models/Driver';
@@ -47,21 +48,22 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     challan.receivedByName = (session.user as any).name || 'Office Staff';
     await challan.save();
 
-    // 2. Update all associated Bookings to 'out_for_delivery' (means ready at branch)
+    // 2. Update all associated Bookings to 'delivered'
     if (challan.bookings && challan.bookings.length > 0) {
       await Booking.updateMany(
         { _id: { $in: challan.bookings } },
         { 
-          $set: { status: 'out_for_delivery' },
+          $set: { status: 'delivered' },
           $push: { 
             trackingHistory: { 
-              status: 'Received at Destination Branch',
+              status: 'Delivered',
               timestamp: new Date(),
-              remarks: `Memo ${challan.challanNumber} received`
+              remarks: `Memo ${challan.challanNumber} received & delivered manually`
             }
           }
         }
       );
+      await syncDeliveredTbbToMonthlyInvoice(challan.bookings);
     }
 
     return NextResponse.json({ message: 'Memo received successfully', challan });

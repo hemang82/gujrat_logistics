@@ -64,10 +64,13 @@ export function filterAndRankOptions<T extends { label: string }>(options: T[], 
   return [...prefix, ...contains];
 }
 
+import type { PackagingRateRule } from './rateMasterUtils';
+
 export interface PartySuggestion {
   name: string;
   phone: string;
   gst: string;
+  packagingRates?: PackagingRateRule[];
 }
 
 /**

@@ -18,6 +18,7 @@ import { MultiEwbField } from '@/components/ui/multi-ewb-field';
 import { getWhatsAppShareLink } from '@/lib/whatsappShare';
 import { advanceToNextField, formatBranchOptions } from '@/lib/form-nav';
 import { useBookingDropdownPreload } from '@/hooks/useBookingDropdownPreload';
+import { applyResolvedRateToRow, RateSource } from '@/lib/rateMasterUtils';
 
 
 export default function EditBookingPage() {
@@ -36,7 +37,7 @@ export default function EditBookingPage() {
   const canEdit = user?.role === 'logistic' || user?.role === 'superadmin' || user?.permissions?.bookings?.canEdit !== false;
 
   // Autocomplete suggestion states (preloaded on page load for 0ms filtering)
-  const { mergeRemoteParties, getPartyMatches, getMasterMatches } = useBookingDropdownPreload();
+  const { mergeRemoteParties, getPartyMatches, getMasterMatches, resolveItemRate } = useBookingDropdownPreload();
   const [consignorSuggestions, setConsignorSuggestions] = useState<any[]>([]);
   const [consigneeSuggestions, setConsigneeSuggestions] = useState<any[]>([]);
   const [showConsignorDropdown, setShowConsignorDropdown] = useState(false);
@@ -177,6 +178,39 @@ export default function EditBookingPage() {
   const [items, setItems] = useState([
     { packages: '', packaging: '', description: '', weight: '', nw: 'N', rate: '', amount: '' }
   ]);
+  const [rateSources, setRateSources] = useState<(RateSource | null)[]>([null]);
+
+  const applyConsignorRates = useCallback(
+    (consignorName: string) => {
+      setItems((prevItems) => {
+        let anyUpdated = false;
+        const nextSources = [...rateSources];
+        const nextItems = prevItems.map((row, idx) => {
+          const pkg = (row.packaging || '').trim();
+          if (!pkg) return row;
+          const curSource = nextSources[idx];
+          if (curSource === 'manual' && row.rate) return row;
+          const resolved = resolveItemRate(consignorName, pkg);
+          if (resolved.source === 'client' || resolved.source === 'default') {
+            const { row: updated, source } = applyResolvedRateToRow(row, row.packaging, resolved, curSource);
+            nextSources[idx] = source;
+            anyUpdated = true;
+            return updated;
+          }
+          return row;
+        });
+
+        if (anyUpdated) {
+          setRateSources(nextSources);
+          const totalFreight = nextItems.reduce((sum, item) => sum + (parseFloat(item.amount) || 0), 0);
+          setFormData((prev) => ({ ...prev, freightAmount: totalFreight.toFixed(2) }));
+          return nextItems;
+        }
+        return prevItems;
+      });
+    },
+    [rateSources, resolveItemRate]
+  );
 
   // Consignor suggestions autocomplete (0ms local preload filter + background fallback for >250 parties)
   useEffect(() => {
@@ -243,6 +277,7 @@ export default function EditBookingPage() {
             consignorGst: firstMatch.gst,
             consignorPhone: firstMatch.phone
           }));
+          applyConsignorRates(firstMatch.name);
           setShowConsignorDropdown(false);
           setConsignorHighlightIndex(-1);
           return;
@@ -274,6 +309,7 @@ export default function EditBookingPage() {
           consignorGst: selected.gst,
           consignorPhone: selected.phone
         }));
+        applyConsignorRates(selected.name);
       }
       setShowConsignorDropdown(false);
       setConsignorHighlightIndex(-1);
@@ -367,6 +403,7 @@ export default function EditBookingPage() {
 
     if (name === 'consignorName') {
       setShowConsignorDropdown(true);
+      applyConsignorRates(value);
     } else if (name === 'consigneeName') {
       setShowConsigneeDropdown(true);
     }
@@ -441,6 +478,7 @@ export default function EditBookingPage() {
 
 
         setItems(loadedItems);
+        setRateSources(loadedItems.map(() => 'manual'));
         if (booking.loadedOnChallan) {
           setLoadedOnChallan(booking.loadedOnChallan);
         }
@@ -505,10 +543,31 @@ export default function EditBookingPage() {
       setActivePackagingIndex(index);
       setActiveDescriptionIndex(null);
       fetchMasterSuggestions('packaging', value);
+
+      const resolved = resolveItemRate(formData.consignorName, value);
+      const curSource = rateSources[index];
+      const { row: updatedRow, source: nextSource } = applyResolvedRateToRow(
+        newItems[index],
+        value,
+        resolved,
+        curSource
+      );
+      newItems[index] = updatedRow;
+      setRateSources((prev) => {
+        const next = [...prev];
+        next[index] = value.trim() ? nextSource : null;
+        return next;
+      });
     } else if (field === 'description') {
       setActiveDescriptionIndex(index);
       setActivePackagingIndex(null);
       fetchMasterSuggestions('description', value);
+    } else if (field === 'rate') {
+      setRateSources((prev) => {
+        const next = [...prev];
+        next[index] = value ? 'manual' : null;
+        return next;
+      });
     }
 
     // Automatically calculate amount:
@@ -541,8 +600,24 @@ export default function EditBookingPage() {
 
   const selectPackagingSuggestion = (index: number, name: string) => {
     const newItems = [...items];
-    newItems[index] = { ...newItems[index], packaging: name };
+    const resolved = resolveItemRate(formData.consignorName, name);
+    const { row: updatedRow, source: nextSource } = applyResolvedRateToRow(
+      newItems[index],
+      name,
+      resolved,
+      rateSources[index]
+    );
+    newItems[index] = updatedRow;
     setItems(newItems);
+    setRateSources((prev) => {
+      const next = [...prev];
+      next[index] = nextSource;
+      return next;
+    });
+
+    const totalFreight = newItems.reduce((sum, item) => sum + (parseFloat(item.amount) || 0), 0);
+    setFormData((prev) => ({ ...prev, freightAmount: totalFreight.toFixed(2) }));
+
     setActivePackagingIndex(null);
     setPackagingSuggestions([]);
     setPackagingHighlightIndex(-1);
@@ -634,6 +709,7 @@ export default function EditBookingPage() {
   const addItem = () => {
     const nextIndex = items.length;
     setItems([...items, { packages: '', packaging: '', description: '', weight: '', nw: 'N', rate: '', amount: '' }]);
+    setRateSources((prev) => [...prev, null]);
     setTimeout(() => {
       pkgsInputRefs.current[nextIndex]?.focus();
     }, 0);
@@ -643,6 +719,7 @@ export default function EditBookingPage() {
     if (items.length === 1) return;
     const newItems = items.filter((_, idx) => idx !== index);
     setItems(newItems);
+    setRateSources((prev) => prev.filter((_, idx) => idx !== index));
 
     const totalFreight = newItems.reduce((sum, item) => sum + (parseFloat(item.amount) || 0), 0);
     setFormData(prev => ({ ...prev, freightAmount: totalFreight.toFixed(2) }));
@@ -1181,6 +1258,7 @@ export default function EditBookingPage() {
                               consignorGst: suggestion.gst,
                               consignorPhone: suggestion.phone
                             }));
+                            applyConsignorRates(suggestion.name);
                             setShowConsignorDropdown(false);
                             setConsignorHighlightIndex(-1);
                           }}
@@ -1368,15 +1446,30 @@ export default function EditBookingPage() {
                           autoComplete="off"
                         />
                         <PortalDropdown open={activePackagingIndex === index && packagingSuggestions.length > 0} anchorRef={{ current: packagingInputAnchorRefs.current[index] }} maxHeight={224}>
-                          {packagingSuggestions.map((s, si) => (
-                            <div
-                              key={si}
-                              onMouseDown={(e) => { e.preventDefault(); selectPackagingSuggestion(index, s); }}
-                              className={`flex items-center justify-between px-3 py-1.5 text-[13px] cursor-pointer transition-colors ${item.packaging === s ? 'bg-brand-primary/10 text-brand-primary font-semibold' : si === packagingHighlightIndex ? 'bg-slate-100 text-slate-900 font-medium' : 'hover:bg-slate-100 text-slate-800 font-normal'}`}
-                            >
-                              <span className="truncate">{s}</span>
-                            </div>
-                          ))}
+                          {packagingSuggestions.map((s, si) => {
+                            const previewRate = resolveItemRate(formData.consignorName, s);
+                            return (
+                              <div
+                                key={si}
+                                onMouseDown={(e) => { e.preventDefault(); selectPackagingSuggestion(index, s); }}
+                                className={`flex items-center justify-between gap-2 px-3 py-1.5 text-[13px] cursor-pointer transition-colors ${item.packaging === s ? 'bg-brand-primary/10 text-brand-primary font-semibold' : si === packagingHighlightIndex ? 'bg-slate-100 text-slate-900 font-medium' : 'hover:bg-slate-100 text-slate-800 font-normal'}`}
+                              >
+                                <span className="truncate">{s}</span>
+                                {previewRate.source !== 'manual' && (
+                                  <span
+                                    className={`text-[11px] shrink-0 tabular-nums ${
+                                      previewRate.source === 'client'
+                                        ? 'font-semibold text-emerald-700/90'
+                                        : 'font-medium text-slate-400'
+                                    }`}
+                                  >
+                                    ₹{previewRate.rate}/{previewRate.basis === 'W' ? 'Kg' : 'Pkg'}
+                                    {previewRate.source === 'client' ? ' · Client' : ''}
+                                  </span>
+                                )}
+                              </div>
+                            );
+                          })}
                         </PortalDropdown>
                       </div>
                     </div>
@@ -1444,6 +1537,25 @@ export default function EditBookingPage() {
                         placeholder=""
                         className="h-10 text-xs sm:text-sm xl:text-[15px] font-semibold text-slate-900 rounded-[5px] border border-slate-300/85 text-right tabular-nums"
                       />
+                      {(rateSources[index] || (item.packaging.trim() && item.rate)) && (
+                        <div className="flex justify-end mt-0.5">
+                          <span
+                            className={`text-[9px] font-bold leading-none px-1.5 py-0.5 rounded ${
+                              rateSources[index] === 'client'
+                                ? 'bg-emerald-50 text-emerald-700'
+                                : rateSources[index] === 'default'
+                                ? 'bg-teal-50 text-teal-700'
+                                : 'bg-slate-100 text-slate-500'
+                            }`}
+                          >
+                            {rateSources[index] === 'client'
+                              ? 'Client Rate'
+                              : rateSources[index] === 'default'
+                              ? 'Default'
+                              : 'Manual'}
+                          </span>
+                        </div>
+                      )}
                     </div>
                     <div className="sm:col-span-2 lg:col-span-2 relative flex items-end xl:items-center gap-1.5">
                       <div className="flex-1 min-w-0">

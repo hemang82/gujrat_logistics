@@ -1,19 +1,25 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   PartySuggestion,
   filterAndRankParties,
   filterAndRankStrings,
 } from '@/lib/form-nav';
+import {
+  PackagingDefaultRule,
+  normalizeRateBasis,
+  resolvePackagingRate,
+} from '@/lib/rateMasterUtils';
 
 /**
- * Preloads customer parties and item masters (packaging + description) once on page load
- * so Add/Edit LR dropdowns filter instantaneously (0ms) on focus and every keystroke.
+ * Preloads customer parties and item masters (packaging + description + rates) once on page load
+ * so Add/Edit LR dropdowns & packaging auto-rates run instantaneously (0ms) with zero API delay.
  */
 export function useBookingDropdownPreload(logisticId?: string) {
   const [preloadedParties, setPreloadedParties] = useState<PartySuggestion[]>([]);
   const [preloadedPackaging, setPreloadedPackaging] = useState<string[]>([]);
+  const [preloadedPackagingRules, setPreloadedPackagingRules] = useState<PackagingDefaultRule[]>([]);
   const [preloadedDescriptions, setPreloadedDescriptions] = useState<string[]>([]);
 
   useEffect(() => {
@@ -52,6 +58,15 @@ export function useBookingDropdownPreload(logisticId?: string) {
       if (masters) {
         if (Array.isArray(masters.packaging)) {
           setPreloadedPackaging(dedupeNames(masters.packaging));
+          setPreloadedPackagingRules(
+            masters.packaging
+              .filter((m: any) => m?.name?.trim())
+              .map((m: any) => ({
+                name: m.name.trim(),
+                defaultRate: Number(m.defaultRate) || 0,
+                rateBasis: normalizeRateBasis(m.rateBasis),
+              }))
+          );
         }
         if (Array.isArray(masters.description)) {
           setPreloadedDescriptions(dedupeNames(masters.description));
@@ -72,14 +87,37 @@ export function useBookingDropdownPreload(logisticId?: string) {
       for (const item of remote) {
         if (!item?.name) continue;
         const key = item.name.trim().toLowerCase();
-        if (!map.has(key)) {
+        const existing = map.get(key);
+        if (!existing) {
           map.set(key, item);
+          changed = true;
+        } else if (!existing.packagingRates && item.packagingRates) {
+          map.set(key, { ...existing, packagingRates: item.packagingRates });
           changed = true;
         }
       }
       return changed ? Array.from(map.values()) : prev;
     });
   }, []);
+
+  const packagingDefaultsMap = useMemo(() => {
+    const map = new Map<string, PackagingDefaultRule>();
+    for (const r of preloadedPackagingRules) {
+      map.set(r.name.toLowerCase(), r);
+    }
+    return map;
+  }, [preloadedPackagingRules]);
+
+  const resolveItemRate = useCallback(
+    (consignorName: string, packagingName: string) =>
+      resolvePackagingRate({
+        consignorName,
+        packagingName,
+        parties: preloadedParties,
+        packagingDefaultsMap,
+      }),
+    [preloadedParties, packagingDefaultsMap]
+  );
 
   const getPartyMatches = useCallback(
     (query: string) => {
@@ -114,8 +152,10 @@ export function useBookingDropdownPreload(logisticId?: string) {
 
   return {
     preloadedParties,
+    packagingDefaultsMap,
     mergeRemoteParties,
     getPartyMatches,
     getMasterMatches,
+    resolveItemRate,
   };
 }

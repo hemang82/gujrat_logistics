@@ -20,6 +20,7 @@ interface DatePickerProps {
   placeholder?: string
   className?: string
   disabled?: boolean
+  pickerType?: "date" | "month"
 }
 
 const MONTHS = [
@@ -41,10 +42,13 @@ export function DatePicker({
   placeholder = "Pick a date",
   className,
   disabled = false,
+  pickerType = "date",
 }: DatePickerProps) {
   const [isOpen, setIsOpen] = useState(false)
   const [mounted, setMounted] = useState(false)
-  const [viewMode, setViewMode] = useState<"days" | "months">("days")
+  const [viewMode, setViewMode] = useState<"days" | "months">(
+    pickerType === "month" ? "months" : "days"
+  )
   const [coords, setCoords] = useState<{ top: number; left: number }>({
     top: 0,
     left: 0,
@@ -57,10 +61,17 @@ export function DatePicker({
     setMounted(true)
   }, [])
 
-  // Parse YYYY-MM-DD safely without UTC timezone shift
+  // Parse YYYY-MM-DD or YYYY-MM safely without UTC timezone shift
   const date = React.useMemo(() => {
     if (!value) return undefined
     const parts = value.split("-")
+    if (parts.length === 2 && pickerType === "month") {
+      const y = parseInt(parts[0], 10)
+      const m = parseInt(parts[1], 10) - 1
+      if (!isNaN(y) && !isNaN(m)) {
+        return new Date(y, m, 1)
+      }
+    }
     if (parts.length === 3) {
       const y = parseInt(parts[0], 10)
       const m = parseInt(parts[1], 10) - 1
@@ -71,16 +82,16 @@ export function DatePicker({
     }
     const parsed = new Date(value)
     return isNaN(parsed.getTime()) ? undefined : parsed
-  }, [value])
+  }, [value, pickerType])
 
   const [displayMonth, setDisplayMonth] = useState<Date>(() => date || new Date())
 
   useEffect(() => {
     if (isOpen) {
       setDisplayMonth(date || new Date())
-      setViewMode("days")
+      setViewMode(pickerType === "month" ? "months" : "days")
     }
-  }, [isOpen, date])
+  }, [isOpen, date, pickerType])
 
   const computeCoords = useCallback(() => {
     if (!triggerRef.current) return null
@@ -114,7 +125,7 @@ export function DatePicker({
       const next = computeCoords()
       if (next) setCoords(next)
       setDisplayMonth(date || new Date())
-      setViewMode("days")
+      setViewMode(pickerType === "month" ? "months" : "days")
       setIsOpen(true)
     } else {
       setIsOpen(false)
@@ -185,7 +196,9 @@ export function DatePicker({
         <div className="flex items-center min-w-0 gap-1.5">
           <CalendarIcon className="h-3.5 w-3.5 text-brand-primary shrink-0" />
           <span className="truncate tabular-nums">
-            {date ? format(date, "dd/MM/yyyy") : placeholder}
+            {date
+              ? format(date, pickerType === "month" ? "MMMM yyyy" : "dd/MM/yyyy")
+              : placeholder}
           </span>
         </div>
 
@@ -249,22 +262,30 @@ export function DatePicker({
 
               <button
                 type="button"
-                onClick={() =>
+                onClick={() => {
+                  if (pickerType === "month") return
                   setViewMode((prev) => (prev === "days" ? "months" : "days"))
-                }
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-800 hover:bg-brand-primary/10 hover:text-brand-primary transition-colors cursor-pointer"
+                }}
+                className={cn(
+                  "inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-800 transition-colors",
+                  pickerType === "month"
+                    ? "cursor-default"
+                    : "hover:bg-brand-primary/10 hover:text-brand-primary cursor-pointer"
+                )}
               >
                 <span>
                   {viewMode === "days"
                     ? format(displayMonth, "MMMM yyyy")
                     : format(displayMonth, "yyyy")}
                 </span>
-                <ChevronDown
-                  className={cn(
-                    "h-3.5 w-3.5 text-slate-400 transition-transform duration-150",
-                    viewMode === "months" && "rotate-180 text-brand-primary"
-                  )}
-                />
+                {pickerType !== "month" && (
+                  <ChevronDown
+                    className={cn(
+                      "h-3.5 w-3.5 text-slate-400 transition-transform duration-150",
+                      viewMode === "months" && "rotate-180 text-brand-primary"
+                    )}
+                  />
+                )}
               </button>
 
               <button
@@ -317,7 +338,14 @@ export function DatePicker({
                         const updated = new Date(displayMonth)
                         updated.setMonth(idx)
                         setDisplayMonth(updated)
-                        setViewMode("days")
+                        if (pickerType === "month") {
+                          const y = updated.getFullYear()
+                          const m = String(idx + 1).padStart(2, "0")
+                          onChange?.(`${y}-${m}`)
+                          setIsOpen(false)
+                        } else {
+                          setViewMode("days")
+                        }
                       }}
                       className={cn(
                         "h-9 rounded-lg text-xs font-semibold transition-colors cursor-pointer",
@@ -347,30 +375,46 @@ export function DatePicker({
                 Clear
               </button>
 
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.preventDefault()
-                    onChange?.(toLocalYMD(subDays(new Date(), 1)))
-                    setIsOpen(false)
-                  }}
-                  className="text-[11px] font-semibold text-slate-600 hover:text-slate-900 px-2.5 py-1 bg-slate-100 hover:bg-slate-200/80 rounded-md transition-colors cursor-pointer"
-                >
-                  Yesterday
-                </button>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.preventDefault()
-                    onChange?.(toLocalYMD(new Date()))
-                    setIsOpen(false)
-                  }}
-                  className="text-[11px] font-semibold text-white bg-brand-primary hover:bg-brand-primary-dark px-2.5 py-1 rounded-md transition-colors cursor-pointer"
-                >
-                  Today
-                </button>
-              </div>
+              {pickerType === "month" ? (
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.preventDefault()
+                      onChange?.(format(new Date(), "yyyy-MM"))
+                      setIsOpen(false)
+                    }}
+                    className="text-[11px] font-semibold text-white bg-brand-primary hover:bg-brand-primary-dark px-2.5 py-1 rounded-md transition-colors cursor-pointer"
+                  >
+                    This Month
+                  </button>
+                </div>
+              ) : (
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.preventDefault()
+                      onChange?.(toLocalYMD(subDays(new Date(), 1)))
+                      setIsOpen(false)
+                    }}
+                    className="text-[11px] font-semibold text-slate-600 hover:text-slate-900 px-2.5 py-1 bg-slate-100 hover:bg-slate-200/80 rounded-md transition-colors cursor-pointer"
+                  >
+                    Yesterday
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.preventDefault()
+                      onChange?.(toLocalYMD(new Date()))
+                      setIsOpen(false)
+                    }}
+                    className="text-[11px] font-semibold text-white bg-brand-primary hover:bg-brand-primary-dark px-2.5 py-1 rounded-md transition-colors cursor-pointer"
+                  >
+                    Today
+                  </button>
+                </div>
+              )}
             </div>
           </div>,
           document.body

@@ -1,5 +1,14 @@
 import mongoose, { Schema, Document, Model } from 'mongoose';
 
+export interface IInvoicePayment {
+  amount: number;
+  paidAt: Date;
+  mode?: string;
+  note?: string;
+  recordedBy?: mongoose.Types.ObjectId;
+  recordedByName?: string;
+}
+
 export interface IInvoice extends Document {
   logisticId?: mongoose.Types.ObjectId;
   invoiceNumber: string;
@@ -15,12 +24,26 @@ export interface IInvoice extends Document {
   totalGst: number;
   grandTotal: number;
   amountPaid: number;
+  paymentHistory?: IInvoicePayment[];
   status: 'unpaid' | 'partial' | 'paid';
   invoiceDate: Date;
   dueDate: Date;
   isDeleted: boolean;
+  mergedInvoiceNumbers?: string[];
   createdBy?: mongoose.Types.ObjectId;
 }
+
+const InvoicePaymentSchema = new Schema<IInvoicePayment>(
+  {
+    amount: { type: Number, required: true },
+    paidAt: { type: Date, default: Date.now },
+    mode: { type: String, default: 'Cash' },
+    note: { type: String, default: '' },
+    recordedBy: { type: Schema.Types.ObjectId, ref: 'User' },
+    recordedByName: { type: String, default: '' },
+  },
+  { _id: true }
+);
 
 const InvoiceSchema = new Schema<IInvoice>(
   {
@@ -38,6 +61,7 @@ const InvoiceSchema = new Schema<IInvoice>(
     totalGst: { type: Number, default: 0 },
     grandTotal: { type: Number, required: true },
     amountPaid: { type: Number, default: 0 },
+    paymentHistory: { type: [InvoicePaymentSchema], default: [] },
     status: {
       type: String,
       enum: ['unpaid', 'partial', 'paid'],
@@ -46,6 +70,7 @@ const InvoiceSchema = new Schema<IInvoice>(
     invoiceDate: { type: Date, default: Date.now },
     dueDate: { type: Date },
     isDeleted: { type: Boolean, default: false },
+    mergedInvoiceNumbers: { type: [String], default: [] },
     createdBy: { type: Schema.Types.ObjectId, ref: 'User' },
   },
   { timestamps: true }

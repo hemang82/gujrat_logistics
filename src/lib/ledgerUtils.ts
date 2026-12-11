@@ -3,6 +3,7 @@ import BranchCashTransaction from '@/models/BranchCashTransaction';
 
 export async function addCashTransaction({
   branchId,
+  logisticId,
   date = new Date(),
   type,
   amount,
@@ -12,6 +13,7 @@ export async function addCashTransaction({
   createdBy,
 }: {
   branchId: string;
+  logisticId?: string;
   date?: Date;
   type: 'credit' | 'debit';
   amount: number;
@@ -37,6 +39,7 @@ export async function addCashTransaction({
 
   // Create the transaction
   const txn = new BranchCashTransaction({
+    logisticId: logisticId || branch.logisticId || undefined,
     branch: branchId,
     date,
     type,

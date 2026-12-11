@@ -4,6 +4,7 @@ import { authOptions } from '@/lib/auth';
 import connectToDatabase from '@/lib/db';
 import Client from '@/models/Client';
 import { getLogisticQuery } from '@/lib/apiAuth';
+import { sanitizePackagingRates } from '@/lib/rateMasterUtils';
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -33,7 +34,16 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     await connectToDatabase();
     Client.init();
 
-    const client = await Client.findOneAndUpdate({ _id: id, ...(await getLogisticQuery()) }, data, { new: true });
+    const updatePayload: any = { ...data };
+    if (data.packagingRates !== undefined) {
+      updatePayload.packagingRates = sanitizePackagingRates(data.packagingRates);
+    }
+
+    const client = await Client.findOneAndUpdate(
+      { _id: id, ...(await getLogisticQuery()) },
+      { $set: updatePayload },
+      { new: true, strict: false }
+    );
     if (!client) return NextResponse.json({ error: 'Client not found or unauthorized' }, { status: 404 });
 
     return NextResponse.json(client);

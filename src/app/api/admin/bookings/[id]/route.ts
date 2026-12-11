@@ -4,6 +4,7 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import connectToDatabase from '@/lib/db';
 import Booking from '@/models/Booking';
+import { syncDeliveredTbbToMonthlyInvoice } from '@/lib/tbbAutoBilling';
 import Vehicle from '@/models/Vehicle';
 import Driver from '@/models/Driver';
 import Branch from '@/models/Branch';
@@ -55,6 +56,9 @@ export async function PATCH(
     if (status === 'delivered' || status === 'cancelled') {
       if (booking.vehicle) await Vehicle.findByIdAndUpdate(booking.vehicle, { status: 'available' });
       if (booking.driver) await Driver.findByIdAndUpdate(booking.driver, { status: 'available' });
+      if (status === 'delivered') {
+        await syncDeliveredTbbToMonthlyInvoice([booking._id]);
+      }
     } else if (status === 'in_transit' || status === 'out_for_delivery') {
       if (booking.vehicle) await Vehicle.findByIdAndUpdate(booking.vehicle, { status: 'on-trip' });
       if (booking.driver) await Driver.findByIdAndUpdate(booking.driver, { status: 'on-trip' });

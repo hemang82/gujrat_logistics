@@ -1,10 +1,15 @@
 import { NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
+import mongoose from 'mongoose';
 import { authOptions } from '@/lib/auth';
 import connectToDatabase from '@/lib/db';
 import BranchCashTransaction from '@/models/BranchCashTransaction';
 import Branch from '@/models/Branch';
 import { resolveBranchId } from '@/lib/resolveBranch';
+
+function escapeRegex(str: string) {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
 
 export async function GET(request: Request) {
   try {
@@ -17,7 +22,17 @@ export async function GET(request: Request) {
 
     const { searchParams } = new URL(request.url);
     const branchId = searchParams.get('branchId') || (session.user as any).branch;
+    const mode = searchParams.get('mode') || (searchParams.get('date') ? 'single' : 'all');
     const dateStr = searchParams.get('date');
+    const monthStr = searchParams.get('month');
+    const startDateStr = searchParams.get('startDate');
+    const endDateStr = searchParams.get('endDate');
+    const typeFilter = searchParams.get('type') || 'all';
+    const search = (searchParams.get('search') || '').trim();
+    const exportAll = searchParams.get('exportAll') === 'true';
+
+    const page = Math.max(1, parseInt(searchParams.get('page') || '1', 10) || 1);
+    const limit = Math.min(100, Math.max(1, parseInt(searchParams.get('limit') || '15', 10) || 15));
 
     if (!branchId) {
       return NextResponse.json({ error: 'Please enter Branch ID' }, { status: 400 });
@@ -28,25 +43,22 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: 'Invalid Branch ID or Code' }, { status: 400 });
     }
 
-    // Get Branch current balance and verify ownership
-    const branch = await Branch.findById(resolvedBranchId).lean();
+    const branch = await Branch.findById(resolvedBranchId).select('name code logisticId currentCashBalance').lean();
     if (!branch) {
       return NextResponse.json({ error: 'Branch not found' }, { status: 404 });
     }
 
     const userRole = (session.user as any).role;
     const userId = (session.user as any).id;
-    const userLogisticId = (session.user as any).logisticId;
     const userBranch = (session.user as any).branch;
 
     if (userRole === 'superadmin' || userRole === 'admin') {
-      // Admins can access any branch
+      // Full access
     } else if (userRole === 'logistic') {
       if (branch.logisticId?.toString() !== userId) {
         return NextResponse.json({ error: 'Unauthorized branch access' }, { status: 403 });
       }
     } else if (userRole === 'branch_user' || userRole === 'branch') {
-      // Branch user can ONLY access their own branch
       if (branch._id.toString() !== userBranch && branch.code !== userBranch) {
         return NextResponse.json({ error: 'Unauthorized branch access' }, { status: 403 });
       }
@@ -54,76 +66,131 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: 'Unauthorized role' }, { status: 403 });
     }
 
-    const query: any = { branch: resolvedBranchId, isDeleted: false };
+    const basePeriodQuery: any = {
+      branch: new mongoose.Types.ObjectId(resolvedBranchId),
+      isDeleted: false,
+    };
 
-    // Default to today if no date is provided
-    const targetDate = dateStr ? new Date(dateStr) : new Date();
-    
-    // Set to start of the day
-    const startOfDay = new Date(targetDate);
-    startOfDay.setHours(0, 0, 0, 0);
-    
-    // Set to end of the day
-    const endOfDay = new Date(targetDate);
-    endOfDay.setHours(23, 59, 59, 999);
+    let rangeStart: Date | null = null;
+    if (mode === 'month' && monthStr && /^\d{4}-\d{2}$/.test(monthStr)) {
+      const [y, m] = monthStr.split('-').map(Number);
+      rangeStart = new Date(y, m - 1, 1, 0, 0, 0, 0);
+      const rangeEnd = new Date(y, m, 0, 23, 59, 59, 999);
+      basePeriodQuery.date = { $gte: rangeStart, $lte: rangeEnd };
+    } else if ((mode === 'range' || mode === 'all') && (startDateStr || endDateStr)) {
+      const dateFilter: any = {};
+      if (startDateStr) {
+        rangeStart = new Date(startDateStr);
+        rangeStart.setHours(0, 0, 0, 0);
+        dateFilter.$gte = rangeStart;
+      }
+      if (endDateStr) {
+        const rangeEnd = new Date(endDateStr);
+        rangeEnd.setHours(23, 59, 59, 999);
+        dateFilter.$lte = rangeEnd;
+      }
+      if (Object.keys(dateFilter).length > 0) {
+        basePeriodQuery.date = dateFilter;
+      }
+    } else if (mode === 'single') {
+      const targetDate = dateStr ? new Date(dateStr) : new Date();
+      rangeStart = new Date(targetDate);
+      rangeStart.setHours(0, 0, 0, 0);
+      const rangeEnd = new Date(targetDate);
+      rangeEnd.setHours(23, 59, 59, 999);
+      basePeriodQuery.date = { $gte: rangeStart, $lte: rangeEnd };
+    }
 
-    query.date = { $gte: startOfDay, $lte: endOfDay };
+    // Filtered query (type + search) for table rows & pagination
+    const tableQuery: any = { ...basePeriodQuery };
+    if (typeFilter === 'credit' || typeFilter === 'debit') {
+      tableQuery.type = typeFilter;
+    }
+    if (search) {
+      const rx = { $regex: escapeRegex(search), $options: 'i' };
+      tableQuery.$or = [{ description: rx }, { referenceType: rx }];
+    }
 
-    const transactions = await BranchCashTransaction.find(query)
-      .populate('createdBy', 'name')
-      .populate('referenceId')
-      .sort({ date: 1, _id: 1 })
-      .lean();
+    const sortDir = mode === 'single' ? 1 : -1;
 
-    // Branch is already fetched above
-    
-    // Calculate totals for the day
+    // Fast MongoDB aggregation for Period Summary + O(1) first/last/prev queries + paginated slice
+    const [periodSummaryAgg, firstInPeriod, lastInPeriod, lastBeforeRange, totalCount, transactions] =
+      await Promise.all([
+        BranchCashTransaction.aggregate([
+          { $match: basePeriodQuery },
+          {
+            $group: {
+              _id: '$type',
+              total: { $sum: '$amount' },
+            },
+          },
+        ]),
+        BranchCashTransaction.findOne(basePeriodQuery)
+          .sort({ date: 1, _id: 1 })
+          .select('type amount balanceAfter')
+          .lean(),
+        BranchCashTransaction.findOne(basePeriodQuery)
+          .sort({ date: -1, _id: -1 })
+          .select('balanceAfter')
+          .lean(),
+        rangeStart
+          ? BranchCashTransaction.findOne({
+              branch: basePeriodQuery.branch,
+              date: { $lt: rangeStart },
+              isDeleted: false,
+            })
+              .sort({ date: -1, _id: -1 })
+              .select('balanceAfter')
+              .lean()
+          : Promise.resolve(null),
+        BranchCashTransaction.countDocuments(tableQuery),
+        (exportAll
+          ? BranchCashTransaction.find(tableQuery)
+              .sort({ date: sortDir, _id: sortDir })
+              .limit(2000)
+          : BranchCashTransaction.find(tableQuery)
+              .sort({ date: sortDir, _id: sortDir })
+              .skip((page - 1) * limit)
+              .limit(limit)
+        )
+          .select('date type amount referenceType description balanceAfter')
+          .lean(),
+      ]);
+
     let totalIn = 0;
     let totalOut = 0;
-    
-    transactions.forEach(txn => {
-      if (txn.type === 'credit') totalIn += txn.amount;
-      if (txn.type === 'debit') totalOut += txn.amount;
-    });
+    for (const row of periodSummaryAgg) {
+      if (row._id === 'credit') totalIn = row.total || 0;
+      if (row._id === 'debit') totalOut = row.total || 0;
+    }
 
-    // Estimate opening balance
     let openingBalance = 0;
-    let closingBalance = branch?.currentCashBalance || 0;
-
-    if (transactions.length > 0) {
-      // If there are transactions today, the closing balance of yesterday was the balance before the first transaction today
-      const firstTxn = transactions[0];
-      if (firstTxn.type === 'credit') {
-        openingBalance = firstTxn.balanceAfter - firstTxn.amount;
-      } else {
-        openingBalance = firstTxn.balanceAfter + firstTxn.amount;
-      }
-      closingBalance = transactions[transactions.length - 1].balanceAfter;
-    } else {
-      // If no transactions today, look for the last transaction before today
-      const lastTxnBeforeToday = await BranchCashTransaction.findOne({
-        branch: resolvedBranchId,
-        date: { $lt: startOfDay },
-        isDeleted: false
-      }).sort({ date: -1, _id: -1 });
-
-      if (lastTxnBeforeToday) {
-        openingBalance = lastTxnBeforeToday.balanceAfter;
-        closingBalance = openingBalance;
-      } else {
-        openingBalance = branch?.currentCashBalance || 0;
-        closingBalance = branch?.currentCashBalance || 0;
-      }
+    let closingBalance = 0;
+    if (firstInPeriod && lastInPeriod) {
+      openingBalance =
+        firstInPeriod.type === 'credit'
+          ? firstInPeriod.balanceAfter - firstInPeriod.amount
+          : firstInPeriod.balanceAfter + firstInPeriod.amount;
+      closingBalance = lastInPeriod.balanceAfter;
+    } else if (lastBeforeRange) {
+      openingBalance = lastBeforeRange.balanceAfter;
+      closingBalance = lastBeforeRange.balanceAfter;
     }
 
     return NextResponse.json({
       branchName: branch?.name,
-      date: startOfDay.toISOString(),
+      date: (rangeStart || new Date()).toISOString(),
       openingBalance,
       totalIn,
       totalOut,
       closingBalance,
-      transactions
+      transactions,
+      pagination: {
+        page,
+        limit,
+        totalCount,
+        totalPages: Math.max(1, Math.ceil(totalCount / limit)),
+      },
     });
   } catch (error: any) {
     console.error('Error fetching ledger:', error);

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
+import mongoose from 'mongoose';
 import { authOptions } from '@/lib/auth';
 import connectToDatabase from '@/lib/db';
 import PackagingMaster from '@/models/PackagingMaster';
@@ -15,14 +16,29 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
     await connectToDatabase();
 
     const body = await req.json();
-    const { type, name, isActive } = body;
+    const { type, name, isActive, defaultRate, rateBasis } = body;
 
-    const Model = type === 'packaging' ? PackagingMaster : ItemDescriptionMaster;
+    const Model = (type === 'packaging' ? PackagingMaster : ItemDescriptionMaster) as mongoose.Model<any>;
+
+    const cleanUpdatedName = name ? (type === 'packaging' ? name.trim().toUpperCase() : name.trim()) : undefined;
+    const updatePayload: any = {
+      ...(cleanUpdatedName && { name: cleanUpdatedName }),
+      ...(isActive !== undefined && { isActive }),
+    };
+
+    if (type === 'packaging') {
+      if (defaultRate !== undefined) {
+        updatePayload.defaultRate = Math.max(0, Number(defaultRate) || 0);
+      }
+      if (rateBasis === 'N' || rateBasis === 'W') {
+        updatePayload.rateBasis = rateBasis;
+      }
+    }
 
     const updated = await Model.findByIdAndUpdate(
       id,
-      { ...(name && { name: name.trim() }), ...(isActive !== undefined && { isActive }) },
-      { new: true }
+      { $set: updatePayload },
+      { new: true, strict: false }
     );
 
     if (!updated) return NextResponse.json({ error: 'Not found' }, { status: 404 });
@@ -44,7 +60,7 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
 
     await connectToDatabase();
 
-    const Model = type === 'packaging' ? PackagingMaster : ItemDescriptionMaster;
+    const Model = (type === 'packaging' ? PackagingMaster : ItemDescriptionMaster) as mongoose.Model<any>;
     await Model.findByIdAndDelete(id);
 
     return NextResponse.json({ success: true });

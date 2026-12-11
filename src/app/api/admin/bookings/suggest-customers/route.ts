@@ -42,15 +42,15 @@ export async function GET(request: Request) {
         .limit(preload ? 250 : 100)
         .lean(),
       Client.find(clientFilter)
-        .select('name phone gstin')
+        .select('name phone gstin packagingRates')
         .sort({ createdAt: -1 })
         .limit(preload ? 150 : 50)
         .lean(),
     ]);
 
-    const suggestionsMap = new Map<string, { name: string; phone: string; gst: string }>();
+    const suggestionsMap = new Map<string, { name: string; phone: string; gst: string; packagingRates?: any[] }>();
 
-    const addParty = (rawName?: string, phone?: string, gst?: string) => {
+    const addParty = (rawName?: string, phone?: string, gst?: string, packagingRates?: any[]) => {
       const cleanName = rawName?.trim();
       if (!cleanName) return;
       const nameKey = cleanName.toLowerCase();
@@ -60,16 +60,20 @@ export async function GET(request: Request) {
           name: cleanName,
           phone: (phone && phone !== '0000000000') ? phone : '',
           gst: gst || '',
+          ...(Array.isArray(packagingRates) && packagingRates.length > 0 ? { packagingRates } : {}),
         });
       } else {
         if (!existing.phone && phone && phone !== '0000000000') existing.phone = phone;
         if (!existing.gst && gst) existing.gst = gst;
+        if (!existing.packagingRates && Array.isArray(packagingRates) && packagingRates.length > 0) {
+          existing.packagingRates = packagingRates;
+        }
       }
     };
 
-    // Load clients first (high accuracy)
+    // Load clients first (high accuracy + custom rate card)
     for (const client of clients as any[]) {
-      addParty(client.name, client.phone, client.gstin);
+      addParty(client.name, client.phone, client.gstin, client.packagingRates);
     }
 
     // Load recent bookings

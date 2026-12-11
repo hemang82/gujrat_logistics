@@ -5,12 +5,14 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Search, Plus, Building2, Phone, Eye, Pencil, Trash2, ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { ThemeSelect } from '@/components/ui/theme-select';
+import { Search, Plus, Building2, Phone, Eye, Pencil, Trash2, ChevronLeft, ChevronRight, X, IndianRupee, Tag } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { formatCurrency } from '@/lib/currencyUtils';
 import ConfirmDialog from '@/components/admin/ConfirmDialog';
+import { PackagingRateRule, normalizeRateBasis } from '@/lib/rateMasterUtils';
 
 export default function ClientList({ initialClients }: { initialClients: any[] }) {
   const router = useRouter();
@@ -29,6 +31,88 @@ export default function ClientList({ initialClients }: { initialClients: any[] }
   });
 
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null);
+
+  // Party Rate Card Modal State
+  const [rateClient, setRateClient] = useState<any>(null);
+  const [rateRows, setRateRows] = useState<PackagingRateRule[]>([]);
+  const [masterPackaging, setMasterPackaging] = useState<{ name: string; defaultRate?: number; rateBasis?: 'N' | 'W' }[]>([]);
+  const [newPkgName, setNewPkgName] = useState('');
+  const [newPkgRate, setNewPkgRate] = useState('');
+  const [newPkgBasis, setNewPkgBasis] = useState<'N' | 'W'>('N');
+  const [rateSearch, setRateSearch] = useState('');
+  const [isSavingRates, setIsSavingRates] = useState(false);
+
+  const openRateCardModal = async (client: any) => {
+    setRateClient(client);
+    setRateSearch('');
+    setRateRows(
+      Array.isArray(client.packagingRates)
+        ? client.packagingRates.map((r: any) => ({
+            packaging: r.packaging || '',
+            rate: Number(r.rate) || 0,
+            basis: normalizeRateBasis(r.basis),
+          }))
+        : []
+    );
+    setNewPkgName('');
+    setNewPkgRate('');
+    setNewPkgBasis('N');
+
+    if (masterPackaging.length === 0) {
+      try {
+        const res = await fetch('/api/admin/masters?type=packaging');
+        if (res.ok) {
+          const list = await res.json();
+          if (Array.isArray(list)) {
+            setMasterPackaging(list);
+          }
+        }
+      } catch {
+        // ignore master fetch errors
+      }
+    }
+  };
+
+  const handleAddRateRow = () => {
+    const pkg = newPkgName.trim().toUpperCase();
+    const rateVal = Number(newPkgRate);
+    if (!pkg) return toast.error('Please select or enter Packaging type');
+    if (isNaN(rateVal) || rateVal <= 0) return toast.error('Please enter a valid Rate greater than 0');
+
+    setRateRows((prev) => {
+      const idx = prev.findIndex((r) => r.packaging.toLowerCase() === pkg.toLowerCase());
+      if (idx >= 0) {
+        const next = [...prev];
+        next[idx] = { packaging: pkg, rate: rateVal, basis: newPkgBasis };
+        return next;
+      }
+      return [...prev, { packaging: pkg, rate: rateVal, basis: newPkgBasis }];
+    });
+    setNewPkgName('');
+    setNewPkgRate('');
+    setNewPkgBasis('N');
+  };
+
+  const handleSaveRates = async () => {
+    if (!rateClient) return;
+    setIsSavingRates(true);
+    try {
+      const res = await fetch(`/api/admin/clients/${rateClient._id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ packagingRates: rateRows }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json?.error || 'Failed to save rates');
+      toast.success(`Saved ${rateRows.length} rate rule(s) for ${rateClient.name}`);
+      setRateClient(null);
+      router.refresh();
+    } catch (err: any) {
+      toast.error(err.message || 'Error saving rate card');
+    } finally {
+      setIsSavingRates(false);
+    }
+  };
 
   const openAddModal = () => {
     setEditingId(null);
@@ -154,13 +238,14 @@ export default function ClientList({ initialClients }: { initialClients: any[] }
                   <th className="py-2.5 px-3.5 text-center">Invoices</th>
                   <th className="py-2.5 px-3.5 text-right">Total Billed</th>
                   <th className="py-2.5 px-3.5 text-right">Outstanding (Due)</th>
+                  <th className="py-2.5 px-3.5 text-center">Rate Card</th>
                   <th className="py-2.5 px-3.5 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200/80 text-[13px]">
                 {paginatedClients.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="p-12 text-center text-slate-500">
+                    <td colSpan={8} className="p-12 text-center text-slate-500">
                       <Building2 className="w-10 h-10 text-slate-300 mx-auto mb-2" />
                       <p className="text-sm font-semibold text-slate-800">No clients found</p>
                     </td>
@@ -196,6 +281,23 @@ export default function ClientList({ initialClients }: { initialClients: any[] }
                       <span className={`font-semibold ${client.pendingBalance > 0 ? 'text-red-600' : 'text-emerald-600'}`}>
                         {formatCurrency(client.pendingBalance || 0, { decimals: 0 })}
                       </span>
+                    </td>
+                    <td className="py-2.5 px-3.5 text-center">
+                      <button
+                        type="button"
+                        onClick={() => openRateCardModal(client)}
+                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold border transition-colors cursor-pointer ${
+                          Array.isArray(client.packagingRates) && client.packagingRates.length > 0
+                            ? 'bg-teal-50 text-teal-800 border-teal-200 hover:bg-teal-100'
+                            : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                        }`}
+                        title="Configure Client Packaging Rates"
+                      >
+                        <Tag className="w-3 h-3" />
+                        {Array.isArray(client.packagingRates) && client.packagingRates.length > 0
+                          ? `${client.packagingRates.length} Rate${client.packagingRates.length > 1 ? 's' : ''}`
+                          : 'Set Rates'}
+                      </button>
                     </td>
                     <td className="py-2 px-3.5">
                       <div className="flex items-center justify-end gap-1.5">
@@ -367,6 +469,233 @@ export default function ClientList({ initialClients }: { initialClients: any[] }
         variant="danger"
         confirmText="Delete"
       />
+
+      {/* Party Rate Card Modal */}
+      {rateClient && (
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-[1px] z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-xl border border-slate-200 shadow-lg w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
+            <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-200 bg-white">
+              <div className="min-w-0">
+                <h3 className="text-sm sm:text-base font-bold text-slate-900 flex items-center gap-2">
+                  <IndianRupee className="w-4 h-4 text-brand-primary shrink-0" />
+                  <span className="truncate">Rate Card — {rateClient.name}</span>
+                </h3>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  Overrides Default Packaging Rates when booking for this Consignor.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setRateClient(null)}
+                className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 cursor-pointer shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4 overflow-y-auto">
+              {/* Quick-pick Packaging Master Chips (Top 8 most used) */}
+              {masterPackaging.length > 0 && (
+                <div>
+                  <p className="text-[11px] font-semibold text-slate-500 mb-1.5">Quick Pick (Top Used):</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {masterPackaging.slice(0, 8).map((m) => (
+                      <button
+                        key={m.name}
+                        type="button"
+                        onClick={() => {
+                          setNewPkgName(m.name);
+                          if (Number(m.defaultRate) > 0 && !newPkgRate) {
+                            setNewPkgRate(String(m.defaultRate));
+                          }
+                          setNewPkgBasis(m.rateBasis === 'W' ? 'W' : 'N');
+                        }}
+                        className={`px-2 py-0.5 rounded-md text-[11px] font-semibold border transition-colors cursor-pointer ${
+                          newPkgName.toLowerCase() === m.name.toLowerCase()
+                            ? 'bg-brand-primary text-white border-brand-primary'
+                            : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-brand-primary/50'
+                        }`}
+                      >
+                        {m.name}
+                        {Number(m.defaultRate) > 0 ? ` (₹${m.defaultRate})` : ''}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Add Rate Rule Row */}
+              <div className="grid grid-cols-12 gap-2 items-end bg-slate-50 p-3 rounded-lg border border-slate-200/80">
+                <div className="col-span-5">
+                  <Label className="text-[11px] font-semibold text-slate-600">Packaging *</Label>
+                  <div className="mt-1">
+                    <ThemeSelect
+                      name="newPkgName"
+                      value={newPkgName}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setNewPkgName(val);
+                        const match = masterPackaging.find((m) => m.name.toLowerCase() === val.toLowerCase());
+                        if (match) {
+                          if (Number(match.defaultRate) > 0 && !newPkgRate) {
+                            setNewPkgRate(String(match.defaultRate));
+                          }
+                          setNewPkgBasis(match.rateBasis === 'W' ? 'W' : 'N');
+                        }
+                      }}
+                      placeholder="Search packaging..."
+                      options={masterPackaging.map((m) => ({
+                        value: m.name,
+                        label: Number(m.defaultRate) > 0 ? `${m.name} (₹${m.defaultRate})` : m.name,
+                      }))}
+                      className="!h-8 text-xs font-semibold rounded-[6px]"
+                    />
+                  </div>
+                </div>
+                <div className="col-span-2">
+                  <Label className="text-[11px] font-semibold text-slate-600">Rate (₹) *</Label>
+                  <Input
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    value={newPkgRate}
+                    onChange={(e) => setNewPkgRate(e.target.value)}
+                    onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), handleAddRateRow())}
+                    placeholder="80"
+                    className="mt-1 h-8 bg-white text-xs rounded-[6px] border-slate-300 tabular-nums"
+                  />
+                </div>
+                <div className="col-span-3">
+                  <Label className="text-[11px] font-semibold text-slate-600">Basis</Label>
+                  <div className="mt-1">
+                    <ThemeSelect
+                      name="newPkgBasis"
+                      value={newPkgBasis}
+                      onChange={(e) => setNewPkgBasis(e.target.value === 'W' ? 'W' : 'N')}
+                      options={[
+                        { value: 'N', label: 'Per Pkg (N)' },
+                        { value: 'W', label: 'Per Kg (W)' },
+                      ]}
+                      className="!h-8 text-xs font-semibold rounded-[6px]"
+                    />
+                  </div>
+                </div>
+                <div className="col-span-2">
+                  <Button
+                    type="button"
+                    onClick={handleAddRateRow}
+                    className="w-full h-8 px-2 rounded-[6px] bg-brand-primary hover:bg-brand-primary-dark text-white text-xs font-semibold cursor-pointer"
+                  >
+                    + Add
+                  </Button>
+                </div>
+              </div>
+
+              {/* Configured Rates List */}
+              {rateRows.length > 4 && (
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-slate-600">
+                    Added Rates ({rateRows.length})
+                  </span>
+                  <div className="relative w-48">
+                    <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
+                    <Input
+                      value={rateSearch}
+                      onChange={(e) => setRateSearch(e.target.value)}
+                      placeholder="Filter added rates..."
+                      className="pl-7.5 h-7.5 text-xs rounded-[6px] border-slate-300"
+                    />
+                  </div>
+                </div>
+              )}
+              <div className="border border-slate-200 rounded-lg overflow-hidden max-h-60 overflow-y-auto">
+                <table className="w-full text-left text-xs border-collapse">
+                  <thead className="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold text-slate-600 sticky top-0 z-10">
+                    <tr>
+                      <th className="py-2 px-3">Packaging</th>
+                      <th className="py-2 px-3">Custom Rate (₹)</th>
+                      <th className="py-2 px-3">Basis</th>
+                      <th className="py-2 px-2 text-right">Remove</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {rateRows.length === 0 ? (
+                      <tr>
+                        <td colSpan={4} className="py-6 text-center text-slate-400 text-xs">
+                          No custom rates yet — Default Packaging Rates will apply.
+                        </td>
+                      </tr>
+                    ) : (
+                      rateRows
+                        .map((row, idx) => ({ row, idx }))
+                        .filter(({ row }) => !rateSearch.trim() || row.packaging.toLowerCase().includes(rateSearch.trim().toLowerCase()))
+                        .map(({ row, idx }) => (
+                        <tr key={`${row.packaging}-${idx}`} className="hover:bg-slate-50/70">
+                          <td className="py-1.5 px-3 font-semibold text-slate-800">{row.packaging}</td>
+                          <td className="py-1.5 px-3">
+                            <Input
+                              type="number"
+                              min={0}
+                              step="0.01"
+                              value={row.rate}
+                              onChange={(e) => {
+                                const val = Math.max(0, Number(e.target.value) || 0);
+                                setRateRows((prev) => prev.map((r, i) => (i === idx ? { ...r, rate: val } : r)));
+                              }}
+                              className="h-7 w-24 text-xs font-semibold tabular-nums rounded border-slate-300"
+                            />
+                          </td>
+                          <td className="py-1.5 px-3">
+                            <div className="w-32">
+                              <ThemeSelect
+                                name={`rowBasis_${idx}`}
+                                value={row.basis}
+                                onChange={(e) => {
+                                  const b = e.target.value === 'W' ? 'W' : 'N';
+                                  setRateRows((prev) => prev.map((r, i) => (i === idx ? { ...r, basis: b } : r)));
+                                }}
+                                options={[
+                                  { value: 'N', label: 'Per Pkg (N)' },
+                                  { value: 'W', label: 'Per Kg (W)' },
+                                ]}
+                                className="!h-7 text-xs font-semibold rounded"
+                              />
+                            </div>
+                          </td>
+                          <td className="py-1.5 px-2 text-right">
+                            <button
+                              type="button"
+                              onClick={() => setRateRows((prev) => prev.filter((_, i) => i !== idx))}
+                              className="p-1 text-slate-400 hover:text-rose-600 rounded hover:bg-rose-50 cursor-pointer"
+                              title="Remove"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2 border-t border-slate-200">
+                <Button type="button" variant="outline" onClick={() => setRateClient(null)} className="h-9 px-4 rounded-lg border-slate-300 text-xs font-medium cursor-pointer">
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  disabled={isSavingRates}
+                  onClick={handleSaveRates}
+                  className="h-9 px-4 rounded-lg bg-brand-primary hover:bg-brand-primary-dark text-white text-xs font-semibold cursor-pointer"
+                >
+                  {isSavingRates ? 'Saving...' : 'Save Rate Card'}
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

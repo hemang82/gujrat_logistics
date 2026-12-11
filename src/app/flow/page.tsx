@@ -24,6 +24,7 @@ import {
   Clock,
   Layers,
   Info,
+  IndianRupee,
 } from 'lucide-react';
 
 type Lang = 'gu' | 'en';
@@ -43,6 +44,7 @@ interface FlowStep {
   rules: { gu: string[]; en: string[] };
   wireframeType:
     | 'master'
+    | 'rate-master'
     | 'lr-booking'
     | 'challan'
     | 'lorry-hire'
@@ -51,6 +53,7 @@ interface FlowStep {
     | 'dispatch-tracking'
     | 'delivery-entry'
     | 'cash-collection'
+    | 'tbb-auto-billing'
     | 'billing-reports';
 }
 
@@ -96,6 +99,43 @@ const FLOW_STEPS: FlowStep[] = [
     wireframeType: 'master',
   },
   {
+    id: 'rate-master',
+    phase: 'master',
+    stepNo: '01B',
+    roles: ['origin', 'admin'],
+    icon: <IndianRupee className="w-4 h-4" />,
+    title: { gu: 'Rate Master (Client & Default Packaging Rates)', en: 'Rate Master (Client & Default Packaging Rates)' },
+    subtitle: {
+      gu: '0ms Auto-Rate: Client Rate → Default Packaging Rate → Manual',
+      en: '0ms Auto-Rate: Client Rate → Default Packaging Rate → Manual',
+    },
+    statusBadge: { label: '0ms Auto-Rate', cls: 'bg-emerald-50 text-emerald-800 border-emerald-200' },
+    routePath: '/masters • /clients',
+    howItWorks: {
+      gu: [
+        'Default Rate (PKG & Items): દરેક Packaging (BOX, BORA, BAG) માં Default Rate (₹) અને Basis (Per Pkg N / Per Kg W) સેટ કરી શકાય છે.',
+        'Client Rate Card (Clients): કોઈ ખાસ Consignor માટે અલગ ભાવ રાખવા હોય તો Rate Card મોડલમાં Searchable Packaging થી 1-ક્લિકમાં Custom Rate સેટ થાય છે.',
+        'LR બુકિંગમાં 0ms Auto-Fill: New / Edit LR માં Consignor + Packaging પસંદ કરતા જ Priority મુજબ (Client Rate → Default → Manual) આપમેળે Rate અને Freight Total ગણાય છે.',
+      ],
+      en: [
+        'Default Rate (PKG & Items): Set Default Rate (₹) and Basis (Per Pkg N / Per Kg W) on any Packaging type.',
+        'Client Rate Card (Clients): Configure party-specific overrides via the searchable Rate Card modal for 100+ packaging types.',
+        '0ms Booking Auto-Fill: Selecting Consignor & Packaging in New/Edit LR resolves Client Rate → Default → Manual instantaneously with zero API lag.',
+      ],
+    },
+    rules: {
+      gu: [
+        'જો Client અને Default બંનેમાં ભાવ ન હોય (0), તો Rate Manual રહે છે; અને ઓટો-ભાવ આવ્યા પછી પણ હાથથી બદલી શકાય છે.',
+        'બધા રેટ પેજ ખૂલતા જ પ્રી-લોડ થાય છે એટલે ટાઇપિંગ સ્પીડ એકદમ ફાસ્ટ રહે છે.',
+      ],
+      en: [
+        'Falls back to Manual when neither Client nor Default rate is set; auto-filled rates can also be overridden manually anytime.',
+        'Preloaded once on page open so dropdowns and auto-pricing run at 0ms.',
+      ],
+    },
+    wireframeType: 'rate-master',
+  },
+  {
     id: 'lr-booking',
     phase: 'booking',
     stepNo: '02',
@@ -110,14 +150,14 @@ const FLOW_STEPS: FlowStep[] = [
     routePath: '/bookings/new',
     howItWorks: {
       gu: [
-        'બુકિંગ બ્રાન્ચ (દા.ત. Surat) Consignor, Consignee, Destination Branch (દા.ત. Aslali) અને Items (Pkgs, Weight, Description) ભરે છે.',
+        'બુકિંગ બ્રાન્ચ Consignor, Consignee, Destination Branch અને Items (Pkgs, Weight, Description, Pvt. Marka) ભરે છે — ઝડપી ERP એન્ટ્રી માટે Enter થી Next Field અને Ctrl + S થી Save થાય છે.',
         'Payment Type પસંદ કરે છે: Paid (રોકડ મળી ગઈ), To Pay (માલ પહોંચે ત્યારે લેવાના), અથવા T.B.B. (ખાતામાં મહિને બિલ).',
-        'Submit & Print દબાવતા જ LR બને છે અને 3-in-1 A4 Bilty (Tracking QR સાથે) પ્રિન્ટ થાય છે.',
+        'Submit & Print દબાવતા જ LR બને છે અને 3-in-1 A4 Bilty પ્રિન્ટ થાય છે (જ્યાં GST No - Mobile No અને Logistic Panel થી ચાલુ કરેલ Pvt. Marka દેખાય છે).',
       ],
       en: [
-        'Origin branch selects Consignor, Consignee, Destination Branch, and Cargo Items (Pkgs, Weight, Description).',
+        'Origin branch selects Consignor, Consignee, Destination Branch, and Items (Pkgs, Weight, Description, Pvt. Marka) using fast ERP navigation (Enter → Next Field, Ctrl + S → Quick Save).',
         'Chooses Payment Condition: Paid, To Pay (collect at destination), or T.B.B. (monthly account billing).',
-        'Submit & Print generates the LR and prints a 3-in-1 A4 Bilty with a public /track QR code.',
+        'Submit & Print generates the LR and prints a 3-in-1 A4 Bilty showing GST No - Mobile No and optional Pvt. Marka configured from Logistic Print Settings.',
       ],
     },
     rules: {
@@ -217,18 +257,18 @@ const FLOW_STEPS: FlowStep[] = [
       gu: 'GPS + 4-Digit PIN → LR Goods ચેક (Price વગર) → Final Confirm',
       en: 'GPS + 4-Digit PIN → Verify LR Goods (No Prices) → Confirm',
     },
-    statusBadge: { label: 'Challan: delivered • LR: out_for_delivery', cls: 'bg-emerald-50 text-emerald-800 border-emerald-200' },
+    statusBadge: { label: 'Challan: delivered • LR: delivered • TBB Auto-Bill', cls: 'bg-emerald-50 text-emerald-800 border-emerald-200' },
     routePath: '/qr-receive/[id] (Public Mobile)',
     howItWorks: {
       gu: [
         'ગાડી Destination પર પહોંચે એટલે ડ્રાઇવર/સ્ટાફ Challan નો QR scan કરે છે — Login વગર મોબાઇલ પેજ ખૂલે છે, જ્યાં કંપનીનો લોગો, નામ, એડ્રેસ અને ફોન દેખાય છે.',
         'Step 1: ફોનનું GPS auto-detect થાય છે (GPS બંધ હોય તો પણ કામ અટકતું નથી) અને 4-Digit PIN નાખી "Verify PIN & View LRs" દબાવે છે.',
-        'Step 2: બધા LR ની વિગત (LR No, Consignor → Consignee, Goods, Pkgs, Weight — કોઈ પણ ભાવ/Freight વગર) દેખાય છે. Cancel અથવા Confirm → Final Confirmation પછી જ Receive થાય છે.',
+        'Step 2: બધા LR ની વિગત (Price વગર) દેખાય છે. Confirm કરતાં જ Challan અને બધી LRs સીધી "delivered" થાય છે અને જો LR T.B.B હોય તો પાર્ટીના માસિક Invoice માં આપમેળે ઉમેરાઈ જાય છે.',
       ],
       en: [
         'At destination, driver/staff scans the Challan QR — opens without login showing full Company branding, address, phone & load summary.',
         'Step 1: Auto-detects GPS (works even if GPS is denied) and verifies the 4-Digit PIN via "Verify PIN & View LRs".',
-        'Step 2: Displays all LR goods details (without freight/prices) for physical check, followed by Cancel or Confirm + Final Confirmation modal.',
+        'Step 2: Displays all LR goods details (no prices). Confirming marks both Challan & LRs "delivered" and automatically syncs TBB LRs into the party monthly invoice.',
       ],
     },
     rules: {
@@ -260,12 +300,12 @@ const FLOW_STEPS: FlowStep[] = [
       gu: [
         'જો કોઈ કારણસર QR scan ન થયું હોય, તો Destination Branch પોતાના ઓફિસ પેનલમાંથી Receive Memo ખોલી શકે છે.',
         'સુરત → અસલાલી મોકલેલો Challan ફક્ત અસલાલીના જ Receive Memo માં દેખાશે (બીજી કોઈ બ્રાન્ચને નહીં).',
-        'Accept કરતા જ Challan "delivered" (manual) અને બધા LRs "out_for_delivery" થઈ જાય છે.',
+        'Accept કરતા જ Challan "delivered" (manual) અને બધા LRs "delivered" થઈ જાય છે અને TBB LRs ઓટોમેટિક માસિક બિલમાં જોડાઈ જાય છે.',
       ],
       en: [
         'Backup manual receiving from the branch panel if QR scan was not used.',
         'Strictly branch-isolated: only memos where memoDestinationBranch matches the logged-in branch are shown.',
-        'Accepting marks Challan "delivered" (manual) and all LRs "out_for_delivery".',
+        'Accepting marks Challan "delivered" (manual) and all LRs "delivered", triggering Month-wise TBB Auto-Billing.',
       ],
     },
     rules: {
@@ -384,36 +424,82 @@ const FLOW_STEPS: FlowStep[] = [
     wireframeType: 'cash-collection',
   },
   {
-    id: 'billing-reports',
+    id: 'tbb-auto-billing',
     phase: 'accounts',
     stepNo: '10',
-    roles: ['admin'],
-    icon: <BarChart3 className="w-4 h-4" />,
-    title: { gu: 'Branch Ledger, TBB Billing & Reports', en: 'Branch Ledger, TBB Billing & Reports' },
-    subtitle: {
-      gu: 'બ્રાન્ચ કેશ હિસાબ, TBB કંપની ઇન્વોઇસ, ખર્ચા અને GST રિપોર્ટ્સ',
-      en: 'Branch Cash Ledger, TBB Invoices, Expenses & GST Reports',
+    roles: ['origin', 'admin'],
+    icon: <Receipt className="w-4 h-4" />,
+    title: {
+      gu: 'Month-wise TBB Auto-Billing, Merge & Quick Pay',
+      en: 'Month-wise TBB Auto-Billing, Merge & Quick Pay',
     },
-    statusBadge: { label: 'Accounts & Audit', cls: 'bg-indigo-50 text-indigo-800 border-indigo-200' },
-    routePath: '/accounts/branch-ledger • /billing • /reports',
+    subtitle: {
+      gu: 'LR Delivered થતાં જ માસિક TBB બિલ (GL/ASL/01) → View/Edit/Merge/Print → Pay → Rojmel',
+      en: 'Delivered TBB LRs auto-bill monthly (GL/ASL/01) → View/Edit/Merge/Print → Pay → Rojmel',
+    },
+    statusBadge: { label: 'Running Monthly • GL/ASL/01', cls: 'bg-teal-50 text-teal-800 border-teal-200' },
+    routePath: '/reports/invoice • /admin/billing/[id]',
     howItWorks: {
       gu: [
-        'Branch Ledger: દરેક બ્રાન્ચમાં આવેલી Paid / Cash Collection રકમ અને ખર્ચનો લાઇવ કેશ હિસાબ.',
-        'Billing: T.B.B. (Account) પાર્ટીઓના બધા LRs ભેગા કરીને GST સાથેનું Invoice પ્રિન્ટ થાય છે.',
-        'Reports: Daily Booking, Left Booking (બાકી લોડિંગ), Memo, Lorry Hire અને GST રિપોર્ટ્સ Excel/Print માં મળે છે.',
+        'જ્યારે T.B.B. LR "delivered" થાય (QR Scan Receive, Manual Receive Memo કે Bookings Status Update થી), ત્યારે તે પાર્ટીના ચાલુ મહિના (1 થી છેલ્લી તારીખ) ના બિલમાં આપમેળે ઉમેરાય છે — નવું બિલ હોય તો GL/ASL/01 ફોર્મેટમાં બને છે.',
+        'ચાલુ મહિનો vs પાછલો મહિનો: જ્યાં સુધી ચાલુ મહિનો પૂરો ન થાય ત્યાં સુધી બિલ "Running" દેખાય છે (Unpaid કે Due નહીં). મહિનો પૂરો થયા પછી જ બાકી રકમ "Unpaid / Past Due" ગણાય છે.',
+        'Report & Filters (/reports/invoice): ઉપર જ All Clients + All Invoices (Running / Unpaid / Partial / Paid), ડિફોલ્ટ મહિનાની 1 થી આજની તારીખ, Received / Past Due KPIs, 15-row Pagination અને PDF/Excel એક્સપોર્ટ મળે છે.',
+        'View, Edit, Merge & Payment History: + Add Unbilled LR, Merge Another Invoice, TAX INVOICE Print (7-ચાર્જ બ્રેકડાઉન) અને Pay કરતાં Cash / UPI / Cheque હપ્તાની Payment History + Rojmel માં Auto Cash In પડે છે.',
       ],
       en: [
-        'Branch Ledger: Live cash book of Paid bookings, Cash Collections, and Branch Expenses.',
-        'T.B.B. Billing: Consolidates credit-account LRs into GST-ready party invoices.',
-        'Reports: Daily Booking, Left Booking, Memo, Lorry Hire, and GST/Tax reports.',
+        'Whenever a T.B.B. LR becomes "delivered" (via QR Scan, Manual Receive Memo, or Booking Status update), it auto-syncs into that party’s monthly Invoice (1st to month-end) with SaaS numbering like GL/ASL/01.',
+        'Running vs Past Due: Invoices in the active current month show as "Running" (never Unpaid or Due). Only unpaid balances from completed past months appear under Unpaid / Past Due.',
+        'Report & Filters (/reports/invoice): Top-bar All Clients + Status filters, 1st-of-month to Today default range, Billed / Received / Past Due KPIs, 15-row pagination, and full PDF/Excel export.',
+        'View, Edit, Merge & Payment History: Supports + Add Unbilled LR, Merge Another Invoice, 7-charge TAX INVOICE print, and Quick Pay (Cash/UPI/Cheque + Note) saving Payment History and crediting Rojmel automatically.',
       ],
     },
     rules: {
       gu: [
-        'બધા મોડ્યુલ એકબીજા સાથે રિયલ-ટાઇમમાં જોડાયેલા હોવાથી ડબલ એન્ટ્રી કરવાની જરૂર પડતી નથી.',
+        'ચાલુ મહિનામાં ક્યારેય Unpaid કે Due બતાવવામાં આવતું નથી — મહિનો પૂરો થાય પછી જ Past Due ગણાય.',
+        'TBB Invoice ક્યારેય Delete થઈ શકતું નથી; Paid થયા પછી નવા TBB LR માટે નવું Invoice (GL/ASL/02) બને છે.',
       ],
       en: [
-        'All modules are real-time synced — zero duplicate manual accounting needed.',
+        'Active current-month TBB bills show as Running — never marked Unpaid or Past Due until month-end.',
+        'TBB Invoices cannot be deleted; once Paid, new delivered TBB LRs generate the next sequential Invoice (GL/ASL/02).',
+      ],
+    },
+    wireframeType: 'tbb-auto-billing',
+  },
+  {
+    id: 'billing-reports',
+    phase: 'accounts',
+    stepNo: '11',
+    roles: ['origin', 'destination', 'admin'],
+    icon: <BarChart3 className="w-4 h-4" />,
+    title: { gu: 'Accounts (Branch Ledger / Rojmel) & Reports', en: 'Accounts (Branch Ledger / Rojmel) & Reports' },
+    subtitle: {
+      gu: 'Auto Cash In (+) • Auto Cash Out (-) • Cash Voucher • Month / Single / All Dates',
+      en: 'Auto Cash In (+) • Auto Cash Out (-) • Cash Voucher • Month / Single / All Dates',
+    },
+    statusBadge: { label: 'Live Auto Rojmel', cls: 'bg-indigo-50 text-indigo-800 border-indigo-200' },
+    routePath: '/accounts/branch-ledger • /reports',
+    howItWorks: {
+      gu: [
+        'ઓટોમેટિક જમા (Cash In +) ક્યારે પડે?: (1) Paid LR બુકિંગ વખતે Booking Branch માં, (2) To Pay Delivery / Cash Collection વખતે Destination Branch માં, અને (3) TBB Invoice Quick Pay કરતાં તરત Rojmel માં જમા થાય છે.',
+        'ઓટોમેટિક ઉધાર (Cash Out -) ક્યારે પડે?: (1) Lorry Hire બનાવતી વખતે Advance રકમ નાખો ત્યારે, અને (2) Lorry Hire Balance Settlement ચૂકવો ત્યારે From Branch માં ઉધાર પડે છે.',
+        'Manual Cash Voucher: ચા-નાસ્તો, ગોડાઉન હમાલી, ડીઝલ વગેરે માટે Add Cash Voucher (3 Quick Tags + Live Closing Balance Preview) થી તરત નોંધ કરી શકાય છે.',
+        'SaaS Filters & Export: Single Day | Month Wise (3×4 Month Picker) | All Dates ટેબ્સ, Opening/Closing Balance, 15-row Fast Pagination અને પૂરા ડેટાનું PDF / Excel એક્સપોર્ટ.',
+      ],
+      en: [
+        'Auto Cash In (+) Triggers: (1) Paid LR Booking credits Origin Branch instantly, (2) To-Pay Delivery / Cash Collection credits Destination Branch, (3) TBB Invoice Quick Pay auto-credits Branch Ledger.',
+        'Auto Cash Out (-) Triggers: (1) Lorry Hire Advance amount on creation, and (2) Lorry Hire Balance Settlement debit From Branch automatically.',
+        'Manual Cash Voucher: Record petty expenses or cash deposits via Add Cash Voucher featuring 3 Quick Tags (Tea & Snacks, Hamali, Diesel) and live Balance Preview.',
+        'SaaS Filters & Export: Single Day | Month Wise (3×4 Month Picker) | All Dates tabs, live Opening/Closing Balance, 15-row server pagination, and full PDF/Excel export.',
+      ],
+    },
+    rules: {
+      gu: [
+        'Opening + Cash In - Cash Out = Closing Balance હંમેશા પસંદ કરેલા દિવસ/મહિના પ્રમાણે ઓટોમેટિક ગણાય છે.',
+        'Paid, To-Pay, Lorry Hire અને TBB Payment રોજમેળમાં આપમેળે પડતા હોવાથી ડબલ એન્ટ્રી કરવી પડતી નથી.',
+      ],
+      en: [
+        'Opening + Cash In - Cash Out = Closing Balance auto-calculates accurately per selected Day, Month, or Date Range.',
+        'Zero duplicate entry: Paid LRs, To-Pay collections, Lorry Hire payouts & TBB payments sync in real time.',
       ],
     },
     wireframeType: 'billing-reports',
@@ -443,6 +529,32 @@ function WireframePreview({ type }: { type: FlowStep['wireframeType'] }) {
                 <span style={MICRO} className="font-bold text-slate-700">{item}</span>
               </div>
             ))}
+          </div>
+        </div>
+      );
+
+    case 'rate-master':
+      return (
+        <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
+          <div className="bg-white border border-slate-200 rounded-lg px-2.5 py-2 flex items-center justify-between gap-2">
+            <span style={MICRO} className="font-bold text-slate-800">Priority: Client → Default → Manual</span>
+            <span style={MICRO} className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold">
+              0ms Preloaded
+            </span>
+          </div>
+          <div className="grid grid-cols-3 gap-1.5 text-center">
+            <div className="bg-white border border-emerald-200 rounded p-1.5">
+              <span style={MICRO} className="text-emerald-700 font-bold block">1. Client Rate</span>
+              <span style={MICRO} className="text-slate-600">₹80 / Pkg</span>
+            </div>
+            <div className="bg-white border border-teal-200 rounded p-1.5">
+              <span style={MICRO} className="text-teal-700 font-bold block">2. Default</span>
+              <span style={MICRO} className="text-slate-600">₹40 / Pkg</span>
+            </div>
+            <div className="bg-white border border-slate-200 rounded p-1.5">
+              <span style={MICRO} className="text-slate-600 font-bold block">3. Manual</span>
+              <span style={MICRO} className="text-slate-500">Custom ₹</span>
+            </div>
           </div>
         </div>
       );
@@ -628,16 +740,58 @@ function WireframePreview({ type }: { type: FlowStep['wireframeType'] }) {
         </div>
       );
 
+    case 'tbb-auto-billing':
+      return (
+        <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
+          <div className="bg-white border border-slate-200 rounded-lg px-2.5 py-2 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5">
+              <span className="text-xs font-extrabold font-mono text-teal-800">GL/ASL/01</span>
+              <span style={MICRO} className="px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 border border-sky-200 font-bold">
+                Running (Current Month)
+              </span>
+            </div>
+            <div className="flex items-center gap-1">
+              <span style={MICRO} className="px-2 py-0.5 rounded border border-slate-200 text-slate-700 font-semibold">Edit / Merge</span>
+              <span style={MICRO} className="px-2 py-0.5 rounded bg-emerald-600 text-white font-bold">Pay → Rojmel</span>
+            </div>
+          </div>
+          <div className="grid grid-cols-3 gap-1.5 text-center">
+            <div className="bg-white border border-slate-200 rounded p-1.5">
+              <span style={MICRO} className="text-slate-400 block">Auto Trigger</span>
+              <span style={MICRO} className="font-bold text-slate-800">QR / Memo / LR</span>
+            </div>
+            <div className="bg-white border border-slate-200 rounded p-1.5">
+              <span style={MICRO} className="text-slate-400 block">Installments</span>
+              <span style={MICRO} className="font-bold text-teal-700">Cash / UPI Log</span>
+            </div>
+            <div className="bg-white border border-slate-200 rounded p-1.5">
+              <span style={MICRO} className="text-slate-400 block">Ledger Sync</span>
+              <span style={MICRO} className="font-bold text-emerald-700">Auto Credit (+)</span>
+            </div>
+          </div>
+        </div>
+      );
+
     case 'billing-reports':
       return (
-        <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 grid grid-cols-2 gap-2">
-          <div className="bg-white border border-slate-200 rounded-lg p-2">
-            <span style={MICRO} className="text-slate-400 font-bold uppercase block">Branch Ledger</span>
-            <span className="text-xs font-extrabold text-emerald-700">Credit: ₹18,400</span>
+        <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
+          <div className="flex items-center justify-between bg-white border border-slate-200 rounded-lg px-2.5 py-1.5">
+            <div className="flex gap-1" style={MICRO}>
+              <span className="px-2 py-0.5 rounded bg-teal-700 text-white font-bold">Single Day</span>
+              <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-600 font-semibold">Month Wise</span>
+              <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-600 font-semibold">All Dates</span>
+            </div>
+            <span style={MICRO} className="px-2 py-0.5 rounded bg-teal-50 text-teal-800 border border-teal-200 font-bold">+ Cash Voucher</span>
           </div>
-          <div className="bg-white border border-slate-200 rounded-lg p-2">
-            <span style={MICRO} className="text-slate-400 font-bold uppercase block">T.B.B. Invoice</span>
-            <span className="text-xs font-extrabold text-indigo-700">GST Ready PDF</span>
+          <div className="grid grid-cols-2 gap-2">
+            <div className="bg-white border border-emerald-200 rounded-lg p-2">
+              <span style={MICRO} className="text-emerald-700 font-bold uppercase block">Auto Cash In (+)</span>
+              <span style={MICRO} className="text-slate-700 font-semibold block mt-0.5">Paid LR • To-Pay • TBB Pay</span>
+            </div>
+            <div className="bg-white border border-rose-200 rounded-lg p-2">
+              <span style={MICRO} className="text-rose-700 font-bold uppercase block">Auto Cash Out (-)</span>
+              <span style={MICRO} className="text-slate-700 font-semibold block mt-0.5">Lorry Hire Adv. • Settle</span>
+            </div>
           </div>
         </div>
       );
@@ -665,8 +819,8 @@ export default function ProjectFlowGuidePage() {
 
   const phaseMeta: Record<FlowStep['phase'], { gu: string; en: string; badge: string }> = {
     master: { gu: '1. Master Setup', en: '1. Master Setup', badge: 'bg-slate-100 text-slate-700 border-slate-200' },
-    booking: { gu: '2. Booking & Dispatch (0 → 0)', en: '2. Booking & Dispatch (0 → 0)', badge: 'bg-amber-50 text-amber-800 border-amber-200' },
-    delivery: { gu: '3. Delivery & QR Tracking (0 → 0)', en: '3. Delivery & QR Tracking (0 → 0)', badge: 'bg-teal-50 text-teal-800 border-teal-200' },
+    booking: { gu: '2. Booking & Dispatch (Branch A → Branch B)', en: '2. Booking & Dispatch (Branch A → Branch B)', badge: 'bg-amber-50 text-amber-800 border-amber-200' },
+    delivery: { gu: '3. Delivery & QR Tracking (Branch A → Branch B)', en: '3. Delivery & QR Tracking (Branch A → Branch B)', badge: 'bg-teal-50 text-teal-800 border-teal-200' },
     accounts: { gu: '4. Accounts & Reports', en: '4. Accounts & Reports', badge: 'bg-indigo-50 text-indigo-800 border-indigo-200' },
   };
 
@@ -765,12 +919,77 @@ export default function ProjectFlowGuidePage() {
               </span>
               <ArrowRight className="w-3.5 h-3.5 text-slate-400" />
               <span className="px-2 py-1 rounded-md bg-blue-50 border border-blue-200 text-blue-800 font-bold">
-                3. QR / Memo: out_for_delivery
+                3. QR / Dispatch: delivered
               </span>
               <ArrowRight className="w-3.5 h-3.5 text-slate-400" />
               <span className="px-2 py-1 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold">
-                4. Delivery: delivered + Cash/Ledger
+                4. TBB Auto-Bill (GL/ASL/01) + Pay → Rojmel
               </span>
+            </div>
+          </div>
+
+          {/* 3 Payment Modes Cheat Sheet Card */}
+          <div className="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-2xs">
+            <p style={MICRO} className="uppercase tracking-wider font-bold text-slate-400 mb-2">
+              {lang === 'gu'
+                ? '3 Payment Modes Cheat Sheet (એક નજરમાં હિસાબ સમજો)'
+                : '3 Payment Modes Cheat Sheet (Accounting at a Glance)'}
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-2.5">
+                <span className="inline-block px-2 py-0.5 rounded bg-emerald-600 text-white font-bold text-[10px] mb-1">
+                  Paid
+                </span>
+                <p style={SUB} className="font-semibold text-slate-800">
+                  {lang === 'gu'
+                    ? 'બુકિંગ વખતે જ પૈસા → તરત Branch Rojmel જમા.'
+                    : 'Collected at Booking → Instant Branch Rojmel Credit.'}
+                </p>
+              </div>
+              <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-2.5">
+                <span className="inline-block px-2 py-0.5 rounded bg-amber-600 text-white font-bold text-[10px] mb-1">
+                  To Pay
+                </span>
+                <p style={SUB} className="font-semibold text-slate-800">
+                  {lang === 'gu'
+                    ? 'ડિલિવરી વખતે પૈસા → Cash Collection / Delivery Entry થી Rojmel જમા.'
+                    : 'Collected at Delivery → Cash Collection / Delivery Entry credits Rojmel.'}
+                </p>
+              </div>
+              <div className="rounded-xl border border-teal-200 bg-teal-50/60 p-2.5">
+                <span className="inline-block px-2 py-0.5 rounded bg-teal-700 text-white font-bold text-[10px] mb-1">
+                  T.B.B.
+                </span>
+                <p style={SUB} className="font-semibold text-slate-800">
+                  {lang === 'gu'
+                    ? 'Delivered થતાં માસિક Running Bill (GL/ASL/01) → Pay કરતાં Rojmel જમા.'
+                    : 'Delivered → Monthly Running Bill (GL/ASL/01) → Pay credits Rojmel.'}
+                </p>
+              </div>
+            </div>
+
+            {/* Auto-Sync Trigger Strip (Accounts & TBB) */}
+            <div className="mt-2.5 pt-2.5 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div className="rounded-lg bg-slate-50 border border-slate-200/80 px-2.5 py-2">
+                <span style={MICRO} className="font-bold text-emerald-700 uppercase block">
+                  {lang === 'gu' ? 'Accounts / Rojmel ઓટો-ટ્રિગર:' : 'Accounts / Rojmel Auto-Triggers:'}
+                </span>
+                <p style={MICRO} className="text-slate-600 mt-0.5">
+                  {lang === 'gu'
+                    ? 'Cash In (+): Paid LR • To-Pay Delivery/Collection • TBB Pay | Cash Out (-): Lorry Hire Advance & Settle'
+                    : 'Cash In (+): Paid LR • To-Pay Collection • TBB Pay | Cash Out (-): Lorry Hire Advance & Settlement'}
+                </p>
+              </div>
+              <div className="rounded-lg bg-slate-50 border border-slate-200/80 px-2.5 py-2">
+                <span style={MICRO} className="font-bold text-teal-700 uppercase block">
+                  {lang === 'gu' ? 'TBB Auto-Bill ક્યારે બને?:' : 'When TBB Auto-Bill Triggers:'}
+                </span>
+                <p style={MICRO} className="text-slate-600 mt-0.5">
+                  {lang === 'gu'
+                    ? 'QR Scan Receive, Receive Memo અથવા Booking → Delivered પર (ચાલુ મહિનો Running દેખાય, પૂરો થાય ત્યારે Past Due).'
+                    : 'On QR Scan, Receive Memo, or LR → Delivered (shows Running in current month, Past Due after month-end).'}
+                </p>
+              </div>
             </div>
           </div>
 
